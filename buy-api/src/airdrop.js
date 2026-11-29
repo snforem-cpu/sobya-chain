@@ -113,6 +113,28 @@ async function registerParticipant(env, from, startPayload) {
   return { userId, isNew };
 }
 
+async function getReferralSummary(env, userId) {
+  const counts = await env.DB.prepare(`
+    SELECT
+      SUM(CASE WHEN status='qualified' THEN 1 ELSE 0 END) AS successful,
+      SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending
+    FROM airdrop_referrals WHERE referrer_telegram_id=?
+  `).bind(userId).first() || {};
+  const rewards = await env.DB.prepare(`
+    SELECT
+      SUM(CASE WHEN status='queued' THEN amount_soby ELSE 0 END) AS awaiting,
+      SUM(CASE WHEN status='paid' THEN amount_soby ELSE 0 END) AS paid
+    FROM airdrop_rewards
+    WHERE telegram_user_id=? AND reason LIKE 'referral:invited:%'
+  `).bind(userId).first() || {};
+  return {
+    successful: Number(counts.successful || 0),
+    pending: Number(counts.pending || 0),
+    awaiting: Number(rewards.awaiting || 0),
+    paid: Number(rewards.paid || 0),
+  };
+}
+
 async function showBalance(env, chatId, userId, language) {
   const row = await env.DB.prepare(
     "SELECT pending_review_soby, approved_awaiting_payout_soby, paid_soby FROM airdrop_participant_balances WHERE telegram_user_id=?"
@@ -121,26 +143,12 @@ async function showBalance(env, chatId, userId, language) {
   const approved = Number(row.approved_awaiting_payout_soby || 0);
   const paid = Number(row.paid_soby || 0);
   const total = pending + approved + paid;
+  const referrals = await getReferralSummary(env, userId);
+  const referralTotal = referrals.awaiting + referrals.paid;
 
   const message = language === "ar"
-    ? `💎 رصيد SOBYA Airdrop
-
-إجمالي المكافآت المسجلة: ${total} SOBY
-
-⏳ قيد المراجعة: ${pending} SOBY
-✅ معتمد وينتظر التحويل: ${approved} SOBY
-💸 تم تحويله: ${paid} SOBY
-
-المكافآت المعتمدة تُحوّل يدوياً بعد المراجعة. هذه أرصدة حملة وليست رصيداً موجوداً في محفظتك بعد.`
-    : `💎 SOBYA Airdrop balance
-
-Total recorded rewards: ${total} SOBY
-
-⏳ Pending review: ${pending} SOBY
-✅ Approved / awaiting payout: ${approved} SOBY
-💸 Paid: ${paid} SOBY
-
-Approved rewards are sent manually after review. These are campaign credits, not tokens already in your wallet.`;
+    ? `💎 رصيد SOBYA Airdrop\n\nإجمالي المكافآت المسجلة: ${total} SOBY\n\n⏳ قيد المراجعة: ${pending} SOBY\n✅ معتمد وينتظر التحويل: ${approved} SOBY\n💸 تم تحويله: ${paid} SOBY\n\n👥 الإحالات الناجحة: ${referrals.successful}\n⌛ إحالات بانتظار إكمال المهام: ${referrals.pending}\n🎁 مكافآت الإحالات: ${referralTotal} SOBY\n⏳ بانتظار التحويل: ${referrals.awaiting} SOBY\n💸 تم تحويلها: ${referrals.paid} SOBY\n\nالمكافآت المعتمدة تُحوّل يدوياً بعد المراجعة. هذه أرصدة حملة وليست رصيداً موجوداً في محفظتك بعد.`
+    : `💎 SOBYA Airdrop balance\n\nTotal recorded rewards: ${total} SOBY\n\n⏳ Pending review: ${pending} SOBY\n✅ Approved / awaiting payout: ${approved} SOBY\n💸 Paid: ${paid} SOBY\n\n👥 Successful referrals: ${referrals.successful}\n⌛ Referrals still completing tasks: ${referrals.pending}\n🎁 Referral rewards: ${referralTotal} SOBY\n⏳ Awaiting payout: ${referrals.awaiting} SOBY\n💸 Paid: ${referrals.paid} SOBY\n\nApproved rewards are sent manually after review. These are campaign credits, not tokens already in your wallet.`;
 
   await telegram(env, "sendMessage", {
     chat_id: chatId,
@@ -196,14 +204,14 @@ export async function qualifyReferralIfComplete(env, userId, now) {
       env.DB.prepare(`
         INSERT OR IGNORE INTO airdrop_rewards
           (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
-        SELECT invitee_telegram_id,'referral:invitee',1,'queued','referral',?
+        SELECT invitee_telegram_id,'referral:invitee',10,'queued','referral',?
         FROM airdrop_referrals
         WHERE invitee_telegram_id=? AND status='qualified'
       `).bind(now, userId),
       env.DB.prepare(`
         INSERT OR IGNORE INTO airdrop_rewards
           (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
-        SELECT referrer_telegram_id,'referral:invited:' || invitee_telegram_id,1,'queued','referral',?
+        SELECT referrer_telegram_id,'referral:invited:' || invitee_telegram_id,10,'queued','referral',?
         FROM airdrop_referrals
         WHERE invitee_telegram_id=? AND status='qualified'
       `).bind(now, userId)
@@ -415,11 +423,34 @@ export async function handleTelegramWebhook(request, env) {
         const language = await getLanguage(env, userId);
         const hints = {
           wallet: ["Send: /submit wallet 0xYourEVMAddress", "أرسل: /submit wallet 0xعنوان_محفظتك"],
-          sobya_proof: ["Send: /submit sobya_proof proof_URL_or_description", "أرسل: /submit sobya_proof رابط_أو_وصف_الإثبات"],
-          invoice_proof: ["Send: /submit invoice_proof proof_URL_or_description", "أرسل: /submit invoice_proof رابط_أو_وصف_الإثبات"],
           metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
         };
-        if (taskKey === "official_channel" || taskKey === "community_group") {
+        const proofSuiteUrl = "https://snforem-cpu.github.io/sobya-chain/proof-suite/";
+        if (taskKey === "sobya_proof" || taskKey === "invoice_proof") {
+          const invoice = taskKey === "invoice_proof";
+          await telegram(env, "sendMessage", {
+            chat_id: chatId,
+            text: language === "ar"
+              ? (invoice
+                ? "🧾 جرّب أداة SOBYA Invoice Proof:\n1) افتح المنصة من الزر أدناه.\n2) اختر قسم Invoice Proof وسجّل تجربة فاتورة تجريبية غير سرية.\n3) أرسل رابط معاملة التسجيل أو وصف التجربة باستخدام الأمر الموضح.\n\nلا تستخدم فاتورة حقيقية تحتوي بيانات خاصة."
+                : "📄 جرّب أداة SOBYA Proof:\n1) افتح المنصة من الزر أدناه.\n2) اختر ملفاً تجريبياً غير حساس وسجّل بصمته.\n3) أرسل رابط معاملة التسجيل أو وصف التجربة باستخدام الأمر الموضح.")
+              : (invoice
+                ? "🧾 Try SOBYA Invoice Proof:\n1) Open the platform using the button below.\n2) Choose Invoice Proof and register a non-sensitive sample invoice.\n3) Submit the transaction link or a short description of your test using the command below.\n\nDo not use a real invoice containing private information."
+                : "📄 Try SOBYA Proof:\n1) Open the platform using the button below.\n2) Choose a non-sensitive sample file and register its fingerprint.\n3) Submit the transaction link or a short description of your test using the command below."),
+            reply_markup: {
+              inline_keyboard: [[{
+                text: language === "ar" ? (invoice ? "فتح أداة إثبات الفواتير" : "فتح أداة إثبات الملفات") : (invoice ? "Open Invoice Proof" : "Open SOBYA Proof"),
+                url: invoice ? `${proofSuiteUrl}#invoice-register` : `${proofSuiteUrl}#file`
+              }]]
+            }
+          });
+          await telegram(env, "sendMessage", {
+            chat_id: chatId,
+            text: language === "ar"
+              ? `بعد التجربة أرسل: /submit ${taskKey} رابط_المعاملة_أو_وصف_التجربة`
+              : `After testing, send: /submit ${taskKey} transaction_link_or_test_description`
+          });
+        } else if (taskKey === "official_channel" || taskKey === "community_group") {
           const isChannel = taskKey === "official_channel";
           const destination = isChannel ? env.SOBYA_CHANNEL_ID : env.SOBYA_GROUP_ID;
           const joinUrl = telegramJoinUrl(destination);
@@ -463,11 +494,13 @@ export async function handleTelegramWebhook(request, env) {
           });
         } else {
           const link = `https://t.me/${username}?start=ref_${userId}`;
+          const referrals = await getReferralSummary(env, userId);
+          const referralTotal = referrals.awaiting + referrals.paid;
           await telegram(env, "sendMessage", {
             chat_id: chatId,
             text: language === "ar"
-              ? `رابط دعوتك إلى SOBYA Airdrop:\n${link}\n\nتُحتسب مكافأة الإحالة بعد إكمال صديقك جميع المهام واجتياز المراجعة.`
-              : `Your SOBYA Airdrop invite link:\n${link}\n\nReferral rewards are counted only after your friend completes all tasks and passes review.`,
+              ? `🎁 رابط دعوتك إلى SOBYA Airdrop:\n${link}\n\n👥 الإحالات الناجحة: ${referrals.successful}\n⌛ إحالات قيد إكمال المهام: ${referrals.pending}\n💎 مكافآت الإحالات: ${referralTotal} SOBY\n⏳ بانتظار التحويل: ${referrals.awaiting} SOBY\n💸 تم تحويلها: ${referrals.paid} SOBY\n\nتحصل أنت وصديقك على 10 SOBY لكل إحالة بعد إكمال جميع المهام واجتياز التحقق.`
+              : `🎁 Your SOBYA Airdrop invite link:\n${link}\n\n👥 Successful referrals: ${referrals.successful}\n⌛ Referrals still completing tasks: ${referrals.pending}\n💎 Referral rewards: ${referralTotal} SOBY\n⏳ Awaiting payout: ${referrals.awaiting} SOBY\n💸 Paid: ${referrals.paid} SOBY\n\nYou and your friend each receive 10 SOBY after all tasks are completed and verified.`,
             reply_markup: menu(language),
           });
         }
