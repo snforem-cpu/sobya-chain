@@ -90,11 +90,13 @@
   function renderRewards(rows){
     const queued=rows.filter(row=>row.status==="queued");
     if(!queued.length){el("rewards").textContent="No rewards awaiting payout.";return;}
-    el("rewards").innerHTML=queued.map(row=>
-      '<div class="txrow"><div><strong>'+Number(row.amount_soby)+' SOBY</strong><div class="small muted">'+escapeHtml(row.reason)+'</div><div class="small">Telegram: '+escapeHtml(row.telegram_user_id)+'</div></div>'+
-      '<input aria-label="Transaction hash" placeholder="Confirmed SOBYA transaction hash" data-tx="'+Number(row.id)+'">'+
-      '<button data-payout="'+Number(row.id)+'">Mark paid</button></div>'
-    ).join("");
+    el("rewards").innerHTML=queued.map(row=>{
+      const wallet=row.wallet_address?escapeHtml(row.wallet_address):"MISSING — do not pay";
+      const disabled=row.wallet_address?"":" disabled";
+      return '<div class="txrow"><div><strong>'+Number(row.amount_soby)+' SOBY</strong><div class="small muted">'+escapeHtml(row.reason)+'</div><div class="small">Telegram: '+escapeHtml(row.telegram_user_id)+'</div><div class="small">Recipient wallet: <code>'+wallet+'</code></div></div>'+
+        '<input aria-label="Transaction hash" placeholder="Confirmed SOBYA transaction hash" data-tx="'+Number(row.id)+'"'+disabled+'>'+
+        '<button data-payout="'+Number(row.id)+'"'+disabled+'>Mark paid</button></div>';
+    }).join("");
   }
   function escapeHtml(value){
     return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
