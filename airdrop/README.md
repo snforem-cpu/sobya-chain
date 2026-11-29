@@ -85,17 +85,21 @@ participant's wallet; no automatic token transfers occur.
 
 ## Deployment sequence
 
-1. Apply `buy-api/migrations/0008_airdrop.sql`, `0009_airdrop_reward_update.sql`, and
-   `0010_airdrop_budget_balances.sql` to the existing D1 database in order. Migration 0010
-   enforces the 11,000-SOBY core and 2,000-SOBY referral caps in SQLite and creates
-   `airdrop_participant_balances` and `airdrop_budget_usage` views for the bot/admin UI.
-2. Configure Telegram bot token, webhook secret, official channel ID and group ID as
-   Cloudflare Worker secrets/variables; never commit these values.
-3. Implement and test the Telegram webhook and owner review endpoints.
-4. Set the webhook with Telegram's `setWebhook` using the secret token.
-5. Run a private end-to-end test with test accounts and no real payouts.
-6. Open the public campaign only after membership checks, duplicate prevention,
-   referral qualification and manual payout review have all passed.
+1. Apply migrations `0008_airdrop.sql` through `0011_airdrop_user_preferences.sql` to
+   the existing D1 database in numerical order. Migration 0010 enforces the 11,000-SOBY
+   core and 2,000-SOBY referral caps in SQLite and creates the participant-balance and
+   budget-usage views. Migration 0011 stores each participant's language preference.
+2. Configure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` as Cloudflare Worker
+   secrets; never commit either value. Configure the official channel/group IDs before
+   enabling membership checks in the task workflow.
+3. The initial webhook slice supports `/start` registration, `/balance`, `/language`,
+   English/Arabic preference, and the three balance states. Task submission, owner review,
+   referral qualification, and payout endpoints are still to be implemented.
+4. Set the webhook to the deployed Worker `/telegram/webhook` route using Telegram's
+   `setWebhook` `secret_token` parameter.
+5. Run private end-to-end tests with test accounts and no real payouts.
+6. Open the public campaign only after task verification, duplicate prevention, referral
+   qualification, budget enforcement, and manual payout review have all passed.
 
 The bot username is deliberately configuration, not hard-coded. Create/confirm it with
 BotFather before configuring the public referral URL.
