@@ -145,7 +145,7 @@ export async function handleTelegramWebhook(request, env) {
   catch { return response({ error: "invalid_json" }, 400); }
 
   try {
-    if (update?.message?.from && update.message.chat?.id) {
+    if (update?.message?.from && update.message.chat?.id && update.message.chat.type === "private") {
       const from = update.message.from;
       const chatId = update.message.chat.id;
       const text = String(update.message.text || "").trim();
