@@ -23,6 +23,8 @@ function menu(language) {
   return {
     inline_keyboard: [[
       { text: labels.balance, callback_data: "airdrop:balance" },
+      { text: language === "ar" ? "المهام" : "Tasks", callback_data: "airdrop:tasks" },
+    ], [
       { text: labels.invite, callback_data: "airdrop:invite" },
     ], [
       { text: labels.language, callback_data: "airdrop:language" },
@@ -147,6 +149,99 @@ Approved rewards are sent manually after review. These are campaign credits, not
   });
 }
 
+
+const TASKS = [
+  ["official_channel", "Join official channel", "انضم إلى القناة الرسمية"],
+  ["community_group", "Join community group", "انضم إلى مجموعة المجتمع"],
+  ["wallet", "Submit your SOBYA wallet", "أرسل عنوان محفظة SOBYA"],
+  ["sobya_proof", "Try SOBYA Proof", "جرّب SOBYA Proof"],
+  ["invoice_proof", "Try Invoice Proof", "جرّب Invoice Proof"],
+  ["metamask_network", "Add SOBYA network", "أضف شبكة SOBYA إلى محفظتك"],
+];
+
+async function addQueuedReward(env, userId, taskKey, now) {
+  await env.DB.prepare(\`
+    INSERT OR IGNORE INTO airdrop_rewards
+      (telegram_user_id, reason, amount_soby, status, budget_bucket, created_at)
+    SELECT ?, ?, reward_soby, 'queued', 'core', ?
+    FROM airdrop_tasks WHERE task_key=? AND enabled=1
+  \`).bind(userId, \`task:\${taskKey}\`, now, taskKey).run();
+}
+
+async function claimTask(env, userId, taskKey, proof, automatic = false) {
+  const task = await env.DB.prepare(
+    "SELECT task_key, reward_soby FROM airdrop_tasks WHERE task_key=? AND enabled=1"
+  ).bind(taskKey).first();
+  if (!task) return { error: "unknown_task" };
+  const now = Math.floor(Date.now() / 1000);
+  const status = automatic ? "approved" : "pending";
+  const inserted = await env.DB.prepare(\`
+    INSERT OR IGNORE INTO airdrop_task_claims
+      (telegram_user_id, task_key, status, proof_reference, reviewed_by, created_at, reviewed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  \`).bind(userId, taskKey, status, proof || null, automatic ? "system" : null, now, automatic ? now : null).run();
+  if (!Number(inserted.meta?.changes || 0)) return { error: "already_submitted" };
+  if (automatic) {
+    try { await addQueuedReward(env, userId, taskKey, now); }
+    catch (error) {
+      await env.DB.prepare("DELETE FROM airdrop_task_claims WHERE telegram_user_id=? AND task_key=? AND status='approved'").bind(userId, taskKey).run();
+      if (String(error?.message || "").includes("airdrop_budget_exhausted")) return { error: "budget_exhausted" };
+      throw error;
+    }
+  }
+  return { status, reward: Number(task.reward_soby) };
+}
+
+async function verifyMembership(env, chatId, userId) {
+  if (!chatId) return false;
+  const member = await telegram(env, "getChatMember", { chat_id: chatId, user_id: Number(userId) });
+  return ["creator", "administrator", "member"].includes(member.status) ||
+    (member.status === "restricted" && member.is_member === true);
+}
+
+async function showTasks(env, chatId, userId, language) {
+  const claims = await env.DB.prepare("SELECT task_key,status FROM airdrop_task_claims WHERE telegram_user_id=?").bind(userId).all();
+  const byKey = new Map((claims.results || []).map(x => [x.task_key, x.status]));
+  const rows = TASKS.map(([key, en, ar]) => {
+    const status = byKey.get(key);
+    const suffix = status === "approved" ? " ✓" : status === "pending" ? " …" : status === "rejected" ? " ✕" : "";
+    return [{ text: (language === "ar" ? ar : en) + suffix, callback_data: \`airdrop:task:\${key}\` }];
+  });
+  await telegram(env, "sendMessage", {
+    chat_id: chatId,
+    text: language === "ar" ? "اختر مهمة لعرض تعليمات إكمالها. المهام اليدوية تخضع للمراجعة." : "Choose a task to see how to complete it. Manual tasks require review.",
+    reply_markup: { inline_keyboard: [...rows, [{ text: language === "ar" ? "رصيدي" : "My balance", callback_data: "airdrop:balance" }]] },
+  });
+}
+
+async function submitTask(env, chatId, userId, language, taskKey, proof) {
+  const send = (en, ar) => telegram(env, "sendMessage", { chat_id: chatId, text: language === "ar" ? ar : en, reply_markup: menu(language) });
+  if (taskKey === "official_channel" || taskKey === "community_group") {
+    const destination = taskKey === "official_channel" ? env.SOBYA_CHANNEL_ID : env.SOBYA_GROUP_ID;
+    if (!destination) return send("This task is temporarily unavailable.", "هذه المهمة غير متاحة مؤقتاً.");
+    if (!await verifyMembership(env, destination, userId)) return send("Membership not verified. Join first, then retry /tasks.", "لم يتم التحقق من العضوية. انضم أولاً ثم أعد المحاولة.");
+    const result = await claimTask(env, userId, taskKey, "telegram_membership", true);
+    if (result.error === "already_submitted") return send("This task is already recorded.", "تم تسجيل المهمة مسبقاً.");
+    if (result.error === "budget_exhausted") return send("The core campaign budget is exhausted.", "تم استنفاد مخصص المهام.");
+    return send(\`Verified: \${result.reward} SOBY added to approved balance, awaiting manual payout.\`, \`تم التحقق وإضافة \${result.reward} SOBY إلى رصيدك المعتمد بانتظار التحويل اليدوي.\`);
+  }
+  if (taskKey === "wallet") {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(proof || "")) return send("Use: /submit wallet 0xYourEVMAddress", "استخدم: /submit wallet 0xعنوان_محفظتك");
+    try {
+      await env.DB.prepare("UPDATE airdrop_participants SET wallet_address=?,updated_at=? WHERE telegram_user_id=?")
+        .bind(proof.toLowerCase(), Math.floor(Date.now()/1000), userId).run();
+    } catch { return send("That wallet is already linked to another participant.", "هذه المحفظة مرتبطة بمشارك آخر."); }
+    const result = await claimTask(env, userId, taskKey, proof, true);
+    if (result.error === "already_submitted") return send("Your wallet task is already recorded.", "تم تسجيل مهمة المحفظة مسبقاً.");
+    if (result.error === "budget_exhausted") return send("The core campaign budget is exhausted.", "تم استنفاد مخصص المهام.");
+    return send("Wallet saved. 1 SOBY added to approved balance, awaiting manual payout.", "تم حفظ المحفظة وإضافة 1 SOBY إلى رصيدك المعتمد بانتظار التحويل اليدوي.");
+  }
+  if (!proof || proof.length < 4 || proof.length > 500) return send("Provide a proof URL or description (4–500 characters).", "أرسل رابط الإثبات أو وصفاً (4–500 حرف).");
+  const result = await claimTask(env, userId, taskKey, proof, false);
+  if (result.error === "already_submitted") return send("This task was already submitted.", "سبق إرسال هذه المهمة.");
+  return send(\`Proof received. \${result.reward} SOBY pending owner review.\`, \`تم استلام الإثبات. مكافأة \${result.reward} SOBY قيد مراجعة المالك.\`);
+}
+
 export async function handleTelegramWebhook(request, env) {
   if (!env.DB) return response({ error: "database_not_configured" }, 503);
   const expected = env.TELEGRAM_WEBHOOK_SECRET;
@@ -170,6 +265,19 @@ export async function handleTelegramWebhook(request, env) {
           ? `أهلاً بك في SOBYA Airdrop 💎\n\n${isNew ? "تم تسجيلك بنجاح." : "أنت مسجل بالفعل."}\n\nأكمل المهام واجمع مكافآت SOBY. تتم مراجعة المكافآت ثم تحويلها يدوياً.`
           : `Welcome to SOBYA Airdrop 💎\n\n${isNew ? "You are registered successfully." : "You are already registered."}\n\nComplete tasks to earn SOBY rewards. Rewards are reviewed and paid manually.`;
         await telegram(env, "sendMessage", { chat_id: chatId, text: welcome, reply_markup: menu(language) });
+      } else if (/^\/tasks(?:@\w+)?$/.test(text)) {
+        const userId = String(from.id);
+        const exists = await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
+        if (exists) await showTasks(env, chatId, userId, await getLanguage(env, userId));
+      } else if (/^\/submit(?:@\w+)?\s+/.test(text)) {
+        const userId = String(from.id);
+        const exists = await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
+        const submission = text.match(/^\/submit(?:@\w+)?\s+([a-z_]+)\s+([\s\S]+)$/);
+        if (!exists) await telegram(env, "sendMessage", { chat_id: chatId, text: "Please use /start first." });
+        else if (!submission) await telegram(env, "sendMessage", { chat_id: chatId, text: "Usage: /submit task_key proof" });
+        else if (["wallet","sobya_proof","invoice_proof","metamask_network"].includes(submission[1])) {
+          await submitTask(env, chatId, userId, await getLanguage(env, userId), submission[1], submission[2].trim());
+        } else await telegram(env, "sendMessage", { chat_id: chatId, text: "Unknown task. Use /tasks." });
       } else if (/^\/(balance|mybalance)(?:@\w+)?$/.test(text)) {
         const userId = String(from.id);
         const exists = await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
@@ -214,6 +322,20 @@ export async function handleTelegramWebhook(request, env) {
         }
       } else if (action === "airdrop:balance" && participant) {
         await showBalance(env, chatId, userId, await getLanguage(env, userId));
+      } else if (action === "airdrop:tasks" && participant) {
+        await showTasks(env, chatId, userId, await getLanguage(env, userId));
+      } else if (action.startsWith("airdrop:task:") && participant) {
+        const taskKey = action.slice("airdrop:task:".length);
+        const language = await getLanguage(env, userId);
+        const hints = {
+          official_channel: ["Join the official channel, then use /tasks again.", "انضم للقناة الرسمية ثم أعد فتح /tasks."],
+          community_group: ["Join the community group, then use /tasks again.", "انضم لمجموعة المجتمع ثم أعد فتح /tasks."],
+          wallet: ["Send: /submit wallet 0xYourEVMAddress", "أرسل: /submit wallet 0xعنوان_محفظتك"],
+          sobya_proof: ["Send: /submit sobya_proof proof_URL_or_description", "أرسل: /submit sobya_proof رابط_أو_وصف_الإثبات"],
+          invoice_proof: ["Send: /submit invoice_proof proof_URL_or_description", "أرسل: /submit invoice_proof رابط_أو_وصف_الإثبات"],
+          metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
+        };
+        if (hints[taskKey]) await telegram(env, "sendMessage", { chat_id: chatId, text: hints[taskKey][language === "ar" ? 1 : 0] });
       } else if (action === "airdrop:invite" && participant) {
         const language = await getLanguage(env, userId);
         const username = String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "");
