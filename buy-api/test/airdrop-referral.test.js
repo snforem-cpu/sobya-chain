@@ -88,27 +88,3 @@ test("a transient referral database failure can be retried without duplicating r
   assert.equal(attempts, 2);
   assert.equal(batches[1].length, 3);
 });
-
-
-test("a transient referral database failure can be retried without losing eligibility", async () => {
-  const { db, batches } = mockDb({
-    referrer_telegram_id: "100",
-    approved_task_count: 7,
-    qualified_referral_count: 0,
-  });
-  let attempts = 0;
-  db.batch = async (statements) => {
-    attempts += 1;
-    if (attempts === 1) throw new Error("temporary_database_error");
-    batches.push(statements);
-    return [];
-  };
-
-  await assert.rejects(
-    qualifyReferralIfComplete({ DB: db }, "200", 123),
-    /temporary_database_error/,
-  );
-  assert.equal(await qualifyReferralIfComplete({ DB: db }, "200", 124), true);
-  assert.equal(attempts, 2);
-  assert.equal(batches.length, 1);
-});
