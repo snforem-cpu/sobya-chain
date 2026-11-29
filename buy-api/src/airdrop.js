@@ -18,13 +18,14 @@ async function telegram(env, method, payload) {
 
 function menu(language) {
   const labels = language === "ar"
-    ? { balance: "رصيدي", language: "تغيير اللغة", invite: "دعوة الأصدقاء" }
-    : { balance: "My balance", language: "Change language", invite: "Invite friends" };
+    ? { balance: "رصيدي", withdraw: "طلب سحب", language: "تغيير اللغة", invite: "دعوة الأصدقاء" }
+    : { balance: "My balance", withdraw: "Withdraw", language: "Change language", invite: "Invite friends" };
   return {
     inline_keyboard: [[
       { text: labels.balance, callback_data: "airdrop:balance" },
       { text: language === "ar" ? "المهام" : "Tasks", callback_data: "airdrop:tasks" },
     ], [
+      { text: labels.withdraw, callback_data: "airdrop:withdraw" },
       { text: labels.invite, callback_data: "airdrop:invite" },
     ], [
       { text: labels.language, callback_data: "airdrop:language" },
@@ -516,6 +517,8 @@ export async function handleTelegramWebhook(request, env) {
         }
       } else if (action === "airdrop:balance" && participant) {
         await showBalance(env, chatId, userId, await getLanguage(env, userId));
+      } else if (action === "airdrop:withdraw" && participant) {
+        await withdrawRequest(env, chatId, userId, await getLanguage(env, userId));
       } else if (action === "airdrop:tasks" && participant) {
         await showTasks(env, chatId, userId, await getLanguage(env, userId));
       } else if (action.startsWith("airdrop:verify:") && participant) {
