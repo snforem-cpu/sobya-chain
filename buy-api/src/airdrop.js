@@ -168,6 +168,42 @@ async function addQueuedReward(env, userId, taskKey, now) {
   `).bind(userId, `task:${taskKey}`, now, taskKey).run();
 }
 
+async function qualifyReferralIfComplete(env, userId, now) {
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE airdrop_referrals AS current_referral SET status='qualified',qualified_at=?
+        WHERE invitee_telegram_id=? AND status='pending'
+          AND (SELECT COUNT(*) FROM airdrop_task_claims
+               WHERE telegram_user_id=? AND status='approved'
+                 AND task_key IN ('registration','official_channel','community_group','wallet','sobya_proof','invoice_proof','metamask_network'))=7
+          AND (SELECT COUNT(*) FROM airdrop_referrals AS qualified_referral
+               WHERE qualified_referral.referrer_telegram_id=current_referral.referrer_telegram_id
+                 AND qualified_referral.status='qualified') < 5
+      `).bind(now, userId, userId),
+      env.DB.prepare(`
+        INSERT OR IGNORE INTO airdrop_rewards
+          (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
+        SELECT invitee_telegram_id,'referral:invitee',1,'queued','referral',?
+        FROM airdrop_referrals
+        WHERE invitee_telegram_id=? AND status='qualified'
+      `).bind(now, userId),
+      env.DB.prepare(`
+        INSERT OR IGNORE INTO airdrop_rewards
+          (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
+        SELECT referrer_telegram_id,'referral:invited:' || invitee_telegram_id,1,'queued','referral',?
+        FROM airdrop_referrals
+        WHERE invitee_telegram_id=? AND status='qualified'
+      `).bind(now, userId)
+    ]);
+    return true;
+  } catch (error) {
+    // Referral funds have their own cap; exhausting it must not undo a valid core task.
+    if (String(error?.message || "").includes("airdrop_budget_exhausted")) return false;
+    throw error;
+  }
+}
+
 async function claimTask(env, userId, taskKey, proof, automatic = false) {
   const task = await env.DB.prepare(
     "SELECT task_key, reward_soby FROM airdrop_tasks WHERE task_key=? AND enabled=1"
@@ -188,6 +224,7 @@ async function claimTask(env, userId, taskKey, proof, automatic = false) {
       if (String(error?.message || "").includes("airdrop_budget_exhausted")) return { error: "budget_exhausted" };
       throw error;
     }
+    await qualifyReferralIfComplete(env, userId, now);
   }
   return { status, reward: Number(task.reward_soby) };
 }
