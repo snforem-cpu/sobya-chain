@@ -1,3 +1,5 @@
+import { handleTelegramWebhook } from "./airdrop.js";
+
 
 const json = (body, status = 200, origin = "*") => new Response(JSON.stringify(body), {
   status, headers: {
@@ -48,6 +50,10 @@ export default {
     if (origin && origin !== allowed) return json({ error: "origin_not_allowed" }, 403, allowed);
 
     const url = new URL(request.url);
+    if (url.pathname === "/telegram/webhook" && request.method === "POST") {
+      return handleTelegramWebhook(request, env);
+    }
+
     if (url.pathname === "/health" && request.method === "GET") {
       return json({
         service: "sobya-buy-api", status: "online",
