@@ -90,11 +90,13 @@ participant's wallet; no automatic token transfers occur.
    core and 2,000-SOBY referral caps in SQLite and creates the participant-balance and
    budget-usage views. Migration 0011 stores each participant's language preference.
 2. Configure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` as Cloudflare Worker
-   secrets; never commit either value. Configure the official channel/group IDs before
-   enabling membership checks in the task workflow.
+   secrets; never commit either value. Set `TELEGRAM_BOT_USERNAME` as a Worker variable
+   (without the `@`) so the bot can create personal invite links. Configure the official
+   channel/group IDs before enabling membership checks in the task workflow.
 3. The initial webhook slice supports `/start` registration, `/balance`, `/language`,
-   English/Arabic preference, and the three balance states. Task submission, owner review,
-   referral qualification, and payout endpoints are still to be implemented.
+   English/Arabic preference, personal referral links, and the three balance states.
+   Task submission, owner review, referral qualification, and payout endpoints are still
+   to be implemented.
 4. Set the webhook to the deployed Worker `/telegram/webhook` route using Telegram's
    `setWebhook` `secret_token` parameter.
 5. Run private end-to-end tests with test accounts and no real payouts.
