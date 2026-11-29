@@ -196,6 +196,7 @@ for (const [taskKey, expectedUrl, expectedLabel] of [
       const response = await handleTelegramWebhook(request, {
         DB,
         TELEGRAM_WEBHOOK_SECRET: secret,
+        TELEGRAM_BOT_TOKEN: "test-token",
       });
       assert.equal(response.status, 200);
       const message = sent.find(item => item.reply_markup?.inline_keyboard?.[0]?.[0]?.url);
@@ -250,6 +251,7 @@ test("invite dashboard shows successful referrals and referral reward balances",
     const response = await handleTelegramWebhook(request, {
       DB,
       TELEGRAM_WEBHOOK_SECRET: secret,
+      TELEGRAM_BOT_TOKEN: "test-token",
       TELEGRAM_BOT_USERNAME: "SOBYA_Airdrop_Bot",
     });
     assert.equal(response.status, 200);
