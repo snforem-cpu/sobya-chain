@@ -14,3 +14,6 @@ ALLOWED_ORIGIN = "https://snforem-cpu.github.io"
 TELEGRAM_BOT_USERNAME = "SOBYA_Airdrop_Bot"
 SOBYA_CHANNEL_ID = "@SOBYAOfficial"
 SOBYA_GROUP_ID = "@SOBYACommunity"
+
+[secrets]
+required = ["TELEGRAM_WEBHOOK_SECRET"]
