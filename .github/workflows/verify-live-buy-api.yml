@@ -43,7 +43,7 @@ jobs:
           if (telegram.database !== 'ok') throw new Error('Telegram D1 runtime probe failed');
           if (telegram.telegramApi !== 'ok') throw new Error('Telegram Bot API getMe probe failed');
           console.log('PASS: Telegram webhook secret and bot token are configured; D1 query and Telegram Bot API are reachable.');
-  const priceResponse = await fetch(base + '/api/manual/price', { headers: { Origin: origin } });
+          const priceResponse = await fetch(base + '/api/manual/price', { headers: { Origin: origin } });
           if (!priceResponse.ok) throw new Error('Manual price endpoint returned HTTP ' + priceResponse.status);
           const price = await priceResponse.json();
           if (!Number.isFinite(Number(price.priceUsd)) || Number(price.priceUsd) <= 0) throw new Error('Manual SOBY price is invalid');
