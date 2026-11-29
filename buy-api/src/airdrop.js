@@ -95,6 +95,13 @@ async function registerParticipant(env, from, startPayload) {
     VALUES (?, 'en', ?, ?)
   `).bind(userId, now, now).run();
 
+  // Registration is the first verifiable task; credit it as pending review exactly once.
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO airdrop_task_claims
+      (telegram_user_id, task_key, status, created_at)
+    VALUES (?, 'registration', 'pending', ?)
+  `).bind(userId, now).run();
+
   return { userId, isNew };
 }
 
