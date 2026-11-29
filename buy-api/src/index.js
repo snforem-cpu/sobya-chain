@@ -180,7 +180,7 @@ export default {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, allowed);
       try {
         await adminSession(request, env);
-        const result = await env.DB.prepare(\`
+        const result = await env.DB.prepare(`
           SELECT c.id,c.telegram_user_id,p.telegram_username,p.wallet_address,
                  c.task_key,t.title,t.reward_soby,c.proof_reference,c.created_at
           FROM airdrop_task_claims c
@@ -188,7 +188,7 @@ export default {
           JOIN airdrop_participants p ON p.telegram_user_id=c.telegram_user_id
           WHERE c.status='pending'
           ORDER BY c.created_at ASC LIMIT 300
-        \`).all();
+        `).all();
         return json({ claims: result.results || [] }, 200, allowed);
       } catch (error) {
         return json({ error: error?.message || "admin_auth_failed" }, 401, allowed);
@@ -205,35 +205,35 @@ export default {
         if (!Number.isSafeInteger(claimId) || claimId <= 0 || !["approve", "reject"].includes(decision)) {
           return json({ error: "invalid_review" }, 400, allowed);
         }
-        const claim = await env.DB.prepare(\`
+        const claim = await env.DB.prepare(`
           SELECT c.id,c.telegram_user_id,c.task_key,t.reward_soby
           FROM airdrop_task_claims c JOIN airdrop_tasks t ON t.task_key=c.task_key
           WHERE c.id=? AND c.status='pending' AND t.enabled=1
-        \`).bind(claimId).first();
+        `).bind(claimId).first();
         if (!claim) return json({ error: "pending_claim_not_found" }, 404, allowed);
         const now = Math.floor(Date.now()/1000);
         if (decision === "reject") {
-          const result = await env.DB.prepare(\`
+          const result = await env.DB.prepare(`
             UPDATE airdrop_task_claims SET status='rejected',reviewed_by='owner',reviewed_at=?
             WHERE id=? AND status='pending'
-          \`).bind(now, claimId).run();
+          `).bind(now, claimId).run();
           if (!Number(result.meta?.changes || 0)) return json({ error: "claim_already_reviewed" }, 409, allowed);
           return json({ reviewed: true, decision, claimId }, 200, allowed);
         }
 
         try {
           await env.DB.batch([
-            env.DB.prepare(\`
+            env.DB.prepare(`
               UPDATE airdrop_task_claims SET status='approved',reviewed_by='owner',reviewed_at=?
               WHERE id=? AND status='pending'
-            \`).bind(now, claimId),
-            env.DB.prepare(\`
+            `).bind(now, claimId),
+            env.DB.prepare(`
               INSERT OR IGNORE INTO airdrop_rewards
                 (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
               SELECT telegram_user_id,? ,?,'queued','core',?
               FROM airdrop_task_claims WHERE id=? AND status='approved'
-            \`).bind(\`task:\${claim.task_key}\`, Number(claim.reward_soby), now, claimId),
-            env.DB.prepare(\`
+            `).bind(`task:${claim.task_key}`, Number(claim.reward_soby), now, claimId),
+            env.DB.prepare(`
               UPDATE airdrop_referrals SET status='qualified',qualified_at=?
               WHERE invitee_telegram_id=? AND status='pending'
                 AND (SELECT COUNT(*) FROM airdrop_task_claims
@@ -241,21 +241,21 @@ export default {
                        AND task_key IN ('registration','official_channel','community_group','wallet','sobya_proof','invoice_proof','metamask_network'))=7
                 AND (SELECT COUNT(*) FROM airdrop_referrals
                      WHERE referrer_telegram_id=airdrop_referrals.referrer_telegram_id AND status='qualified') < 5
-            \`).bind(now, claim.telegram_user_id, claim.telegram_user_id),
-            env.DB.prepare(\`
+            `).bind(now, claim.telegram_user_id, claim.telegram_user_id),
+            env.DB.prepare(`
               INSERT OR IGNORE INTO airdrop_rewards
                 (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
               SELECT invitee_telegram_id,'referral:invitee',1,'queued','referral',?
               FROM airdrop_referrals
               WHERE invitee_telegram_id=? AND status='qualified'
-            \`).bind(now, claim.telegram_user_id),
-            env.DB.prepare(\`
+            `).bind(now, claim.telegram_user_id),
+            env.DB.prepare(`
               INSERT OR IGNORE INTO airdrop_rewards
                 (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
               SELECT referrer_telegram_id,'referral:invited:' || invitee_telegram_id,1,'queued','referral',?
               FROM airdrop_referrals
               WHERE invitee_telegram_id=? AND status='qualified'
-            \`).bind(now, claim.telegram_user_id)
+            `).bind(now, claim.telegram_user_id)
           ]);
         } catch (error) {
           if (String(error?.message || "").includes("airdrop_budget_exhausted")) {
@@ -273,7 +273,7 @@ export default {
       if (!env.DB) return json({ error: "database_not_configured" }, 503, allowed);
       try {
         await adminSession(request, env);
-        const result = await env.DB.prepare(\`
+        const result = await env.DB.prepare(`
           SELECT r.id,r.telegram_user_id,p.telegram_username,p.wallet_address,
                  r.reason,r.amount_soby,r.status,r.transaction_hash,r.created_at,r.paid_at
           FROM airdrop_rewards r JOIN airdrop_participants p
@@ -281,7 +281,7 @@ export default {
           WHERE r.status IN ('queued','paid')
           ORDER BY CASE r.status WHEN 'queued' THEN 0 ELSE 1 END,r.created_at ASC
           LIMIT 500
-        \`).all();
+        `).all();
         const budgets = await env.DB.prepare("SELECT * FROM airdrop_budget_usage ORDER BY bucket").all();
         return json({ rewards: result.results || [], budgets: budgets.results || [] }, 200, allowed);
       } catch (error) {
@@ -299,11 +299,11 @@ export default {
         if (!Number.isSafeInteger(rewardId) || rewardId <= 0 || !/^0x[a-f0-9]{64}$/.test(tx)) {
           return json({ error: "invalid_payout_details" }, 400, allowed);
         }
-        const result = await env.DB.prepare(\`
+        const result = await env.DB.prepare(`
           UPDATE airdrop_rewards SET status='paid',transaction_hash=?,paid_at=?
           WHERE id=? AND status='queued'
             AND NOT EXISTS (SELECT 1 FROM airdrop_rewards WHERE transaction_hash=?)
-        \`).bind(tx, Math.floor(Date.now()/1000), rewardId, tx).run();
+        `).bind(tx, Math.floor(Date.now()/1000), rewardId, tx).run();
         if (!Number(result.meta?.changes || 0)) return json({ error: "reward_not_queued_or_tx_already_used" }, 409, allowed);
         return json({ paid: true, rewardId, transactionHash: tx }, 200, allowed);
       } catch (error) {
