@@ -54,6 +54,36 @@ export default {
       return handleTelegramWebhook(request, env);
     }
 
+    if (url.pathname === "/telegram/diagnostics" && request.method === "GET") {
+      // Safe runtime probe: expose only readiness states, never credentials or Telegram payloads.
+      const diagnostic = {
+        service: "sobya-telegram",
+        webhookSecretConfigured: Boolean(String(env.TELEGRAM_WEBHOOK_SECRET || "").trim()),
+        botTokenConfigured: Boolean(String(env.TELEGRAM_BOT_TOKEN || "").trim()),
+        database: "not_configured",
+        telegramApi: "not_tested",
+      };
+      if (env.DB) {
+        try {
+          await env.DB.prepare("SELECT 1 AS ok").first();
+          diagnostic.database = "ok";
+        } catch {
+          diagnostic.database = "failed";
+        }
+      }
+      const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+      if (token) {
+        try {
+          const probe = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+          const body = await probe.json().catch(() => null);
+          diagnostic.telegramApi = probe.ok && body?.ok === true ? "ok" : "failed";
+        } catch {
+          diagnostic.telegramApi = "failed";
+        }
+      }
+      return json(diagnostic, 200, allowed);
+    }
+
     if (url.pathname === "/health" && request.method === "GET") {
       return json({
         service: "sobya-buy-api", status: "online",
