@@ -234,13 +234,14 @@ export default {
               FROM airdrop_task_claims WHERE id=? AND status='approved'
             `).bind(`task:${claim.task_key}`, Number(claim.reward_soby), now, claimId),
             env.DB.prepare(`
-              UPDATE airdrop_referrals SET status='qualified',qualified_at=?
+              UPDATE airdrop_referrals AS current_referral SET status='qualified',qualified_at=?
               WHERE invitee_telegram_id=? AND status='pending'
                 AND (SELECT COUNT(*) FROM airdrop_task_claims
                      WHERE telegram_user_id=? AND status='approved'
                        AND task_key IN ('registration','official_channel','community_group','wallet','sobya_proof','invoice_proof','metamask_network'))=7
-                AND (SELECT COUNT(*) FROM airdrop_referrals
-                     WHERE referrer_telegram_id=airdrop_referrals.referrer_telegram_id AND status='qualified') < 5
+                AND (SELECT COUNT(*) FROM airdrop_referrals AS qualified_referral
+                     WHERE qualified_referral.referrer_telegram_id=current_referral.referrer_telegram_id
+                       AND qualified_referral.status='qualified') < 5
             `).bind(now, claim.telegram_user_id, claim.telegram_user_id),
             env.DB.prepare(`
               INSERT OR IGNORE INTO airdrop_rewards
