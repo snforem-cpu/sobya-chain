@@ -18,11 +18,13 @@ async function telegram(env, method, payload) {
 
 function menu(language) {
   const labels = language === "ar"
-    ? { balance: "رصيدي", language: "تغيير اللغة" }
-    : { balance: "My balance", language: "Change language" };
+    ? { balance: "رصيدي", language: "تغيير اللغة", invite: "دعوة الأصدقاء" }
+    : { balance: "My balance", language: "Change language", invite: "Invite friends" };
   return {
     inline_keyboard: [[
       { text: labels.balance, callback_data: "airdrop:balance" },
+      { text: labels.invite, callback_data: "airdrop:invite" },
+    ], [
       { text: labels.language, callback_data: "airdrop:language" },
     ]],
   };
@@ -199,6 +201,26 @@ export async function handleTelegramWebhook(request, env) {
         }
       } else if (action === "airdrop:balance" && participant) {
         await showBalance(env, chatId, userId, await getLanguage(env, userId));
+      } else if (action === "airdrop:invite" && participant) {
+        const language = await getLanguage(env, userId);
+        const username = String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "");
+        if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+          await telegram(env, "sendMessage", {
+            chat_id: chatId,
+            text: language === "ar"
+              ? "رابط الدعوة غير متاح حالياً. يرجى المحاولة لاحقاً."
+              : "Your invite link is not configured yet. Please try again later.",
+          });
+        } else {
+          const link = `https://t.me/${username}?start=ref_${userId}`;
+          await telegram(env, "sendMessage", {
+            chat_id: chatId,
+            text: language === "ar"
+              ? `رابط دعوتك إلى SOBYA Airdrop:\\n${link}\\n\\nتُحتسب مكافأة الإحالة بعد إكمال صديقك جميع المهام واجتياز المراجعة.`
+              : `Your SOBYA Airdrop invite link:\\n${link}\\n\\nReferral rewards are counted only after your friend completes all tasks and passes review.`,
+            reply_markup: menu(language),
+          });
+        }
       }
       await telegram(env, "answerCallbackQuery", { callback_query_id: query.id });
     }
