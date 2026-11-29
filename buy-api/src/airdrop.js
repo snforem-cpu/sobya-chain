@@ -308,20 +308,25 @@ export async function handleTelegramWebhook(request, env) {
   try {
     // Retry any referral qualification that may have been deferred by a transient
     // database error after the participant's final task was recorded.
-    const actorId = (update?.message?.chat?.type === "private" ? update.message.from?.id : undefined)
-      ?? update?.callback_query?.from?.id;
-    if (actorId !== undefined && actorId !== null) {
-      const actorUserId = String(actorId);
-      const actor = await env.DB.prepare(
-        "SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?"
-      ).bind(actorUserId).first();
-      if (actor) {
-        try {
+    // Referral maintenance is best-effort and must never prevent the bot from
+    // answering a normal command. Keep it isolated from the main update path.
+    try {
+      const actorId = (update?.message?.chat?.type === "private" ? update.message.from?.id : undefined)
+        ?? update?.callback_query?.from?.id;
+      if (actorId !== undefined && actorId !== null) {
+        const actorUserId = String(actorId);
+        const actor = await env.DB.prepare(
+          "SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?"
+        ).bind(actorUserId).first();
+        if (actor) {
           await qualifyReferralIfComplete(env, actorUserId, Math.floor(Date.now() / 1000));
-        } catch {
-          // Do not block normal bot interactions; a later update can retry safely.
         }
       }
+    } catch (error) {
+      // A referral retry is non-critical; record a generic marker without user data.
+      console.warn("telegram_referral_maintenance_skipped", {
+        error_name: String(error?.name || "Error").slice(0, 40),
+      });
     }
 
     if (update?.message?.from && update.message.chat?.id && update.message.chat.type === "private") {
