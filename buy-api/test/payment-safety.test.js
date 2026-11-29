@@ -11,7 +11,7 @@ test("manual BUY configuration preserves SOBYA network identity without fixed pa
   const config = context.window.SOBYA_BUY_CONFIG;
   assert.equal(config.paymentsEnabled, false);
   assert.equal(config.sobyaChainId, 357812033857);
-  assert.equal(config.sobyaRpcUrl, "https://sobya-evm-rpc.nodesafe-dapp.xyz");
+  assert.equal(config.sobyaRpcUrl, "https://sobya-evm-rpc.nodesafe-app.xyz");
   assert.equal(config.sobyaExplorerUrl, "https://explorer.nodesafe-app.xyz/sobya");
   assert.equal(config.salePriceUsd, 0.005);
   assert.equal("paymentReceivingAddresses" in config, false);
