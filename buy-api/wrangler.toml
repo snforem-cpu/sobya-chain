@@ -17,3 +17,7 @@ SOBYA_GROUP_ID = "@SOBYACommunity"
 
 [secrets]
 required = ["TELEGRAM_WEBHOOK_SECRET"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
