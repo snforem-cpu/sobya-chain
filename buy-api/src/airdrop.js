@@ -277,7 +277,7 @@ async function showTasks(env, chatId, userId, language) {
   });
 }
 
-async function submitTask(env, chatId, userId, language, taskKey, proof) {
+async function submitTask(env, chatId, userId, language, taskKey, proof, proofImageFileId = null) {
   const send = (en, ar) => telegram(env, "sendMessage", { chat_id: chatId, text: language === "ar" ? ar : en, reply_markup: menu(language) });
   if (taskKey === "official_channel" || taskKey === "community_group") {
     const destination = taskKey === "official_channel" ? env.SOBYA_CHANNEL_ID : env.SOBYA_GROUP_ID;
@@ -300,6 +300,14 @@ async function submitTask(env, chatId, userId, language, taskKey, proof) {
     if (result.error === "already_submitted") return send("Your wallet task is already recorded.", "تم تسجيل مهمة المحفظة مسبقاً.");
     if (result.error === "budget_exhausted") return send("The core campaign budget is exhausted.", "تم استنفاد مخصص المهام.");
     return send("Wallet saved. 1 SOBY added to approved balance, awaiting manual payout.", "تم حفظ المحفظة وإضافة 1 SOBY إلى رصيدك المعتمد بانتظار التحويل اليدوي.");
+  }
+  if (taskKey === "metamask_network") {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(proof || "")) return send("Send your wallet address and attach a MetaMask screenshot. Caption: /submit metamask_network 0xYourEVMAddress", "أرسل عنوان محفظتك وأرفق صورة من MetaMask. وصف الصورة: /submit metamask_network 0xعنوان_محفظتك");
+    if (!proofImageFileId) return send("Please attach a screenshot showing SOBYA selected in MetaMask. Put your wallet address in the photo caption: /submit metamask_network 0xYourEVMAddress", "يرجى إرفاق صورة تظهر شبكة SOBYA مختارة في MetaMask، واكتب عنوان محفظتك في وصف الصورة: /submit metamask_network 0xعنوان_محفظتك");
+    const proofRecord = JSON.stringify({ walletAddress: proof.toLowerCase(), telegramPhotoFileId: proofImageFileId });
+    const result = await claimTask(env, userId, taskKey, proofRecord, false);
+    if (result.error === "already_submitted") return send("This task was already submitted.", "سبق إرسال هذه المهمة.");
+    return send("Screenshot and wallet address received. 5 SOBY pending owner review.", "تم استلام الصورة وعنوان المحفظة. مكافأة 5 SOBY قيد مراجعة المالك.");
   }
   if (!proof || proof.length < 4 || proof.length > 500) return send("Provide a proof URL or description (4–500 characters).", "أرسل رابط الإثبات أو وصفاً (4–500 حرف).");
   const result = await claimTask(env, userId, taskKey, proof, false);
@@ -345,7 +353,9 @@ export async function handleTelegramWebhook(request, env) {
     if (update?.message?.from && update.message.chat?.id && update.message.chat.type === "private") {
       const from = update.message.from;
       const chatId = update.message.chat.id;
-      const text = String(update.message.text || "").trim();
+      const text = String(update.message.text || update.message.caption || "").trim();
+      const photos = Array.isArray(update.message.photo) ? update.message.photo : [];
+      const proofImageFileId = photos.length ? photos[photos.length - 1].file_id : null;
       const match = text.match(/^\/start(?:\s+([^\s]+))?/);
       if (match) {
         const { userId, isNew } = await registerParticipant(env, from, match[1] || null);
@@ -365,7 +375,7 @@ export async function handleTelegramWebhook(request, env) {
         if (!exists) await telegram(env, "sendMessage", { chat_id: chatId, text: "Please use /start first." });
         else if (!submission) await telegram(env, "sendMessage", { chat_id: chatId, text: "Usage: /submit task_key proof" });
         else if (["wallet","sobya_proof","invoice_proof","metamask_network"].includes(submission[1])) {
-          await submitTask(env, chatId, userId, await getLanguage(env, userId), submission[1], submission[2].trim());
+          await submitTask(env, chatId, userId, await getLanguage(env, userId), submission[1], submission[2].trim(), proofImageFileId);
         } else await telegram(env, "sendMessage", { chat_id: chatId, text: "Unknown task. Use /tasks." });
       } else if (/^\/(balance|mybalance)(?:@\w+)?$/.test(text)) {
         const userId = String(from.id);
@@ -423,7 +433,9 @@ export async function handleTelegramWebhook(request, env) {
         const language = await getLanguage(env, userId);
         const hints = {
           wallet: ["Send: /submit wallet 0xYourEVMAddress", "أرسل: /submit wallet 0xعنوان_محفظتك"],
-          metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
+          metamask_network: [
+            ["💎 Add SOBYA to MetaMask", "1) Open MetaMask and its network selector.", "2) Choose Add network, then Add a network manually.", "3) Enter: Network Name: SOBYA; JSON-RPC URL: https://sobya-evm-rpc.nodesafe-dapp.xyz; Chain ID: 357812033857; Currency Symbol: SOBY; Block Explorer: https://explorer.nodesafe-app.xyz/sobya.", "4) Save and select SOBYA.", "5) Send a screenshot showing SOBYA selected, with your wallet address in the photo caption: /submit metamask_network 0xYourEVMAddress"].join("\n"), ["💎 إضافة شبكة SOBYA إلى MetaMask", "1) افتح MetaMask وقائمة الشبكات.", "2) اختر إضافة شبكة ثم إضافة شبكة يدوياً.", "3) أدخل الإعدادات: اسم الشبكة SOBYA؛ JSON-RPC: https://sobya-evm-rpc.nodesafe-dapp.xyz؛ Chain ID: 357812033857؛ رمز العملة SOBY؛ مستكشف الكتل: https://explorer.nodesafe-app.xyz/sobya.", "4) احفظ الإعدادات واختر SOBYA.", "5) أرسل صورة تظهر SOBYA مختارة، واكتب عنوان محفظتك في وصف الصورة: /submit metamask_network 0xعنوان_محفظتك"].join("\n")
+          ]
         };
         const proofSuiteUrl = "https://snforem-cpu.github.io/sobya-chain/proof-suite/";
         if (taskKey === "sobya_proof" || taskKey === "invoice_proof") {
