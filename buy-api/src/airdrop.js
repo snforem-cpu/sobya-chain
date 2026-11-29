@@ -364,17 +364,7 @@ async function ownerAction(env,q,action) {
  }else if(kind==="withdraw"){
   const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='pending'").bind(id).first();
   if(!w){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});return;}
-  const r=await env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'").bind(decision==="approve"?"approved":"rejected",now,now,id).run();
-  if(!Number(r.meta?.changes||0))throw new Error("withdrawal_already_reviewed");
-  const lang=await getLanguage(env,w.telegram_user_id);
-  await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?(decision==="approve"?"تمت الموافقة على طلب السحب. سيتم التحويل يدوياً.":"تم رفض طلب السحب."):(decision==="approve"?"Withdrawal approved. Payment will be made manually.":"Withdrawal rejected.")});
- }
- await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:decision==="approve"?"Approved":"Rejected"});
-}
-async function recordWithdrawalPaid(env,userId,text) {
- if(String(userId)!==String(env.TELEGRAM_OWNER_ID||""))return false;
- const m=String(text).match(/^\/withdraw_paid(?:@\w+)?\s+([0-9a-f-]{36})\s+(0x[a-fA-F0-9]{64})$/);if(!m)return false;
- const id=m[1],tx=m[2].toLowerCase(),now=Math.floor(Date.now()/1000);
+  const r=await env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?) AND NOT EXISTS (SELECT 1 FROM airdrop_rewards WHERE transaction_hash=?) AND (SELECT COALESCE(SUM(amount_soby),0) FROM airdrop_rewards WHERE telegram_user_id=? AND status='queued')=(SELECT amount_soby FROM airdrop_withdrawal_requests WHERE id=?)").bind(tx,now,now,id,tx,tx,w.telegram_user_id,id),now=Math.floor(Date.now()/1000);
  const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='approved'").bind(id).first();if(!w)throw new Error("approved_withdrawal_not_found");
  const r=await env.DB.batch([
   env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?)").bind(tx,now,now,id,tx),
