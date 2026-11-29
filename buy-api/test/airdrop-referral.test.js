@@ -53,6 +53,9 @@ test("eligible referral queues one reward for inviter and invitee in one batch",
   assert.equal(await qualifyReferralIfComplete({ DB: db }, "200", 123), true);
   assert.equal(batches.length, 1);
   assert.equal(batches[0].length, 3);
+  assert.match(batches[0][1].sql, /SELECT invitee_telegram_id,'referral:invitee',10/);
+  assert.match(batches[0][2].sql, /SELECT referrer_telegram_id,'referral:invited:'/);
+  assert.match(batches[0][2].sql, /,10,'queued','referral'/);
 });
 
 test("referral budget exhaustion does not throw or affect the caller's core reward flow", async () => {
