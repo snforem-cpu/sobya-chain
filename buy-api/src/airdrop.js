@@ -151,12 +151,12 @@ Approved rewards are sent manually after review. These are campaign credits, not
 
 
 const TASKS = [
-  ["official_channel", "Join official channel", "انضم إلى القناة الرسمية"],
-  ["community_group", "Join community group", "انضم إلى مجموعة المجتمع"],
-  ["wallet", "Submit your SOBYA wallet", "أرسل عنوان محفظة SOBYA"],
-  ["sobya_proof", "Try SOBYA Proof", "جرّب SOBYA Proof"],
-  ["invoice_proof", "Try Invoice Proof", "جرّب Invoice Proof"],
-  ["metamask_network", "Add SOBYA network", "أضف شبكة SOBYA إلى محفظتك"],
+  ["official_channel", "Join official channel", "انضم إلى القناة الرسمية", 1],
+  ["community_group", "Join community group", "انضم إلى مجموعة المجتمع", 1],
+  ["wallet", "Submit your SOBYA wallet", "أرسل عنوان محفظة SOBYA", 1],
+  ["sobya_proof", "Try SOBYA Proof", "جرّب SOBYA Proof", 1],
+  ["invoice_proof", "Try Invoice Proof", "جرّب Invoice Proof", 1],
+  ["metamask_network", "Add SOBYA network", "أضف شبكة SOBYA إلى محفظتك", 5],
 ];
 
 async function addQueuedReward(env, userId, taskKey, now) {
@@ -202,10 +202,11 @@ async function verifyMembership(env, chatId, userId) {
 async function showTasks(env, chatId, userId, language) {
   const claims = await env.DB.prepare("SELECT task_key,status FROM airdrop_task_claims WHERE telegram_user_id=?").bind(userId).all();
   const byKey = new Map((claims.results || []).map(x => [x.task_key, x.status]));
-  const rows = TASKS.map(([key, en, ar]) => {
+  const rows = TASKS.map(([key, en, ar, reward]) => {
     const status = byKey.get(key);
     const suffix = status === "approved" ? " ✓" : status === "pending" ? " …" : status === "rejected" ? " ✕" : "";
-    return [{ text: (language === "ar" ? ar : en) + suffix, callback_data: `airdrop:task:${key}` }];
+    const title = language === "ar" ? ar : en;
+    return [{ text: `${title} · ${reward} SOBY` + suffix, callback_data: `airdrop:task:${key}` }];
   });
   await telegram(env, "sendMessage", {
     chat_id: chatId,
