@@ -423,7 +423,9 @@ export async function handleTelegramWebhook(request, env) {
         const language = await getLanguage(env, userId);
         const hints = {
           wallet: ["Send: /submit wallet 0xYourEVMAddress", "أرسل: /submit wallet 0xعنوان_محفظتك"],
-          metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
+          metamask_network: [
+            ["💎 Add SOBYA to MetaMask", "1) Open MetaMask and its network selector.", "2) Choose Add network, then Add a network manually.", "3) Enter: Network Name: SOBYA; JSON-RPC URL: https://sobya-evm-rpc.nodesafe-dapp.xyz; Chain ID: 357812033857; Currency Symbol: SOBY; Block Explorer: https://explorer.nodesafe-app.xyz/sobya.", "4) Save and select SOBYA.", "5) Send a screenshot showing SOBYA selected, with your wallet address in the photo caption: /submit metamask_network 0xYourEVMAddress"].join("\n"), ["💎 إضافة شبكة SOBYA إلى MetaMask", "1) افتح MetaMask وقائمة الشبكات.", "2) اختر إضافة شبكة ثم إضافة شبكة يدوياً.", "3) أدخل الإعدادات: اسم الشبكة SOBYA؛ JSON-RPC: https://sobya-evm-rpc.nodesafe-dapp.xyz؛ Chain ID: 357812033857؛ رمز العملة SOBY؛ مستكشف الكتل: https://explorer.nodesafe-app.xyz/sobya.", "4) احفظ الإعدادات واختر SOBYA.", "5) أرسل صورة تظهر SOBYA مختارة، واكتب عنوان محفظتك في وصف الصورة: /submit metamask_network 0xعنوان_محفظتك"].join("\n")
+          ]
         };
         const proofSuiteUrl = "https://snforem-cpu.github.io/sobya-chain/proof-suite/";
         if (taskKey === "sobya_proof" || taskKey === "invoice_proof") {
