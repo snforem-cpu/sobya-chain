@@ -63,3 +63,30 @@ test("Telegram updates from group chats are ignored", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
 });
+
+
+test("Telegram webhook does not fail a message when best-effort referral maintenance errors", async () => {
+  const request = new Request("https://worker.example/telegram/webhook", {
+    method: "POST",
+    headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+    body: JSON.stringify({
+      update_id: 3,
+      message: {
+        from: { id: 12345 },
+        chat: { id: 12345, type: "private" },
+        text: "hello",
+      },
+    }),
+  });
+  const DB = {
+    prepare() {
+      return { bind() { return this; }, async first() { throw new Error("temporary_referral_lookup_failure"); } };
+    },
+  };
+  const response = await handleTelegramWebhook(request, {
+    DB,
+    TELEGRAM_WEBHOOK_SECRET: secret,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+});
