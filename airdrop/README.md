@@ -49,9 +49,16 @@ referrals. The backend must enforce uniqueness by Telegram user ID and wallet ad
   and sends SOBY manually from a dedicated distribution wallet after approval.
 - Record the real transaction hash for every payment. Do not mark a reward paid before
   the transaction is confirmed on SOBYA.
-- The initial campaign target is 100 participants. Core-task allocation is 1,100 SOBY
-  (100 participants × 11 SOBY). Referral rewards are additional and must be budgeted
-  against the number of qualified referrals before the campaign opens.
+- The approved campaign target is 1,000 participants. The total campaign budget is
+  13,000 SOBY and is not reduced when per-task rewards are lowered to reach more users.
+  Reserve 11,000 SOBY for core tasks (1,000 participants × 11 SOBY) and 2,000 SOBY
+  for referral bonuses within the same campaign budget. Each qualified referral costs
+  2 SOBY in total: 1 SOBY for the inviter and 1 SOBY for the invited participant.
+  The 2,000-SOBY referral reserve can cover up to 1,000 qualified referrals, subject to
+  the five-qualified-referrals-per-inviter limit. Track both allocations separately and
+  stop accepting reward claims when the relevant allocation is exhausted. The previously
+  documented 8,000-SOBY campaign allocation is superseded by this approved 13,000-SOBY
+  budget; do not treat the 11,000-SOBY core-task allocation as the whole campaign budget.
 
 ## Deployment sequence
 
