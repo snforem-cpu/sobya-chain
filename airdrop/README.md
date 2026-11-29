@@ -97,8 +97,9 @@ participant's wallet; no automatic token transfers occur.
    English/Arabic preference, personal referral links, and the three balance states.
    Task submission, owner review, referral qualification, and payout endpoints are still
    to be implemented.
-4. Set the webhook to the deployed Worker `/telegram/webhook` route using Telegram's
-   `setWebhook` `secret_token` parameter.
+4. Run `cd buy-api && npm test` for the webhook security tests, then set the webhook to
+   the deployed Worker `/telegram/webhook` route using Telegram's `setWebhook`
+   `secret_token` parameter.
 5. Run private end-to-end tests with test accounts and no real payouts.
 6. Open the public campaign only after task verification, duplicate prevention, referral
    qualification, budget enforcement, and manual payout review have all passed.
