@@ -54,3 +54,13 @@ test("eligible referral queues one reward for inviter and invitee in one batch",
   assert.equal(batches.length, 1);
   assert.equal(batches[0].length, 3);
 });
+
+test("referral budget exhaustion does not throw or affect the caller's core reward flow", async () => {
+  const { db } = mockDb({
+    referrer_telegram_id: "100",
+    approved_task_count: 7,
+    qualified_referral_count: 0,
+  });
+  db.batch = async () => { throw new Error("airdrop_budget_exhausted"); };
+  assert.equal(await qualifyReferralIfComplete({ DB: db }, "200", 123), false);
+});
