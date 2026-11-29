@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SOBYA Airdrop Admin</title>
+  <style>
+    :root{color-scheme:dark;--bg:#081426;--panel:#10213a;--line:#263b58;--muted:#a8b6c9;--text:#f4f7fb;--accent:#9d8cff;--good:#45c69a;--bad:#f07e86}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#081426,#101b34);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{max-width:1080px;margin:0 auto;padding:24px 16px 64px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}.panel{background:rgba(16,33,58,.94);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+    input,button{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid var(--line)}input{background:#09182b;color:var(--text);min-width:0;width:100%}
+    button{background:#8f80ed;color:#fff;border:0;font-weight:650;cursor:pointer}button.secondary{background:#263a57}button.danger{background:#8e394a}button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.small{font-size:13px}.hidden{display:none!important}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.stat{background:#0a192d;border:1px solid var(--line);padding:14px;border-radius:12px}.stat strong{display:block;font-size:24px;margin-top:4px}
+    .item{border-top:1px solid var(--line);padding:14px 0}.item:first-child{border-top:0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:0 0 auto}
+    code{overflow-wrap:anywhere;color:#c9c2ff}.status{margin-top:10px;color:var(--muted);white-space:pre-wrap}.error{color:var(--bad)}.success{color:var(--good)}
+    .txrow{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,2fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+    @media(max-width:640px){.txrow{grid-template-columns:1fr}.panel{padding:14px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div><h1>💎 SOBYA Airdrop Admin</h1><div class="muted small">Owner review · campaign accounting · manual payouts</div></div><button class="secondary" id="refresh" disabled>Refresh</button></header>
+  <section class="panel" id="loginPanel">
+    <h2>Owner sign in</h2>
+    <div class="row"><input id="password" type="password" autocomplete="current-password" placeholder="Admin password"><button id="login">Sign in</button></div>
+    <p class="muted small">The session token stays in this page's memory and is not saved in browser storage.</p>
+  </section>
+  <div id="dashboard" class="hidden">
+    <section class="panel"><h2>Campaign budget</h2><div class="grid" id="budgets"></div></section>
+    <section class="panel"><h2>Pending task reviews</h2><div id="claims" class="muted">Loading…</div></section>
+    <section class="panel"><h2>Approved rewards awaiting payout</h2><div id="rewards" class="muted">Loading…</div></section>
+  </div>
+  <div id="status" class="status" role="status"></div>
+</main>
+<script src="../buy/config.js"></script>
+<script>
+(() => {
+  const api = window.SOBYA_BUY_CONFIG?.apiBaseUrl || "https://sobya-chain.snforem.workers.dev";
+  let token = "";
+  const el = id => document.getElementById(id);
+  const status = (message, kind="") => { el("status").textContent=message; el("status").className="status "+kind; };
+  async function request(path, options={}) {
+    const headers={"content-type":"application/json",...(options.headers||{})};
+    if(token) headers.authorization="Bearer "+token;
+    const response=await fetch(api+path,{...options,headers});
+    const data=await response.json().catch(()=>({error:"invalid_server_response"}));
+    if(!response.ok) throw new Error(data.error||"request_failed");
+    return data;
+  }
+  async function login(){
+    status("Signing in…");
+    try{
+      const result=await request("/api/admin/login",{method:"POST",body:JSON.stringify({password:el("password").value})});
+      token=result.token; el("password").value=""; el("loginPanel").classList.add("hidden");
+      el("dashboard").classList.remove("hidden"); el("refresh").disabled=false;
+      status("Signed in. Review claims and confirm transfers before recording payouts.","success");
+      await refresh();
+    }catch(error){status("Sign-in failed: "+error.message,"error");}
+  }
+  async function refresh(){
+    try{
+      const [claimData,rewardData]=await Promise.all([
+        request("/api/admin/airdrop/claims"),
+        request("/api/admin/airdrop/rewards")
+      ]);
+      renderClaims(claimData.claims||[]);
+      renderRewards(rewardData.rewards||[]);
+      renderBudgets(rewardData.budgets||[]);
+      status("Dashboard updated.","success");
+    }catch(error){status("Could not load dashboard: "+error.message,"error");}
+  }
+  function renderBudgets(rows){
+    el("budgets").innerHTML=rows.map(row=>{
+      const name=row.bucket==="core"?"Core tasks":"Referrals";
+      return '<div class="stat"><span class="muted">'+name+'</span><strong>'+Number(row.committed_soby||0).toLocaleString()+' / '+Number(row.cap_soby||0).toLocaleString()+' SOBY</strong><span class="small muted">Remaining: '+Number(row.remaining_soby||0).toLocaleString()+' SOBY</span></div>';
+    }).join("")||'<div class="muted">No budget data. Apply migrations 0008–0010.</div>';
+  }
+  function renderClaims(rows){
+    if(!rows.length){el("claims").textContent="No pending claims.";return;}
+    el("claims").innerHTML=rows.map(row=>{
+      const proof=row.proof_reference?'<p class="small">Proof: <code>'+escapeHtml(row.proof_reference)+'</code></p>':"";
+      return '<article class="item"><strong>'+escapeHtml(row.title||row.task_key)+'</strong> · '+Number(row.reward_soby)+' SOBY'+
+        '<p class="small muted">Telegram ID: '+escapeHtml(row.telegram_user_id)+' · @'+escapeHtml(row.telegram_username||"no_username")+'</p>'+
+        '<p class="small">Wallet: <code>'+escapeHtml(row.wallet_address||"not submitted")+'</code></p>'+proof+
+        '<div class="actions"><button data-review="approve" data-id="'+Number(row.id)+'">Approve</button><button class="danger" data-review="reject" data-id="'+Number(row.id)+'">Reject</button></div></article>';
+    }).join("");
+  }
+  function renderRewards(rows){
+    const queued=rows.filter(row=>row.status==="queued");
+    if(!queued.length){el("rewards").textContent="No rewards awaiting payout.";return;}
+    el("rewards").innerHTML=queued.map(row=>{
+      const wallet=row.wallet_address?escapeHtml(row.wallet_address):"MISSING — do not pay";
+      const disabled=row.wallet_address?"":" disabled";
+      return '<div class="txrow"><div><strong>'+Number(row.amount_soby)+' SOBY</strong><div class="small muted">'+escapeHtml(row.reason)+'</div><div class="small">Telegram: '+escapeHtml(row.telegram_user_id)+'</div><div class="small">Recipient wallet: <code>'+wallet+'</code></div></div>'+
+        '<input aria-label="Transaction hash" placeholder="Confirmed SOBYA transaction hash" data-tx="'+Number(row.id)+'"'+disabled+'>'+
+        '<button data-payout="'+Number(row.id)+'"'+disabled+'>Mark paid</button></div>';
+    }).join("");
+  }
+  function escapeHtml(value){
+    return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  }
+  document.addEventListener("click",async event=>{
+    const review=event.target.closest("[data-review]");
+    const payout=event.target.closest("[data-payout]");
+    try{
+      if(review){
+        review.disabled=true;
+        await request("/api/admin/airdrop/review",{method:"POST",body:JSON.stringify({claimId:Number(review.dataset.id),decision:review.dataset.review})});
+        await refresh();
+      }else if(payout){
+        const id=payout.dataset.payout;
+        const tx=document.querySelector('[data-tx="'+id+'"]')?.value.trim()||"";
+        if(!/^0x[a-fA-F0-9]{64}$/.test(tx)){status("Enter a valid transaction hash.","error");return;}
+        if(!confirm("Confirm that this SOBY transfer is successful and confirmed on the SOBYA explorer?"))return;
+        payout.disabled=true;
+        await request("/api/admin/airdrop/payout",{method:"POST",body:JSON.stringify({rewardId:Number(id),transactionHash:tx})});
+        await refresh();
+      }
+    }catch(error){status("Action failed: "+error.message,"error");}
+  });
+  el("login").addEventListener("click",login);
+  el("password").addEventListener("keydown",event=>{if(event.key==="Enter")login();});
+  el("refresh").addEventListener("click",refresh);
+})();
+</script>
+</body>
+</html>
