@@ -40,3 +40,11 @@ test("all commerce API routes remain fail-closed", async () => {
     assert.equal(body.error, "commerce_not_configured", path);
   }
 });
+
+
+test("Airdrop payout migration enforces transaction-hash uniqueness", async () => {
+  const migration = await readFile(new URL("../migrations/0012_airdrop_payout_tx_unique.sql", import.meta.url), "utf8");
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS/i);
+  assert.match(migration, /transaction_hash/i);
+  assert.match(migration, /WHERE transaction_hash IS NOT NULL/i);
+});
