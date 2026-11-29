@@ -160,12 +160,12 @@ const TASKS = [
 ];
 
 async function addQueuedReward(env, userId, taskKey, now) {
-  await env.DB.prepare(\`
+  await env.DB.prepare(`
     INSERT OR IGNORE INTO airdrop_rewards
       (telegram_user_id, reason, amount_soby, status, budget_bucket, created_at)
     SELECT ?, ?, reward_soby, 'queued', 'core', ?
     FROM airdrop_tasks WHERE task_key=? AND enabled=1
-  \`).bind(userId, \`task:\${taskKey}\`, now, taskKey).run();
+  `).bind(userId, `task:${taskKey}`, now, taskKey).run();
 }
 
 async function claimTask(env, userId, taskKey, proof, automatic = false) {
@@ -175,11 +175,11 @@ async function claimTask(env, userId, taskKey, proof, automatic = false) {
   if (!task) return { error: "unknown_task" };
   const now = Math.floor(Date.now() / 1000);
   const status = automatic ? "approved" : "pending";
-  const inserted = await env.DB.prepare(\`
+  const inserted = await env.DB.prepare(`
     INSERT OR IGNORE INTO airdrop_task_claims
       (telegram_user_id, task_key, status, proof_reference, reviewed_by, created_at, reviewed_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  \`).bind(userId, taskKey, status, proof || null, automatic ? "system" : null, now, automatic ? now : null).run();
+  `).bind(userId, taskKey, status, proof || null, automatic ? "system" : null, now, automatic ? now : null).run();
   if (!Number(inserted.meta?.changes || 0)) return { error: "already_submitted" };
   if (automatic) {
     try { await addQueuedReward(env, userId, taskKey, now); }
@@ -205,7 +205,7 @@ async function showTasks(env, chatId, userId, language) {
   const rows = TASKS.map(([key, en, ar]) => {
     const status = byKey.get(key);
     const suffix = status === "approved" ? " ✓" : status === "pending" ? " …" : status === "rejected" ? " ✕" : "";
-    return [{ text: (language === "ar" ? ar : en) + suffix, callback_data: \`airdrop:task:\${key}\` }];
+    return [{ text: (language === "ar" ? ar : en) + suffix, callback_data: `airdrop:task:${key}` }];
   });
   await telegram(env, "sendMessage", {
     chat_id: chatId,
@@ -223,7 +223,7 @@ async function submitTask(env, chatId, userId, language, taskKey, proof) {
     const result = await claimTask(env, userId, taskKey, "telegram_membership", true);
     if (result.error === "already_submitted") return send("This task is already recorded.", "تم تسجيل المهمة مسبقاً.");
     if (result.error === "budget_exhausted") return send("The core campaign budget is exhausted.", "تم استنفاد مخصص المهام.");
-    return send(\`Verified: \${result.reward} SOBY added to approved balance, awaiting manual payout.\`, \`تم التحقق وإضافة \${result.reward} SOBY إلى رصيدك المعتمد بانتظار التحويل اليدوي.\`);
+    return send(`Verified: ${result.reward} SOBY added to approved balance, awaiting manual payout.`, `تم التحقق وإضافة ${result.reward} SOBY إلى رصيدك المعتمد بانتظار التحويل اليدوي.`);
   }
   if (taskKey === "wallet") {
     if (!/^0x[0-9a-fA-F]{40}$/.test(proof || "")) return send("Use: /submit wallet 0xYourEVMAddress", "استخدم: /submit wallet 0xعنوان_محفظتك");
@@ -239,7 +239,7 @@ async function submitTask(env, chatId, userId, language, taskKey, proof) {
   if (!proof || proof.length < 4 || proof.length > 500) return send("Provide a proof URL or description (4–500 characters).", "أرسل رابط الإثبات أو وصفاً (4–500 حرف).");
   const result = await claimTask(env, userId, taskKey, proof, false);
   if (result.error === "already_submitted") return send("This task was already submitted.", "سبق إرسال هذه المهمة.");
-  return send(\`Proof received. \${result.reward} SOBY pending owner review.\`, \`تم استلام الإثبات. مكافأة \${result.reward} SOBY قيد مراجعة المالك.\`);
+  return send(`Proof received. ${result.reward} SOBY pending owner review.`, `تم استلام الإثبات. مكافأة ${result.reward} SOBY قيد مراجعة المالك.`);
 }
 
 export async function handleTelegramWebhook(request, env) {
