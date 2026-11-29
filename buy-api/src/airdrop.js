@@ -307,7 +307,8 @@ export async function handleTelegramWebhook(request, env) {
   try {
     // Retry any referral qualification that may have been deferred by a transient
     // database error after the participant's final task was recorded.
-    const actorId = update?.message?.from?.id ?? update?.callback_query?.from?.id;
+    const actorId = (update?.message?.chat?.type === "private" ? update.message.from?.id : undefined)
+      ?? update?.callback_query?.from?.id;
     if (actorId !== undefined && actorId !== null) {
       const actorUserId = String(actorId);
       const actor = await env.DB.prepare(
