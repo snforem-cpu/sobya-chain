@@ -99,7 +99,7 @@ participant's wallet; no automatic token transfers occur.
    `SOBYA_CHANNEL_ID` and `SOBYA_GROUP_ID` as Worker variables. Wallet submission accepts
    an EVM address; Proof, Invoice Proof, and network-addition evidence remain pending
    until owner review. Verified automatic tasks enter the approved/manual-payout balance.
-4. Owner API routes require the existing admin bearer session:
+4. The owner dashboard is `airdrop/admin.html` (GitHub Pages path: `/sobya-chain/airdrop/admin.html`). It uses the existing manual-admin login and displays pending claims, campaign budget usage, queued rewards, and confirmed manual payout recording.\n5. Owner API routes require the existing admin bearer session:
    - `GET /api/admin/airdrop/claims` lists pending claims.
    - `POST /api/admin/airdrop/review` accepts `{ claimId, decision: "approve"|"reject" }`.
    - `GET /api/admin/airdrop/rewards` lists queued/paid rewards and budget usage.
@@ -107,13 +107,13 @@ participant's wallet; no automatic token transfers occur.
      owner has sent SOBY and independently confirmed the transaction on the SOBYA explorer.
    Approving the final task can qualify a referral, subject to five referrals per inviter
    and the referral budget cap. The API only records accounting; it never sends tokens.
-5. Run `cd buy-api && npm test` for the webhook security tests, then set the webhook to
+6. Run `cd buy-api && npm test` for the webhook security tests, then set the webhook to
    the deployed Worker `/telegram/webhook` route using Telegram's `setWebhook`
    `secret_token` parameter.
-6. Run private end-to-end tests with test accounts and no real payouts. Exercise each
+7. Run private end-to-end tests with test accounts and no real payouts. Exercise each
    task, review approval/rejection, referral qualification, budget exhaustion, and manual
    payout recording before public launch.
-7. Open the public campaign only after all verification, duplicate prevention, referral,
+8. Open the public campaign only after all verification, duplicate prevention, referral,
    budget, and payout tests have passed.
 
 The bot username is deliberately configuration, not hard-coded. Create/confirm it with
