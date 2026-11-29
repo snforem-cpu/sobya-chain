@@ -248,6 +248,11 @@ async function verifyMembership(env, chatId, userId) {
     (member.status === "restricted" && member.is_member === true);
 }
 
+function telegramJoinUrl(destination) {
+  const username = String(destination || "").trim().replace(/^@/, "");
+  return /^[A-Za-z0-9_]{5,32}$/.test(username) ? `https://t.me/${username}` : null;
+}
+
 async function showTasks(env, chatId, userId, language) {
   const claims = await env.DB.prepare("SELECT task_key,status FROM airdrop_task_claims WHERE telegram_user_id=?").bind(userId).all();
   const byKey = new Map((claims.results || []).map(x => [x.task_key, x.status]));
@@ -400,19 +405,49 @@ export async function handleTelegramWebhook(request, env) {
         await showBalance(env, chatId, userId, await getLanguage(env, userId));
       } else if (action === "airdrop:tasks" && participant) {
         await showTasks(env, chatId, userId, await getLanguage(env, userId));
+      } else if (action.startsWith("airdrop:verify:") && participant) {
+        const taskKey = action.slice("airdrop:verify:".length);
+        if (taskKey === "official_channel" || taskKey === "community_group") {
+          await submitTask(env, chatId, userId, await getLanguage(env, userId), taskKey, "check");
+        }
       } else if (action.startsWith("airdrop:task:") && participant) {
         const taskKey = action.slice("airdrop:task:".length);
         const language = await getLanguage(env, userId);
         const hints = {
-          official_channel: ["Join the official channel, then use /tasks again.", "انضم للقناة الرسمية ثم أعد فتح /tasks."],
-          community_group: ["Join the community group, then use /tasks again.", "انضم لمجموعة المجتمع ثم أعد فتح /tasks."],
           wallet: ["Send: /submit wallet 0xYourEVMAddress", "أرسل: /submit wallet 0xعنوان_محفظتك"],
           sobya_proof: ["Send: /submit sobya_proof proof_URL_or_description", "أرسل: /submit sobya_proof رابط_أو_وصف_الإثبات"],
           invoice_proof: ["Send: /submit invoice_proof proof_URL_or_description", "أرسل: /submit invoice_proof رابط_أو_وصف_الإثبات"],
           metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
         };
         if (taskKey === "official_channel" || taskKey === "community_group") {
-          await submitTask(env, chatId, userId, language, taskKey, "check");
+          const isChannel = taskKey === "official_channel";
+          const destination = isChannel ? env.SOBYA_CHANNEL_ID : env.SOBYA_GROUP_ID;
+          const joinUrl = telegramJoinUrl(destination);
+          if (!joinUrl) {
+            await telegram(env, "sendMessage", {
+              chat_id: chatId,
+              text: language === "ar"
+                ? "رابط الانضمام غير متاح حالياً. يرجى المحاولة لاحقاً."
+                : "The join link is currently unavailable. Please try again later.",
+            });
+          } else {
+            await telegram(env, "sendMessage", {
+              chat_id: chatId,
+              text: language === "ar"
+                ? (isChannel
+                  ? "📢 مهمة الانضمام إلى قناة SOBYA الرسمية\n\n1) اضغط «الانضمام إلى القناة».\n2) بعد الانضمام، ارجع إلى البوت واضغط «تحقق من الانضمام».\n\nالمكافأة: 1 SOBY."
+                  : "👥 مهمة الانضمام إلى مجموعة SOBYA\n\n1) اضغط «الانضمام إلى المجموعة».\n2) بعد الانضمام، ارجع إلى البوت واضغط «تحقق من الانضمام».\n\nالمكافأة: 1 SOBY.")
+                : (isChannel
+                  ? "📢 Join the official SOBYA channel\n\n1) Tap “Join channel”.\n2) Return here and tap “Verify membership”.\n\nReward: 1 SOBY."
+                  : "👥 Join the SOBYA community group\n\n1) Tap “Join group”.\n2) Return here and tap “Verify membership”.\n\nReward: 1 SOBY."),
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: language === "ar" ? (isChannel ? "الانضمام إلى القناة" : "الانضمام إلى المجموعة") : (isChannel ? "Join channel" : "Join group"), url: joinUrl }],
+                  [{ text: language === "ar" ? "تحقق من الانضمام" : "Verify membership", callback_data: `airdrop:verify:${taskKey}` }],
+                ],
+              },
+            });
+          }
         } else if (hints[taskKey]) {
           await telegram(env, "sendMessage", { chat_id: chatId, text: hints[taskKey][language === "ar" ? 1 : 0] });
         }
