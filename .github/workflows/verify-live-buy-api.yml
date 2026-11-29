@@ -29,7 +29,16 @@ jobs:
           if (health.service !== 'sobya-buy-api' || health.status !== 'online') throw new Error('Unexpected BUY API health response');
           if (health.databaseConfigured !== true) throw new Error('BUY API database is not configured');
           if (health.salesEnabled !== false || health.commerceReady !== false) throw new Error('Automatic checkout must remain fail-closed');
-          const priceResponse = await fetch(base + '/api/manual/price', { headers: { Origin: origin } });
+          const telegramResponse = await fetch(base + '/telegram/diagnostics');
+  if (!telegramResponse.ok) throw new Error('Telegram diagnostics returned HTTP ' + telegramResponse.status);
+  const telegram = await telegramResponse.json();
+  if (telegram.service !== 'sobya-telegram') throw new Error('Unexpected Telegram diagnostics response');
+  if (telegram.webhookSecretConfigured !== true) throw new Error('Telegram webhook secret is not configured in production');
+  if (telegram.botTokenConfigured !== true) throw new Error('Telegram bot token is not configured in production');
+  if (telegram.database !== 'ok') throw new Error('Telegram D1 runtime probe failed');
+  if (telegram.telegramApi !== 'ok') throw new Error('Telegram Bot API getMe probe failed');
+  console.log('PASS: Telegram webhook secret and bot token are configured; D1 query and Telegram Bot API are reachable.');
+  const priceResponse = await fetch(base + '/api/manual/price', { headers: { Origin: origin } });
           if (!priceResponse.ok) throw new Error('Manual price endpoint returned HTTP ' + priceResponse.status);
           const price = await priceResponse.json();
           if (!Number.isFinite(Number(price.priceUsd)) || Number(price.priceUsd) <= 0) throw new Error('Manual SOBY price is invalid');
