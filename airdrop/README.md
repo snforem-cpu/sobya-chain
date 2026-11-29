@@ -32,6 +32,29 @@ campaign tasks. At that point the inviter receives 1 SOBY and the new participan
 an additional 1 SOBY. A participant may earn referral bonuses for at most five qualified
 referrals. The backend must enforce uniqueness by Telegram user ID and wallet address.
 
+## Participant reward balance
+
+The bot must show each participant three separate balances:
+
+- **Pending review:** the sum of rewards for submitted task claims that are still pending
+  review. This is visible to the participant but is not yet an approved payable reward.
+- **Approved / awaiting payout:** the sum of queued reward-ledger entries approved by
+  the owner but not yet transferred. This is the participant's payable SOBY balance.
+- **Paid:** the sum of rewards whose manual on-chain transfers have been confirmed and
+  whose transaction hashes have been recorded.
+
+A task claim must not become an approved reward merely because the participant submits
+it. Manual tasks remain pending until the owner approves them. For automatic checks, the
+bot may record a verified claim, but the reward is credited to the approved ledger only
+once the applicable verification and campaign rules pass. Never create duplicate reward
+entries for the same participant and reason.
+
+When the owner manually sends SOBY, record the confirmed transaction hash and mark the
+corresponding queued reward as paid. Until then, it remains in the approved / awaiting
+payout balance. A pending or rejected claim must never be counted as paid. The bot must
+make clear that displayed rewards are campaign credits, not tokens already held in the
+participant's wallet; no automatic token transfers occur.
+
 ## Verification and payout safeguards
 
 - Telegram membership is checked server-side through Telegram's Bot API. The bot must
