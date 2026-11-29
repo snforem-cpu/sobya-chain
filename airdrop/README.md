@@ -88,7 +88,7 @@ participant's wallet; no automatic token transfers occur.
 1. Apply migrations `0008_airdrop.sql` through `0011_airdrop_user_preferences.sql` to
    the existing D1 database in numerical order. Migration 0010 enforces the 11,000-SOBY
    core and 2,000-SOBY referral caps in SQLite and creates the participant-balance and
-   budget-usage views. Migration 0011 stores each participant's language preference.
+   budget-usage views. Migration 0011 stores each participant's language preference. Migration 0012 adds a database-enforced unique index for payout transaction hashes, preventing the same on-chain transaction from being recorded against two rewards.
 2. Configure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` as Cloudflare Worker
    secrets; never commit either value. Set `TELEGRAM_BOT_USERNAME` as a Worker variable
    (without the `@`) so the bot can create personal invite links. Configure the official
