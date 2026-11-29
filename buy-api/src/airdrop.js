@@ -305,6 +305,23 @@ export async function handleTelegramWebhook(request, env) {
   catch { return response({ error: "invalid_json" }, 400); }
 
   try {
+    // Retry any referral qualification that may have been deferred by a transient
+    // database error after the participant's final task was recorded.
+    const actorId = update?.message?.from?.id ?? update?.callback_query?.from?.id;
+    if (actorId !== undefined && actorId !== null) {
+      const actorUserId = String(actorId);
+      const actor = await env.DB.prepare(
+        "SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?"
+      ).bind(actorUserId).first();
+      if (actor) {
+        try {
+          await qualifyReferralIfComplete(env, actorUserId, Math.floor(Date.now() / 1000));
+        } catch {
+          // Do not block normal bot interactions; a later update can retry safely.
+        }
+      }
+    }
+
     if (update?.message?.from && update.message.chat?.id && update.message.chat.type === "private") {
       const from = update.message.from;
       const chatId = update.message.chat.id;
