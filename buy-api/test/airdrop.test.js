@@ -151,3 +151,117 @@ for (const [taskKey, expectedUrl, expectedLabel] of [
     }
   });
 }
+
+
+for (const [taskKey, expectedUrl, expectedLabel] of [
+  ["sobya_proof", "https://snforem-cpu.github.io/sobya-chain/proof-suite/#file", "فتح أداة إثبات الملفات"],
+  ["invoice_proof", "https://snforem-cpu.github.io/sobya-chain/proof-suite/#invoice-register", "فتح أداة إثبات الفواتير"],
+]) {
+  test(`airdrop ${taskKey} task provides the correct live tool link`, async () => {
+    const sent = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (_url, options) => {
+      sent.push(JSON.parse(options.body));
+      return new Response(JSON.stringify({ ok: true, result: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const DB = {
+      prepare(sql) {
+        return {
+          bind() { return this; },
+          async first() {
+            if (sql.includes("FROM airdrop_referrals r")) return null;
+            if (sql.includes("airdrop_user_preferences")) return { language: "ar" };
+            return { telegram_user_id: "12345" };
+          },
+        };
+      },
+    };
+    try {
+      const request = new Request("https://worker.example/telegram/webhook", {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+        body: JSON.stringify({
+          update_id: 51,
+          callback_query: {
+            id: "tool-link-callback",
+            from: { id: 12345 },
+            message: { message_id: 2, chat: { id: 12345, type: "private" } },
+            data: `airdrop:task:${taskKey}`,
+          },
+        }),
+      });
+      const response = await handleTelegramWebhook(request, {
+        DB,
+        TELEGRAM_WEBHOOK_SECRET: secret,
+      });
+      assert.equal(response.status, 200);
+      const message = sent.find(item => item.reply_markup?.inline_keyboard?.[0]?.[0]?.url);
+      assert.ok(message, "tool task should include a clickable URL button");
+      assert.equal(message.reply_markup.inline_keyboard[0][0].url, expectedUrl);
+      assert.equal(message.reply_markup.inline_keyboard[0][0].text, expectedLabel);
+      assert.ok(sent.some(item => item.text?.includes(`/submit ${taskKey}`)), "task should explain how to submit the test");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+}
+
+test("invite dashboard shows successful referrals and referral reward balances", async () => {
+  const sent = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    sent.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({ ok: true, result: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const DB = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes("FROM airdrop_referrals r")) return null;
+          if (sql.includes("SUM(CASE WHEN status='qualified'")) return { successful: 3, pending: 2 };
+          if (sql.includes("reason LIKE 'referral:invited:%'")) return { awaiting: 20, paid: 10 };
+          if (sql.includes("airdrop_user_preferences")) return { language: "ar" };
+          return { telegram_user_id: "12345" };
+        },
+      };
+    },
+  };
+  try {
+    const request = new Request("https://worker.example/telegram/webhook", {
+      method: "POST",
+      headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+      body: JSON.stringify({
+        update_id: 52,
+        callback_query: {
+          id: "invite-dashboard-callback",
+          from: { id: 12345 },
+          message: { message_id: 3, chat: { id: 12345, type: "private" } },
+          data: "airdrop:invite",
+        },
+      }),
+    });
+    const response = await handleTelegramWebhook(request, {
+      DB,
+      TELEGRAM_WEBHOOK_SECRET: secret,
+      TELEGRAM_BOT_USERNAME: "SOBYA_Airdrop_Bot",
+    });
+    assert.equal(response.status, 200);
+    const message = sent.find(item => item.text?.includes("الإحالات الناجحة"));
+    assert.ok(message);
+    assert.match(message.text, /الإحالات الناجحة: 3/);
+    assert.match(message.text, /قيد إكمال المهام: 2/);
+    assert.match(message.text, /مكافآت الإحالات: 30 SOBY/);
+    assert.match(message.text, /بانتظار التحويل: 20 SOBY/);
+    assert.match(message.text, /تم تحويلها: 10 SOBY/);
+    assert.match(message.text, /10 SOBY لكل إحالة/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
