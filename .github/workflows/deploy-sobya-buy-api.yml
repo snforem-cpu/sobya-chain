@@ -45,15 +45,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Configure SOBYA owner password secret
-        run: printf "%s" "$SOBYA_ADMIN_PASSWORD" | npx --yes wrangler@4 secret put SOBYA_ADMIN_PASSWORD --config wrangler.toml
+      - name: Deploy Worker with owner password secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SOBYA_ADMIN_PASSWORD" || { echo "SOBYA_ADMIN_PASSWORD GitHub Actions secret is missing"; exit 1; }
+          umask 077
+          trap 'rm -f .sobya-deploy-secrets.json' EXIT
+          node -e 'require("node:fs").writeFileSync(".sobya-deploy-secrets.json", JSON.stringify({ SOBYA_ADMIN_PASSWORD: process.env.SOBYA_ADMIN_PASSWORD }), { mode: 0o600 })'
+          npx --yes wrangler@4 deploy --config wrangler.toml --secrets-file .sobya-deploy-secrets.json
         env:
           SOBYA_ADMIN_PASSWORD: ${{ secrets.SOBYA_ADMIN_PASSWORD }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy fail-closed API Worker
-        run: npx --yes wrangler@4 deploy --config wrangler.toml
-        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
