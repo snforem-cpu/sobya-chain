@@ -62,10 +62,10 @@ CREATE INDEX IF NOT EXISTS idx_airdrop_referrals_referrer ON airdrop_referrals(r
 CREATE INDEX IF NOT EXISTS idx_airdrop_rewards_status ON airdrop_rewards(status, created_at);
 
 INSERT OR IGNORE INTO airdrop_tasks (task_key,title,reward_soby,verification_mode) VALUES
- ('registration','Start the SOBYA Airdrop bot and register',10,'automatic'),
- ('official_channel','Join the official SOBYA Telegram channel',10,'automatic'),
- ('community_group','Join the SOBYA community group',10,'automatic'),
- ('wallet','Submit a SOBYA EVM wallet address',20,'automatic'),
- ('sobya_proof','Try SOBYA Proof',10,'manual'),
- ('invoice_proof','Try SOBYA Invoice Proof',10,'manual'),
- ('certificate','Try SOBYA Certificate',10,'manual');
+ ('registration','Start the SOBYA Airdrop bot and register',1,'automatic'),
+ ('official_channel','Join the official SOBYA Telegram channel',1,'automatic'),
+ ('community_group','Join the SOBYA community group',1,'automatic'),
+ ('wallet','Submit a SOBYA EVM wallet address',1,'automatic'),
+ ('sobya_proof','Try SOBYA Proof',1,'manual'),
+ ('invoice_proof','Try SOBYA Invoice Proof',1,'manual'),
+ ('certificate','SOBYA Certificate (removed)',0,'manual');
