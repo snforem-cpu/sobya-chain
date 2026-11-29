@@ -93,16 +93,28 @@ participant's wallet; no automatic token transfers occur.
    secrets; never commit either value. Set `TELEGRAM_BOT_USERNAME` as a Worker variable
    (without the `@`) so the bot can create personal invite links. Configure the official
    channel/group IDs before enabling membership checks in the task workflow.
-3. The initial webhook slice supports `/start` registration, `/balance`, `/language`,
-   English/Arabic preference, personal referral links, and the three balance states.
-   Task submission, owner review, referral qualification, and payout endpoints are still
-   to be implemented.
-4. Run `cd buy-api && npm test` for the webhook security tests, then set the webhook to
+3. The Telegram webhook supports `/start`, `/tasks`, `/submit`, `/balance`, and
+   `/language`, with English/Arabic preference and personal referral links. Channel and
+   group membership are checked with Telegram `getChatMember`; configure
+   `SOBYA_CHANNEL_ID` and `SOBYA_GROUP_ID` as Worker variables. Wallet submission accepts
+   an EVM address; Proof, Invoice Proof, and network-addition evidence remain pending
+   until owner review. Verified automatic tasks enter the approved/manual-payout balance.
+4. Owner API routes require the existing admin bearer session:
+   - `GET /api/admin/airdrop/claims` lists pending claims.
+   - `POST /api/admin/airdrop/review` accepts `{ claimId, decision: "approve"|"reject" }`.
+   - `GET /api/admin/airdrop/rewards` lists queued/paid rewards and budget usage.
+   - `POST /api/admin/airdrop/payout` accepts `{ rewardId, transactionHash }` after the
+     owner has sent SOBY and independently confirmed the transaction on the SOBYA explorer.
+   Approving the final task can qualify a referral, subject to five referrals per inviter
+   and the referral budget cap. The API only records accounting; it never sends tokens.
+5. Run `cd buy-api && npm test` for the webhook security tests, then set the webhook to
    the deployed Worker `/telegram/webhook` route using Telegram's `setWebhook`
    `secret_token` parameter.
-5. Run private end-to-end tests with test accounts and no real payouts.
-6. Open the public campaign only after task verification, duplicate prevention, referral
-   qualification, budget enforcement, and manual payout review have all passed.
+6. Run private end-to-end tests with test accounts and no real payouts. Exercise each
+   task, review approval/rejection, referral qualification, budget exhaustion, and manual
+   payout recording before public launch.
+7. Open the public campaign only after all verification, duplicate prevention, referral,
+   budget, and payout tests have passed.
 
 The bot username is deliberately configuration, not hard-coded. Create/confirm it with
 BotFather before configuring the public referral URL.
