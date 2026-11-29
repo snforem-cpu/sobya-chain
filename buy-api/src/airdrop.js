@@ -216,8 +216,8 @@ export async function handleTelegramWebhook(request, env) {
           await telegram(env, "sendMessage", {
             chat_id: chatId,
             text: language === "ar"
-              ? `رابط دعوتك إلى SOBYA Airdrop:\\n${link}\\n\\nتُحتسب مكافأة الإحالة بعد إكمال صديقك جميع المهام واجتياز المراجعة.`
-              : `Your SOBYA Airdrop invite link:\\n${link}\\n\\nReferral rewards are counted only after your friend completes all tasks and passes review.`,
+              ? `رابط دعوتك إلى SOBYA Airdrop:\n${link}\n\nتُحتسب مكافأة الإحالة بعد إكمال صديقك جميع المهام واجتياز المراجعة.`
+              : `Your SOBYA Airdrop invite link:\n${link}\n\nReferral rewards are counted only after your friend completes all tasks and passes review.`,
             reply_markup: menu(language),
           });
         }
