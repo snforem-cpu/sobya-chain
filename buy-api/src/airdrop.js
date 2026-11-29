@@ -95,11 +95,17 @@ async function registerParticipant(env, from, startPayload) {
     VALUES (?, 'en', ?, ?)
   `).bind(userId, now, now).run();
 
-  // Registration is the first verifiable task; credit it as pending review exactly once.
+  // Registration is verified by Telegram identity and credited to the manual payout queue.
   await env.DB.prepare(`
     INSERT OR IGNORE INTO airdrop_task_claims
-      (telegram_user_id, task_key, status, created_at)
-    VALUES (?, 'registration', 'pending', ?)
+      (telegram_user_id, task_key, status, reviewed_by, created_at, reviewed_at)
+    VALUES (?, 'registration', 'approved', 'system', ?, ?)
+  `).bind(userId, now, now).run();
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO airdrop_rewards
+      (telegram_user_id, reason, amount_soby, status, budget_bucket, created_at)
+    SELECT ?, 'task:registration', reward_soby, 'queued', 'core', ?
+    FROM airdrop_tasks WHERE task_key='registration' AND enabled=1
   `).bind(userId, now).run();
 
   return { userId, isNew };
