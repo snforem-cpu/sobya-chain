@@ -85,8 +85,10 @@ participant's wallet; no automatic token transfers occur.
 
 ## Deployment sequence
 
-1. Apply `buy-api/migrations/0008_airdrop.sql` and `0009_airdrop_reward_update.sql`
-   to the existing D1 database in order.
+1. Apply `buy-api/migrations/0008_airdrop.sql`, `0009_airdrop_reward_update.sql`, and
+   `0010_airdrop_budget_balances.sql` to the existing D1 database in order. Migration 0010
+   enforces the 11,000-SOBY core and 2,000-SOBY referral caps in SQLite and creates
+   `airdrop_participant_balances` and `airdrop_budget_usage` views for the bot/admin UI.
 2. Configure Telegram bot token, webhook secret, official channel ID and group ID as
    Cloudflare Worker secrets/variables; never commit these values.
 3. Implement and test the Telegram webhook and owner review endpoints.
