@@ -12,6 +12,7 @@ migrations_dir = "migrations"
 SALE_ENABLED = "false"
 ALLOWED_ORIGIN = "https://snforem-cpu.github.io"
 TELEGRAM_BOT_USERNAME = "SOBYA_Airdrop_Bot"
+TELEGRAM_OWNER_ID = "8146774115"
 SOBYA_CHANNEL_ID = "@SOBYAOfficial"
 SOBYA_GROUP_ID = "@SOBYACommunity"
 

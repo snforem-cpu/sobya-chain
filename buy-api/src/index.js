@@ -318,6 +318,11 @@ export default {
                 AND p.wallet_address IS NOT NULL
             )
             AND NOT EXISTS (SELECT 1 FROM airdrop_rewards WHERE transaction_hash=?)
+            AND NOT EXISTS (
+              SELECT 1 FROM airdrop_withdrawal_requests w
+              WHERE w.telegram_user_id=airdrop_rewards.telegram_user_id
+                AND w.status IN ('pending','approved')
+            )
         `).bind(tx, Math.floor(Date.now()/1000), rewardId, tx).run();
         if (!Number(result.meta?.changes || 0)) return json({ error: "reward_not_queued_or_tx_already_used" }, 409, allowed);
         return json({ paid: true, rewardId, transactionHash: tx }, 200, allowed);

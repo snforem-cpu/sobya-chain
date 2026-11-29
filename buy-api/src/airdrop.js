@@ -246,7 +246,7 @@ async function claimTask(env, userId, taskKey, proof, automatic = false) {
     }
     await qualifyReferralIfComplete(env, userId, now);
   }
-  return { status, reward: Number(task.reward_soby) };
+  return { status, reward: Number(task.reward_soby), claimId: Number(inserted.meta?.last_row_id || 0) };
 }
 
 async function verifyMembership(env, chatId, userId) {
@@ -307,12 +307,81 @@ async function submitTask(env, chatId, userId, language, taskKey, proof, proofIm
     const proofRecord = JSON.stringify({ walletAddress: proof.toLowerCase(), telegramPhotoFileId: proofImageFileId });
     const result = await claimTask(env, userId, taskKey, proofRecord, false);
     if (result.error === "already_submitted") return send("This task was already submitted.", "سبق إرسال هذه المهمة.");
+    await ownerClaimNotice(env,result.claimId,userId,taskKey,result.reward,proofRecord);
     return send("Screenshot and wallet address received. 5 SOBY pending owner review.", "تم استلام الصورة وعنوان المحفظة. مكافأة 5 SOBY قيد مراجعة المالك.");
   }
   if (!proof || proof.length < 4 || proof.length > 500) return send("Provide a proof URL or description (4–500 characters).", "أرسل رابط الإثبات أو وصفاً (4–500 حرف).");
   const result = await claimTask(env, userId, taskKey, proof, false);
   if (result.error === "already_submitted") return send("This task was already submitted.", "سبق إرسال هذه المهمة.");
+  await ownerClaimNotice(env,result.claimId,userId,taskKey,result.reward,proof);
   return send(`Proof received. ${result.reward} SOBY pending owner review.`, `تم استلام الإثبات. مكافأة ${result.reward} SOBY قيد مراجعة المالك.`);
+}
+
+
+async function ownerClaimNotice(env,id,userId,task,reward,proof) {
+ const p=await env.DB.prepare("SELECT telegram_username,wallet_address FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first()||{};
+ let d={}; try{d=JSON.parse(proof||"")}catch{}
+ const txt="SOBYA proof review\nClaim: "+id+"\nUser: "+userId+" (@"+(p.telegram_username||"—")+")\nTask: "+task+"\nReward: "+reward+" SOBY\nWallet: "+(d.walletAddress||p.wallet_address||"—");
+ const kb={inline_keyboard:[[{text:"✅ Approve",callback_data:"owner:claim:approve:"+id},{text:"❌ Reject",callback_data:"owner:claim:reject:"+id}]]};
+ const chat_id=String(env.TELEGRAM_OWNER_ID||""); if(!chat_id)return;
+ if(d.telegramPhotoFileId) await telegram(env,"sendPhoto",{chat_id,photo:d.telegramPhotoFileId,caption:txt,reply_markup:kb});
+ else await telegram(env,"sendMessage",{chat_id,text:txt+"\nProof: "+String(proof||"—").slice(0,700),reply_markup:kb});
+}
+async function withdrawRequest(env,chatId,userId,lang) {
+ const send=(en,ar)=>telegram(env,"sendMessage",{chat_id:chatId,text:lang==="ar"?ar:en,reply_markup:menu(lang)});
+ const p=await env.DB.prepare("SELECT wallet_address FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
+ if(!p?.wallet_address)return send("Register your wallet first with /tasks.","سجّل محفظتك أولاً من /tasks.");
+ const active=await env.DB.prepare("SELECT id FROM airdrop_withdrawal_requests WHERE telegram_user_id=? AND status IN ('pending','approved')").bind(userId).first();
+ if(active)return send("You already have an active withdrawal request.","لديك طلب سحب قائم بالفعل.");
+ const b=await env.DB.prepare("SELECT COALESCE(SUM(amount_soby),0) amount FROM airdrop_rewards WHERE telegram_user_id=? AND status='queued'").bind(userId).first();
+ const amount=Number(b?.amount||0); if(!Number.isSafeInteger(amount)||amount<=0)return send("No approved balance is available.","لا يوجد رصيد معتمد متاح للسحب.");
+ const id=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
+ await env.DB.prepare("INSERT INTO airdrop_withdrawal_requests (id,telegram_user_id,amount_soby,wallet_address,status,created_at,updated_at) VALUES (?,?,?,?,'pending',?,?)").bind(id,userId,amount,p.wallet_address,now,now).run();
+ const u=await env.DB.prepare("SELECT telegram_username FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first()||{};
+ await telegram(env,"sendMessage",{chat_id:String(env.TELEGRAM_OWNER_ID||""),text:"SOBYA withdrawal\nID: "+id+"\nUser: "+userId+" (@"+(u.telegram_username||"—")+")\nAmount: "+amount+" SOBY\nWallet: "+p.wallet_address,reply_markup:{inline_keyboard:[[{text:"✅ Approve",callback_data:"owner:withdraw:approve:"+id},{text:"❌ Reject",callback_data:"owner:withdraw:reject:"+id}]]}});
+ return send("Your full approved balance request was sent for review. No automatic transfer occurs.","تم إرسال طلب سحب كامل رصيدك المعتمد للمراجعة. لا يوجد تحويل تلقائي.");
+}
+async function ownerAction(env,q,action) {
+ if(String(q.from?.id||"")!==String(env.TELEGRAM_OWNER_ID||"")){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Not authorized",show_alert:true});return;}
+ const [,kind,decision,id]=action.split(":"),now=Math.floor(Date.now()/1000);
+ if(!["approve","reject"].includes(decision))return;
+ if(kind==="claim"){
+  const c=await env.DB.prepare("SELECT c.telegram_user_id,c.task_key,t.reward_soby FROM airdrop_task_claims c JOIN airdrop_tasks t ON t.task_key=c.task_key WHERE c.id=? AND c.status='pending' AND t.enabled=1").bind(Number(id)).first();
+  if(!c){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});return;}
+  if(decision==="reject"){
+   const r=await env.DB.prepare("UPDATE airdrop_task_claims SET status='rejected',reviewed_by='owner',reviewed_at=? WHERE id=? AND status='pending'").bind(now,Number(id)).run();
+   if(!Number(r.meta?.changes||0))throw new Error("claim_already_reviewed");
+  }else{
+   const r=await env.DB.batch([
+    env.DB.prepare("UPDATE airdrop_task_claims SET status='approved',reviewed_by='owner',reviewed_at=? WHERE id=? AND status='pending'").bind(now,Number(id)),
+    env.DB.prepare("INSERT OR IGNORE INTO airdrop_rewards (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at) SELECT telegram_user_id,?,?,'queued','core',? FROM airdrop_task_claims WHERE id=? AND status='approved'").bind("task:"+c.task_key,Number(c.reward_soby),now,Number(id))
+   ]);
+   if(!Number(r[0]?.meta?.changes||0))throw new Error("claim_already_reviewed");
+   try{await qualifyReferralIfComplete(env,c.telegram_user_id,now)}catch{}
+  }
+  const lang=await getLanguage(env,c.telegram_user_id);
+  await telegram(env,"sendMessage",{chat_id:c.telegram_user_id,text:lang==="ar"?(decision==="approve"?"تم قبول الإثبات وإضافة "+c.reward_soby+" SOBY إلى رصيدك المعتمد.":"تم رفض الإثبات."):(decision==="approve"?"Your proof was approved; "+c.reward_soby+" SOBY added to your approved balance.":"Your proof was rejected.")});
+ }else if(kind==="withdraw"){
+  const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='pending'").bind(id).first();
+  if(!w){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});return;}
+  const r=await env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'").bind(decision==="approve"?"approved":"rejected",now,now,id).run();
+  if(!Number(r.meta?.changes||0))throw new Error("withdrawal_already_reviewed");
+  const lang=await getLanguage(env,w.telegram_user_id);
+  await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?(decision==="approve"?"تمت الموافقة على طلب السحب. سيتم التحويل يدوياً.":"تم رفض طلب السحب."):(decision==="approve"?"Withdrawal approved. Payment will be made manually.":"Withdrawal rejected.")});
+ }
+ await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:decision==="approve"?"Approved":"Rejected"});
+}
+async function recordWithdrawalPaid(env,userId,text) {
+ if(String(userId)!==String(env.TELEGRAM_OWNER_ID||""))return false;
+ const m=String(text).match(/^\/withdraw_paid(?:@\w+)?\s+([0-9a-f-]{36})\s+(0x[a-fA-F0-9]{64})$/);if(!m)return false;
+ const id=m[1],tx=m[2].toLowerCase(),now=Math.floor(Date.now()/1000);
+ const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='approved'").bind(id).first();if(!w)throw new Error("approved_withdrawal_not_found");
+ const r=await env.DB.batch([
+  env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?)").bind(tx,now,now,id,tx),
+  env.DB.prepare("UPDATE airdrop_rewards SET status='paid',paid_at=? WHERE telegram_user_id=? AND status='queued' AND EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE id=? AND status='paid' AND transaction_hash=?)").bind(now,w.telegram_user_id,id,tx)
+ ]);
+ if(!Number(r[0]?.meta?.changes||0))throw new Error("withdrawal_tx_already_used_or_not_approved");
+ const lang=await getLanguage(env,w.telegram_user_id);await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?"تم تسجيل التحويل. رقم المعاملة: "+tx:"Payout recorded. Transaction: "+tx});return true;
 }
 
 export async function handleTelegramWebhook(request, env) {
@@ -377,6 +446,15 @@ export async function handleTelegramWebhook(request, env) {
         else if (["wallet","sobya_proof","invoice_proof","metamask_network"].includes(submission[1])) {
           await submitTask(env, chatId, userId, await getLanguage(env, userId), submission[1], submission[2].trim(), proofImageFileId);
         } else await telegram(env, "sendMessage", { chat_id: chatId, text: "Unknown task. Use /tasks." });
+      } else if (/^\/withdraw(?:@\w+)?$/.test(text)) {
+        const userId=String(from.id);
+        const exists=await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
+        if(!exists)await telegram(env,"sendMessage",{chat_id:chatId,text:"Please use /start first."});
+        else await withdrawRequest(env,chatId,userId,await getLanguage(env,userId));
+      } else if (/^\/withdraw_paid(?:@\w+)?\s+/.test(text)) {
+        if(String(from.id)!==String(env.TELEGRAM_OWNER_ID||""))await telegram(env,"sendMessage",{chat_id:chatId,text:"Not authorized."});
+        else if(await recordWithdrawalPaid(env,from.id,text))await telegram(env,"sendMessage",{chat_id:chatId,text:"Withdrawal payment recorded."});
+        else await telegram(env,"sendMessage",{chat_id:chatId,text:"Usage: /withdraw_paid REQUEST_UUID 0xTRANSACTION_HASH"});
       } else if (/^\/(balance|mybalance)(?:@\w+)?$/.test(text)) {
         const userId = String(from.id);
         const exists = await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
@@ -403,7 +481,8 @@ export async function handleTelegramWebhook(request, env) {
         "SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?"
       ).bind(userId).first();
 
-      if (action === "airdrop:language") {
+      if(action.startsWith("owner:claim:")||action.startsWith("owner:withdraw:")){await ownerAction(env,query,action);
+      } else if (action === "airdrop:language") {
         await telegram(env, "sendMessage", {
           chat_id: chatId,
           text: "Choose your language / اختر لغتك",
