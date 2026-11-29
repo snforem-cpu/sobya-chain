@@ -1,4 +1,4 @@
-import { handleTelegramWebhook } from "./airdrop.js";
+import { handleTelegramWebhook, qualifyReferralIfComplete } from "./airdrop.js";
 
 
 const json = (body, status = 200, origin = "*") => new Response(JSON.stringify(body), {
@@ -221,50 +221,29 @@ export default {
           return json({ reviewed: true, decision, claimId }, 200, allowed);
         }
 
-        try {
-          await env.DB.batch([
-            env.DB.prepare(`
-              UPDATE airdrop_task_claims SET status='approved',reviewed_by='owner',reviewed_at=?
-              WHERE id=? AND status='pending'
-            `).bind(now, claimId),
-            env.DB.prepare(`
-              INSERT OR IGNORE INTO airdrop_rewards
-                (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
-              SELECT telegram_user_id,? ,?,'queued','core',?
-              FROM airdrop_task_claims WHERE id=? AND status='approved'
-            `).bind(`task:${claim.task_key}`, Number(claim.reward_soby), now, claimId),
-            env.DB.prepare(`
-              UPDATE airdrop_referrals AS current_referral SET status='qualified',qualified_at=?
-              WHERE invitee_telegram_id=? AND status='pending'
-                AND (SELECT COUNT(*) FROM airdrop_task_claims
-                     WHERE telegram_user_id=? AND status='approved'
-                       AND task_key IN ('registration','official_channel','community_group','wallet','sobya_proof','invoice_proof','metamask_network'))=7
-                AND (SELECT COUNT(*) FROM airdrop_referrals AS qualified_referral
-                     WHERE qualified_referral.referrer_telegram_id=current_referral.referrer_telegram_id
-                       AND qualified_referral.status='qualified') < 5
-            `).bind(now, claim.telegram_user_id, claim.telegram_user_id),
-            env.DB.prepare(`
-              INSERT OR IGNORE INTO airdrop_rewards
-                (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
-              SELECT invitee_telegram_id,'referral:invitee',1,'queued','referral',?
-              FROM airdrop_referrals
-              WHERE invitee_telegram_id=? AND status='qualified'
-            `).bind(now, claim.telegram_user_id),
-            env.DB.prepare(`
-              INSERT OR IGNORE INTO airdrop_rewards
-                (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
-              SELECT referrer_telegram_id,'referral:invited:' || invitee_telegram_id,1,'queued','referral',?
-              FROM airdrop_referrals
-              WHERE invitee_telegram_id=? AND status='qualified'
-            `).bind(now, claim.telegram_user_id)
-          ]);
-        } catch (error) {
-          if (String(error?.message || "").includes("airdrop_budget_exhausted")) {
-            return json({ error: "campaign_budget_exhausted" }, 409, allowed);
-          }
-          throw error;
+        const coreResult = await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE airdrop_task_claims SET status='approved',reviewed_by='owner',reviewed_at=?
+            WHERE id=? AND status='pending'
+          `).bind(now, claimId),
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO airdrop_rewards
+              (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at)
+            SELECT telegram_user_id,? ,?,'queued','core',?
+            FROM airdrop_task_claims WHERE id=? AND status='approved'
+          `).bind(`task:${claim.task_key}`, Number(claim.reward_soby), now, claimId)
+        ]);
+        if (!Number(coreResult?.[0]?.meta?.changes || 0)) {
+          return json({ error: "claim_already_reviewed" }, 409, allowed);
         }
-        return json({ reviewed: true, decision, claimId, rewardSoby: Number(claim.reward_soby) }, 200, allowed);
+        let referralCheck = "not_eligible";
+        try {
+          const qualified = await qualifyReferralIfComplete(env, claim.telegram_user_id, now);
+          referralCheck = qualified ? "checked" : "not_eligible_or_referral_budget_full";
+        } catch {
+          referralCheck = "retry_required";
+        }
+        return json({ reviewed: true, decision, claimId, rewardSoby: Number(claim.reward_soby), referralCheck }, 200, allowed);
       } catch (error) {
         return json({ error: error?.message || "review_failed" }, 403, allowed);
       }
