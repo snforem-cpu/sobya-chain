@@ -2,11 +2,6 @@ name: Verify live SOBYA BUY service
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "buy/**"
-      - "buy-api/**"
-      - ".github/workflows/verify-live-buy-api.yml"
   push:
     branches: [main]
     paths:
