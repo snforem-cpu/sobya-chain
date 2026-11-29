@@ -12,28 +12,36 @@ same database; existing manual purchase endpoints and tables remain unchanged.
 
 ## Campaign rules
 
-| Task | Reward |
-|---|---:|
-| Start and register | 10 SOBY |
-| Join official channel | 10 SOBY |
-| Join community group | 10 SOBY |
-| Submit a valid SOBYA EVM wallet | 20 SOBY |
-| Try SOBYA Proof | 10 SOBY |
-| Try SOBYA Invoice Proof | 10 SOBY |
-| Try SOBYA Certificate | 10 SOBY |
-| **Core tasks total** | **80 SOBY** |
+| Task | Reward | Verification |
+|---|---:|---|
+| Start the SOBYA Airdrop bot and register | 1 SOBY | Automatic |
+| Join the official SOBYA Telegram channel | 1 SOBY | Telegram membership check |
+| Join the SOBYA community group | 1 SOBY | Telegram membership check |
+| Submit a valid SOBYA EVM wallet address | 1 SOBY | Address-format validation |
+| Try SOBYA Proof | 1 SOBY | Manual review |
+| Try SOBYA Invoice Proof | 1 SOBY | Manual review |
+| Add the SOBYA network to MetaMask or a compatible wallet | 5 SOBY | Proof and manual review |
+| **Core tasks total** | **11 SOBY** | |
 
-A referral is eligible only after the invited participant completes and passes all
-seven core tasks. At that point the inviter receives 10 SOBY and the new participant
-receives 10 SOBY. A participant may earn referral bonuses for at most five qualified
+SOBYA Certificate has been removed from the campaign and must not be displayed as a task
+or offered for rewards. The database task is disabled for compatibility with any existing
+claim records.
+
+A referral is eligible only after the invited participant completes and passes all seven
+campaign tasks. At that point the inviter receives 1 SOBY and the new participant receives
+an additional 1 SOBY. A participant may earn referral bonuses for at most five qualified
 referrals. The backend must enforce uniqueness by Telegram user ID and wallet address.
 
 ## Verification and payout safeguards
 
 - Telegram membership is checked server-side through Telegram's Bot API. The bot must
   be present in the channel and group with permission to inspect membership.
-- Wallet and service-task submissions are recorded for review; a wallet address is not
-  proof of identity or proof that a paid service was genuinely used.
+- Wallet submissions are checked for valid EVM address format; an address is not proof
+  of identity or proof of ownership.
+- The network-addition task requires user-submitted proof and manual owner review. Do not
+  claim that the bot can automatically inspect a user's external wallet configuration.
+- Service-task submissions are recorded for review; do not approve them solely from a
+  user-provided statement.
 - Never request a seed phrase or private key. Never ask users to send tokens to claim.
 - Referral links are bound to Telegram numeric user IDs, not editable usernames.
 - Task claims and reward ledger entries are unique; rejected claims cannot be paid.
@@ -41,13 +49,14 @@ referrals. The backend must enforce uniqueness by Telegram user ID and wallet ad
   and sends SOBY manually from a dedicated distribution wallet after approval.
 - Record the real transaction hash for every payment. Do not mark a reward paid before
   the transaction is confirmed on SOBYA.
-- The initial campaign target is 100 participants. Core-task allocation is 8,000 SOBY.
-  Referral rewards are additional and must be budgeted against the number of qualified
-  referrals before the campaign opens.
+- The initial campaign target is 100 participants. Core-task allocation is 1,100 SOBY
+  (100 participants × 11 SOBY). Referral rewards are additional and must be budgeted
+  against the number of qualified referrals before the campaign opens.
 
 ## Deployment sequence
 
-1. Apply `buy-api/migrations/0008_airdrop.sql` to the existing D1 database.
+1. Apply `buy-api/migrations/0008_airdrop.sql` and `0009_airdrop_reward_update.sql`
+   to the existing D1 database in order.
 2. Configure Telegram bot token, webhook secret, official channel ID and group ID as
    Cloudflare Worker secrets/variables; never commit these values.
 3. Implement and test the Telegram webhook and owner review endpoints.
