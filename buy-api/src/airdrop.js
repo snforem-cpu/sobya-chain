@@ -168,7 +168,19 @@ async function addQueuedReward(env, userId, taskKey, now) {
   `).bind(userId, `task:${taskKey}`, now, taskKey).run();
 }
 
-async function qualifyReferralIfComplete(env, userId, now) {
+export async function qualifyReferralIfComplete(env, userId, now) {
+  const eligibility = await env.DB.prepare(`
+    SELECT r.referrer_telegram_id,
+      (SELECT COUNT(*) FROM airdrop_task_claims
+       WHERE telegram_user_id=? AND status='approved'
+         AND task_key IN ('registration','official_channel','community_group','wallet','sobya_proof','invoice_proof','metamask_network')) AS approved_task_count,
+      (SELECT COUNT(*) FROM airdrop_referrals
+       WHERE referrer_telegram_id=r.referrer_telegram_id AND status='qualified') AS qualified_referral_count
+    FROM airdrop_referrals r
+    WHERE r.invitee_telegram_id=? AND r.status='pending'
+  `).bind(userId, userId).first();
+  if (!eligibility || Number(eligibility.approved_task_count) !== 7 ||
+      Number(eligibility.qualified_referral_count) >= 5) return false;
   try {
     await env.DB.batch([
       env.DB.prepare(`
