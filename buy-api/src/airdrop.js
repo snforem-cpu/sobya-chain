@@ -227,6 +227,8 @@ async function submitTask(env, chatId, userId, language, taskKey, proof) {
   }
   if (taskKey === "wallet") {
     if (!/^0x[0-9a-fA-F]{40}$/.test(proof || "")) return send("Use: /submit wallet 0xYourEVMAddress", "استخدم: /submit wallet 0xعنوان_محفظتك");
+    const priorClaim = await env.DB.prepare("SELECT status FROM airdrop_task_claims WHERE telegram_user_id=? AND task_key='wallet'").bind(userId).first();
+    if (priorClaim) return send("Your wallet task is already recorded. Contact support if you need to correct your address.", "تم تسجيل مهمة المحفظة مسبقاً. تواصل مع الدعم إذا احتجت إلى تصحيح العنوان.");
     try {
       await env.DB.prepare("UPDATE airdrop_participants SET wallet_address=?,updated_at=? WHERE telegram_user_id=?")
         .bind(proof.toLowerCase(), Math.floor(Date.now()/1000), userId).run();
