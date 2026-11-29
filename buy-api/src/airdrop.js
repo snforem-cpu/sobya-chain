@@ -57,7 +57,7 @@ async function registerParticipant(env, from, startPayload) {
   const username = typeof from.username === "string" ? from.username.slice(0, 64) : null;
   let referrerId = null;
 
-  if (typeof startPayload === "string" && /^ref_\\d{1,20}$/.test(startPayload)) {
+  if (typeof startPayload === "string" && /^ref_\d{1,20}$/.test(startPayload)) {
     const candidate = startPayload.slice(4);
     if (candidate !== userId) {
       const referrer = await env.DB.prepare(
@@ -147,15 +147,15 @@ export async function handleTelegramWebhook(request, env) {
       const from = update.message.from;
       const chatId = update.message.chat.id;
       const text = String(update.message.text || "").trim();
-      const match = text.match(/^\\/start(?:\\s+([^\\s]+))?/);
+      const match = text.match(/^\/start(?:\s+([^\s]+))?/);
       if (match) {
         const { userId, isNew } = await registerParticipant(env, from, match[1] || null);
         const language = await getLanguage(env, userId);
         const welcome = language === "ar"
-          ? `أهلاً بك في SOBYA Airdrop 💎\\n\\n${isNew ? "تم تسجيلك بنجاح." : "أنت مسجل بالفعل."}\\n\\nأكمل المهام واجمع مكافآت SOBY. تتم مراجعة المكافآت ثم تحويلها يدوياً.`
-          : `Welcome to SOBYA Airdrop 💎\\n\\n${isNew ? "You are registered successfully." : "You are already registered."}\\n\\nComplete tasks to earn SOBY rewards. Rewards are reviewed and paid manually.`;
+          ? `أهلاً بك في SOBYA Airdrop 💎\n\n${isNew ? "تم تسجيلك بنجاح." : "أنت مسجل بالفعل."}\n\nأكمل المهام واجمع مكافآت SOBY. تتم مراجعة المكافآت ثم تحويلها يدوياً.`
+          : `Welcome to SOBYA Airdrop 💎\n\n${isNew ? "You are registered successfully." : "You are already registered."}\n\nComplete tasks to earn SOBY rewards. Rewards are reviewed and paid manually.`;
         await telegram(env, "sendMessage", { chat_id: chatId, text: welcome, reply_markup: menu(language) });
-      } else if (/^\\/(balance|mybalance)(?:@\\w+)?$/.test(text)) {
+      } else if (/^\/(balance|mybalance)(?:@\w+)?$/.test(text)) {
         const userId = String(from.id);
         const exists = await env.DB.prepare("SELECT telegram_user_id FROM airdrop_participants WHERE telegram_user_id=?").bind(userId).first();
         if (!exists) {
@@ -163,7 +163,7 @@ export async function handleTelegramWebhook(request, env) {
         } else {
           await showBalance(env, chatId, userId, await getLanguage(env, userId));
         }
-      } else if (/^\\/language(?:@\\w+)?$/.test(text)) {
+      } else if (/^\/language(?:@\w+)?$/.test(text)) {
         await telegram(env, "sendMessage", {
           chat_id: chatId,
           text: "Choose your language / اختر لغتك",
