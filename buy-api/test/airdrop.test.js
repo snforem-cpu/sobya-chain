@@ -90,3 +90,64 @@ test("Telegram webhook does not fail a message when best-effort referral mainten
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
 });
+
+
+for (const [taskKey, expectedUrl, expectedLabel] of [
+  ["official_channel", "https://t.me/SOBYAOfficial", "الانضمام إلى القناة"],
+  ["community_group", "https://t.me/SOBYACommunity", "الانضمام إلى المجموعة"],
+]) {
+  test(`airdrop ${taskKey} task displays a join link and a separate verification button`, async () => {
+    const sent = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (_url, options) => {
+      const payload = JSON.parse(options.body);
+      sent.push(payload);
+      return new Response(JSON.stringify({ ok: true, result: { status: "member" } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const DB = {
+      prepare(sql) {
+        return {
+          bind() { return this; },
+          async first() {
+            if (sql.includes("airdrop_user_preferences")) return { language: "ar" };
+            return { telegram_user_id: "12345" };
+          },
+        };
+      },
+    };
+    try {
+      const request = new Request("https://worker.example/telegram/webhook", {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+        body: JSON.stringify({
+          update_id: 50,
+          callback_query: {
+            id: "callback-1",
+            from: { id: 12345 },
+            message: { message_id: 1, chat: { id: 12345, type: "private" } },
+            data: `airdrop:task:${taskKey}`,
+          },
+        }),
+      });
+      const response = await handleTelegramWebhook(request, {
+        DB,
+        TELEGRAM_WEBHOOK_SECRET: secret,
+        TELEGRAM_BOT_TOKEN: "test-token",
+        SOBYA_CHANNEL_ID: "@SOBYAOfficial",
+        SOBYA_GROUP_ID: "@SOBYACommunity",
+      });
+      assert.equal(response.status, 200);
+      const message = sent.find((item) => item.text?.includes("مهمة الانضمام"));
+      assert.ok(message, "task instructions should be sent in Arabic");
+      assert.match(message.text, /1 SOBY/);
+      assert.equal(message.reply_markup.inline_keyboard[0][0].url, expectedUrl);
+      assert.equal(message.reply_markup.inline_keyboard[0][0].text, expectedLabel);
+      assert.equal(message.reply_markup.inline_keyboard[1][0].callback_data, `airdrop:verify:${taskKey}`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+}
