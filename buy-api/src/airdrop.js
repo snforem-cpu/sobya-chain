@@ -342,36 +342,62 @@ async function withdrawRequest(env,chatId,userId,lang) {
  return send("Your full approved balance request was sent for review. No automatic transfer occurs.","تم إرسال طلب سحب كامل رصيدك المعتمد للمراجعة. لا يوجد تحويل تلقائي.");
 }
 async function ownerAction(env,q,action) {
- if(String(q.from?.id||"")!==String(env.TELEGRAM_OWNER_ID||"")){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Not authorized",show_alert:true});return;}
- const [,kind,decision,id]=action.split(":"),now=Math.floor(Date.now()/1000);
+ if(String(q.from?.id||"")!==String(env.TELEGRAM_OWNER_ID||"")) {
+  await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Not authorized",show_alert:true});
+  return;
+ }
+ const [,kind,decision,id]=action.split(":");
+ const now=Math.floor(Date.now()/1000);
  if(!["approve","reject"].includes(decision))return;
- if(kind==="claim"){
+ if(kind==="claim") {
   const c=await env.DB.prepare("SELECT c.telegram_user_id,c.task_key,t.reward_soby FROM airdrop_task_claims c JOIN airdrop_tasks t ON t.task_key=c.task_key WHERE c.id=? AND c.status='pending' AND t.enabled=1").bind(Number(id)).first();
-  if(!c){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});return;}
-  if(decision==="reject"){
+  if(!c) {
+   await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});
+   return;
+  }
+  if(decision==="reject") {
    const r=await env.DB.prepare("UPDATE airdrop_task_claims SET status='rejected',reviewed_by='owner',reviewed_at=? WHERE id=? AND status='pending'").bind(now,Number(id)).run();
    if(!Number(r.meta?.changes||0))throw new Error("claim_already_reviewed");
-  }else{
+  } else {
    const r=await env.DB.batch([
     env.DB.prepare("UPDATE airdrop_task_claims SET status='approved',reviewed_by='owner',reviewed_at=? WHERE id=? AND status='pending'").bind(now,Number(id)),
     env.DB.prepare("INSERT OR IGNORE INTO airdrop_rewards (telegram_user_id,reason,amount_soby,status,budget_bucket,created_at) SELECT telegram_user_id,?,?,'queued','core',? FROM airdrop_task_claims WHERE id=? AND status='approved'").bind("task:"+c.task_key,Number(c.reward_soby),now,Number(id))
    ]);
    if(!Number(r[0]?.meta?.changes||0))throw new Error("claim_already_reviewed");
-   try{await qualifyReferralIfComplete(env,c.telegram_user_id,now)}catch{}
+   try { await qualifyReferralIfComplete(env,c.telegram_user_id,now); } catch {}
   }
   const lang=await getLanguage(env,c.telegram_user_id);
   await telegram(env,"sendMessage",{chat_id:c.telegram_user_id,text:lang==="ar"?(decision==="approve"?"تم قبول الإثبات وإضافة "+c.reward_soby+" SOBY إلى رصيدك المعتمد.":"تم رفض الإثبات."):(decision==="approve"?"Your proof was approved; "+c.reward_soby+" SOBY added to your approved balance.":"Your proof was rejected.")});
- }else if(kind==="withdraw"){
+ } else if(kind==="withdraw") {
   const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='pending'").bind(id).first();
-  if(!w){await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});return;}
-  const r=await env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?) AND NOT EXISTS (SELECT 1 FROM airdrop_rewards WHERE transaction_hash=?) AND (SELECT COALESCE(SUM(amount_soby),0) FROM airdrop_rewards WHERE telegram_user_id=? AND status='queued')=(SELECT amount_soby FROM airdrop_withdrawal_requests WHERE id=?)").bind(tx,now,now,id,tx,tx,w.telegram_user_id,id),now=Math.floor(Date.now()/1000);
- const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='approved'").bind(id).first();if(!w)throw new Error("approved_withdrawal_not_found");
+  if(!w) {
+   await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:"Already reviewed",show_alert:true});
+   return;
+  }
+  const status=decision==="approve"?"approved":"rejected";
+  const r=await env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'").bind(status,now,now,id).run();
+  if(!Number(r.meta?.changes||0))throw new Error("withdrawal_already_reviewed");
+  const lang=await getLanguage(env,w.telegram_user_id);
+  await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?(decision==="approve"?"تمت الموافقة على طلب السحب. سيتم التحويل يدوياً.":"تم رفض طلب السحب."):(decision==="approve"?"Withdrawal approved. Payment will be made manually.":"Withdrawal rejected.")});
+ }
+ await telegram(env,"answerCallbackQuery",{callback_query_id:q.id,text:decision==="approve"?"Approved":"Rejected"});
+}
+
+async function recordWithdrawalPaid(env,userId,text) {
+ if(String(userId)!==String(env.TELEGRAM_OWNER_ID||""))return false;
+ const m=String(text).match(/^\/withdraw_paid(?:@\w+)?\s+([0-9a-f-]{36})\s+(0x[a-fA-F0-9]{64})$/);
+ if(!m)return false;
+ const id=m[1],tx=m[2].toLowerCase(),now=Math.floor(Date.now()/1000);
+ const w=await env.DB.prepare("SELECT * FROM airdrop_withdrawal_requests WHERE id=? AND status='approved'").bind(id).first();
+ if(!w)throw new Error("approved_withdrawal_not_found");
  const r=await env.DB.batch([
-  env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?)").bind(tx,now,now,id,tx),
+  env.DB.prepare("UPDATE airdrop_withdrawal_requests SET status='paid',transaction_hash=?,paid_at=?,updated_at=? WHERE id=? AND status='approved' AND NOT EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE transaction_hash=?) AND NOT EXISTS (SELECT 1 FROM airdrop_rewards WHERE transaction_hash=?) AND (SELECT COALESCE(SUM(amount_soby),0) FROM airdrop_rewards WHERE telegram_user_id=? AND status='queued')=(SELECT amount_soby FROM airdrop_withdrawal_requests WHERE id=?)").bind(tx,now,now,id,tx,tx,w.telegram_user_id,id),
   env.DB.prepare("UPDATE airdrop_rewards SET status='paid',paid_at=? WHERE telegram_user_id=? AND status='queued' AND EXISTS (SELECT 1 FROM airdrop_withdrawal_requests WHERE id=? AND status='paid' AND transaction_hash=?)").bind(now,w.telegram_user_id,id,tx)
  ]);
- if(!Number(r[0]?.meta?.changes||0))throw new Error("withdrawal_tx_already_used_or_not_approved");
- const lang=await getLanguage(env,w.telegram_user_id);await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?"تم تسجيل التحويل. رقم المعاملة: "+tx:"Payout recorded. Transaction: "+tx});return true;
+ if(!Number(r[0]?.meta?.changes||0))throw new Error("withdrawal_balance_changed_tx_reused_or_not_approved");
+ const lang=await getLanguage(env,w.telegram_user_id);
+ await telegram(env,"sendMessage",{chat_id:w.telegram_user_id,text:lang==="ar"?"تم تسجيل التحويل. رقم المعاملة: "+tx:"Payout recorded. Transaction: "+tx});
+ return true;
 }
 
 export async function handleTelegramWebhook(request, env) {
