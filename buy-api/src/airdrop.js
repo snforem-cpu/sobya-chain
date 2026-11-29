@@ -296,8 +296,9 @@ async function submitTask(env, chatId, userId, language, taskKey, proof) {
 
 export async function handleTelegramWebhook(request, env) {
   if (!env.DB) return response({ error: "database_not_configured" }, 503);
-  const expected = env.TELEGRAM_WEBHOOK_SECRET;
-  const supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  // Normalize surrounding whitespace without logging or exposing either secret.
+  const expected = String(env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+  const supplied = String(request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "").trim();
   if (!expected || supplied !== expected) return response({ error: "unauthorized" }, 401);
 
   let update;
