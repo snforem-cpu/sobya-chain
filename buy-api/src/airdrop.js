@@ -337,7 +337,11 @@ export async function handleTelegramWebhook(request, env) {
           invoice_proof: ["Send: /submit invoice_proof proof_URL_or_description", "أرسل: /submit invoice_proof رابط_أو_وصف_الإثبات"],
           metamask_network: ["Send: /submit metamask_network proof_URL_or_description", "أرسل: /submit metamask_network رابط_أو_وصف_الإثبات"]
         };
-        if (hints[taskKey]) await telegram(env, "sendMessage", { chat_id: chatId, text: hints[taskKey][language === "ar" ? 1 : 0] });
+        if (taskKey === "official_channel" || taskKey === "community_group") {
+          await submitTask(env, chatId, userId, language, taskKey, "check");
+        } else if (hints[taskKey]) {
+          await telegram(env, "sendMessage", { chat_id: chatId, text: hints[taskKey][language === "ar" ? 1 : 0] });
+        }
       } else if (action === "airdrop:invite" && participant) {
         const language = await getLanguage(env, userId);
         const username = String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "");
