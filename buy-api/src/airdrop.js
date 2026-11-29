@@ -436,8 +436,19 @@ export async function handleTelegramWebhook(request, env) {
     }
 
     return response({ ok: true });
-  } catch {
-    // Do not return provider details or secrets to Telegram.
+  } catch (error) {
+    // Keep provider details and secrets out of Telegram responses. Log only a
+    // bounded, redacted diagnostic so production failures can be identified.
+    const errorName = String(error?.name || "Error").slice(0, 40);
+    const errorMessage = String(error?.message || "unknown_error")
+      .replace(/\b\d{8,}:[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+      .replace(/(secret|token|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+      .slice(0, 240);
+    console.error("telegram_webhook_processing_failed", {
+      error_name: errorName,
+      error_message: errorMessage,
+      update_id: Number.isSafeInteger(update?.update_id) ? update.update_id : null,
+    });
     return response({ error: "webhook_processing_failed" }, 500);
   }
 }
