@@ -40,14 +40,29 @@ contract MockVaultSUSD is MockVaultToken {
 contract MockSOBYValuation {
     uint256 public priceWad = 2 ether;
     bool public valid = true;
+    uint256 public liquidationPriceWad = 2 ether;
+    bool public liquidationValid = true;
 
     function set(uint256 price, bool isValid) external {
         priceWad = price;
         valid = isValid;
+        liquidationPriceWad = price;
+        liquidationValid = isValid;
+    }
+
+    function setIndependent(uint256 usdPrice, bool usdValid, uint256 susdPrice, bool susdValid) external {
+        priceWad = usdPrice;
+        valid = usdValid;
+        liquidationPriceWad = susdPrice;
+        liquidationValid = susdValid;
     }
 
     function collateralUsdPriceWad() external view returns (uint256, bool) {
         return (priceWad, valid);
+    }
+
+    function liquidationPriceSUSDWad() external view returns (uint256, bool) {
+        return (liquidationPriceWad, liquidationValid);
     }
 }
 
