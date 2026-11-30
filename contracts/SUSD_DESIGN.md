@@ -49,6 +49,12 @@ Before public borrowing, the next review must resolve at least:
 7. Any future stability reserve must consist of assets actually received and controlled, not projected service revenue, future demand, or promises.
 8. Do not describe SUSD as guaranteed to equal or redeem for one US dollar unless enforceable backing and redemption actually exist.
 
+## Newly confirmed vault insolvency limitation
+
+A stress test now records a concrete failure mode: after borrowing 10 SUSD against 100 WSOBY, if the valuation falls to $0.01 per SOBY, the entire collateral is worth only $1. Even a 1 SUSD partial liquidation requires more than the available collateral once the liquidation incentive is included, so the current `liquidate()` call reverts. The position remains with 10 SUSD debt and 100 WSOBY recorded, while the vault has no bad-debt or deficit accounting.
+
+This is not a safe or complete insolvency policy. The test is intentionally a regression alarm documenting a known limitation, not evidence that the vault handles bad debt. Do not enable borrowing until a separately reviewed loss-allocation design exists. Any future design must explicitly decide who bears the shortfall (for example, a funded reserve, subordinated capital, or SUSD holders through a disclosed loss mechanism); it must not silently erase debt, fabricate collateral, mint SOBY, or promise dollar redemption without assets. A liquidation function must also avoid transferring more collateral than the position owns and must account for residual debt transparently.
+
 ## Deployment sequence constraint
 
 SUSD's vault binding is one-time and irreversible. The intended deployment sequence must therefore be simulated and reviewed carefully: deploy the SUSD token, deploy the final vault with its immutable dependencies and parameters, then configure that exact vault once. Any mistake in the configured vault can permanently strand the mint/burn authority. Never configure it to a test, placeholder, or unreviewed contract.
