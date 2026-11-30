@@ -51,11 +51,11 @@ Before public borrowing, the next review must resolve at least:
 
 ## Vault insolvency containment added for review
 
-The vault now caps each liquidation to the amount supportable by the collateral actually held. If a position's collateral is fully exhausted while debt remains, the remaining debt is recorded in `badDebtByAccount` and `totalBadDebt`, with an auditable event. The contract never transfers more WSOBY than the position owns.
+The vault now caps each liquidation to the amount supportable by the collateral actually held. If a position's collateral is fully exhausted while debt remains, the remaining debt is recorded in `badDebtByAccount` and `totalBadDebt`, with an auditable event. If only residual collateral dust remains and it cannot support even 1 wei of SUSD repayment, that dust stays escrowed (it is never swept to the liquidator for free) and the remaining debt is recorded as a deficit. A later market-price recovery may make the retained dust liquidatable. The contract never transfers more WSOBY than the position owns or transfers residual dust without corresponding SUSD repayment.
 
 While `totalBadDebt > 0`, all new borrowing is globally blocked. Repayment remains available during pauses and oracle outages; actual SUSD repayment reduces the recorded deficit. Borrowing can resume only after the recorded deficit has been fully repaid with SUSD. This is a containment rule, not a source of funds: it does not guarantee that anyone will have or supply SUSD to repay the deficit, and it does not guarantee a $1 market price.
 
-The liquidation path still requires a valid oracle and an external liquidator willing and able to pay SUSD. If there are no liquidators or no SUSD available, the contract cannot create them. Residual debt remains outstanding and visible rather than being silently erased.
+The liquidation path does not depend on the independent SUSD/USD reference or its $1 deviation band: it uses the separately validated SOBY/SUSD TWAP to settle both debt and collateral in SUSD units. Thus a SUSD depeg alone does not disable liquidation. It still requires a valid, sufficiently deep, time-bounded market TWAP and an external liquidator willing and able to pay SUSD; a failed/stale/thin market TWAP still stops liquidation safely. If there are no liquidators or no SUSD available, the contract cannot create them. Residual debt remains outstanding and visible rather than being silently erased.
 
 ## Deployment sequence constraint
 
@@ -79,7 +79,7 @@ Accordingly, the safe launch decision is:
 
 The implementation now distinguishes:
 - **Recoverable liquidation:** a liquidator pays SUSD and receives only the WSOBY amount calculated for the debt actually repaid, subject to the position's available collateral and rounding guards.
-- **Exhausted collateral:** when collateral reaches zero while debt remains, the exact residual position debt is recorded as an explicit deficit, new borrowing is frozen globally, and an auditable event is emitted.
+- **Exhausted or unliquidatable dust:** when collateral reaches zero, or only dust unable to support 1 wei of SUSD repayment remains, the residual debt is recorded as an explicit deficit, new borrowing is frozen globally, and an auditable event is emitted. Dust remains escrowed and is not transferred without payment.
 - **System recovery:** repayment with SUSD actually received and burned reduces the recorded deficit; borrowing resumes only when the global recorded deficit reaches zero. No automatic SOBY minting and no forced market sale of user collateral.
 
 This accounting contains damage and makes insolvency visible; it does NOT make the deficit disappear or guarantee SUSD's dollar price. A liquidation incentive cannot solve a market with no bidders or no SUSD liquidity. Any Stability Pool, auction, or backstop must be funded by real participants and must disclose that they can lose value.
@@ -91,7 +91,7 @@ The current branch adds Foundry regression coverage for partial liquidation capp
 ### Open liquidation and oracle review questions
 
 - The liquidation path uses a market TWAP denominated in SUSD and remains exposed to TWAP manipulation, shallow liquidity, market gaps, and absence of liquidators/SUSD. Reserve-depth thresholds and TWAP windows must be calibrated against actual deployed liquidity; tests alone do not establish this.
-- Dust policy: if collateral value rounds to zero or cannot support even one wei of SUSD repayment, liquidation reverts and transfers nothing. The collateral remains escrowed and the debt remains outstanding; the user or a third party may still repay SUSD, after which collateral can be withdrawn. This avoids an unpaid collateral transfer or silent debt write-off, but can leave uneconomic dust locked until repayment.
+- Dust policy: if the whole position cannot support even one wei of SUSD repayment, liquidation reverts and transfers nothing. If a successful partial liquidation leaves residual dust that cannot support one wei, only the paid-for collateral is transferred; the dust remains escrowed, residual debt is recorded as bad debt, and global borrowing freezes. The user or a third party may repay SUSD; a later valid market-price recovery may also make the dust liquidatable. This avoids unpaid collateral transfers and silent debt write-offs.
 
 ## Deployment status
 
