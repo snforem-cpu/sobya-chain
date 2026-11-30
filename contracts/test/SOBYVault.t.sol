@@ -155,28 +155,47 @@ contract SOBYVaultTest {
         require(vault.totalDebt() == 10 ether, "DEBT_CHANGED");
     }
 
-    function testDeepCrashMakesPositionUnliquidatableAndRevealsBadDebtGap() public {
+    function testDeepCrashPartiallyLiquidatesAndRecordsBadDebt() public {
         vault.deposit(100 ether);
         vault.borrow(10 ether);
         valuation.set(0.01 ether, true);
 
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         susd.mint(address(liquidator), 10 ether);
-        (bool ok,) = address(liquidator).call(
-            abi.encodeWithSelector(
-                liquidator.approveAndLiquidate.selector,
-                susd,
-                vault,
-                address(this),
-                1 ether
-            )
-        );
-        require(!ok, "EXPECTED_COLLATERAL_CAP_REJECTION");
+        liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
 
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(collateralLeft == 100 ether, "COLLATERAL_CHANGED");
-        require(debtLeft == 10 ether, "DEBT_CHANGED");
-        require(vault.totalDebt() == 10 ether, "TOTAL_DEBT_CHANGED");
+        require(collateralLeft == 0, "COLLATERAL_NOT_EXHAUSTED");
+        require(debtLeft > 9 ether && debtLeft < 10 ether, "BAD_DEBT_AMOUNT");
+        require(vault.totalDebt() == debtLeft, "TOTAL_DEBT_MISMATCH");
+        require(vault.totalBadDebt() == debtLeft, "BAD_DEBT_NOT_RECORDED");
+        require(vault.badDebtByAccount(address(this)) == debtLeft, "ACCOUNT_BAD_DEBT_MISMATCH");
+    }
+
+    function testBadDebtFreezesBorrowingUntilActuallyRepaid() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.set(0.01 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 10 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
+
+        collateral.mint(address(this), 100 ether);
+        vault.deposit(100 ether);
+        (bool borrowWhileBadDebt,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!borrowWhileBadDebt, "BORROW_ALLOWED_WITH_BAD_DEBT");
+
+        susd.approve(address(vault), type(uint256).max);
+        vault.repay(type(uint256).max);
+        require(vault.totalBadDebt() == 0, "BAD_DEBT_NOT_CLEARED");
+        require(vault.totalDebt() == 0, "DEBT_NOT_CLEARED");
+
+        // Borrowing can resume only after the deficit is fully repaid with real SUSD.
+        vault.borrow(0.1 ether);
+        require(vault.totalDebt() == 0.1 ether, "BORROW_DID_NOT_RESUME");
     }
 
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
