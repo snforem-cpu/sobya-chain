@@ -64,7 +64,7 @@ contract MockSOBYValuation {
         susdUsdValid = isValid;
     }
 
-    function collateralUsdPriceWad() external view returns (uint256, bool) {
+    function collateralPriceSUSDWad() external view returns (uint256, bool) {
         return (priceWad, valid);
     }
 
@@ -171,48 +171,38 @@ contract SOBYVaultTest {
 
 
 
-    function testBorrowConvertsSUSDUnitsToUSDBeforeApplyingLtv() public {
+    function testBorrowUsesDirectSOBYToSUSDMarketValueForLtv() public {
         vault.deposit(100 ether);
-        valuation.setSusdUsdPrice(1.05 ether, true);
-
-        // $200 collateral supports at most $20 debt. At $1.05 per SUSD,
-        // 19 SUSD is within the cap, but another 0.1 SUSD is not.
+        // At 1.9 SUSD per WSOBY, 100 WSOBY supports at most 19 SUSD at 10% LTV.
+        valuation.set(1.9 ether, true);
         vault.borrow(19 ether);
         (bool overLimit,) = address(vault).call(
             abi.encodeWithSelector(vault.borrow.selector, 0.1 ether)
         );
-        require(!overLimit, "LTV_IGNORED_SUSD_UNIT_PRICE");
-        require(vault.totalDebt() == 19 ether, "USD_DEBT_CAP_ACCOUNTING");
+        require(!overLimit, "RELATIVE_LTV_LIMIT_IGNORED");
+        require(vault.totalDebt() == 19 ether, "RELATIVE_DEBT_ACCOUNTING");
     }
 
-    function testWithdrawalRechecksDebtUsdAfterSUSDPriceMovesAboveDollar() public {
+    function testWithdrawalRechecksMarketValueAfterSOBYPriceFalls() public {
         vault.deposit(100 ether);
-        vault.borrow(2 ether);
-        // The position is exactly at 10% LTV when SUSD is $1.
-        valuation.setSusdUsdPrice(1.05 ether, true);
-        // Leaving only 10 WSOBY is $20 collateral; 2 SUSD now represents $2.10 debt,
-        // so the withdrawal must fail rather than treating 2 SUSD as $2.
+        vault.borrow(20 ether);
+        // A fall from 2 to 1.9 SUSD per WSOBY makes the original position exceed 10% LTV.
+        valuation.set(1.9 ether, true);
         (bool ok,) = address(vault).call(
-            abi.encodeWithSelector(vault.withdraw.selector, 90 ether)
+            abi.encodeWithSelector(vault.withdraw.selector, 10 ether)
         );
-        require(!ok, "WITHDRAW_IGNORED_SUSD_UNIT_PRICE");
+        require(!ok, "WITHDRAW_IGNORED_MARKET_PRICE_MOVE");
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(collateralLeft == 100 ether && debtLeft == 2 ether, "WITHDRAW_CHANGED_STATE");
+        require(collateralLeft == 100 ether && debtLeft == 20 ether, "WITHDRAW_CHANGED_STATE");
     }
 
-
-    function testDebtValuationRoundsUpAtTheLtvBoundary() public {
+    function testCollateralValuationRoundsDownAtTheLtvBoundary() public {
         vault.deposit(10 wei);
-        valuation.set(1 ether, true);
-        valuation.setSusdUsdPrice(1 ether + 1, true);
-
-        // 10 wei of collateral at $1 supports exactly 1 wei of debt at
-        // 10% LTV. The 1-wei SUSD price premium makes that debt worth 2 wei
-        // after upward rounding, so the borrow must fail.
+        valuation.set(1 ether - 1, true);
         (bool ok,) = address(vault).call(
             abi.encodeWithSelector(vault.borrow.selector, 1 wei)
         );
-        require(!ok, "DEBT_ROUNDING_CREATED_BORROWING_CAPACITY");
+        require(!ok, "COLLATERAL_ROUNDING_CREATED_BORROWING_CAPACITY");
         require(vault.totalDebt() == 0, "FAILED_BORROW_CHANGED_DEBT");
     }
 
@@ -295,23 +285,18 @@ contract SOBYVaultTest {
     }
 
 
-    function testSUSDDepegBlocksBorrowButDoesNotBlockMarketPricedLiquidation() public {
+    function testRelativeValuationNeedsNoSUSDUSDFeedAndLiquidatesOnMarketTWAP() public {
         vault.deposit(100 ether);
+        // The vault has no SUSD/USD dependency: a valid SOBY/SUSD market TWAP
+        // is sufficient for relative collateralization and liquidation.
         vault.borrow(10 ether);
-        // The independent USD reference is depegged/invalid, but the direct SOBY/SUSD
-        // TWAP remains valid. Liquidation is settled in SUSD units on both sides.
-        valuation.setIndependent(0, false, 0.2 ether, true);
-        (bool borrowOk,) = address(vault).call(
-            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
-        );
-        require(!borrowOk, "BORROW_ALLOWED_WITH_DEPEGGED_REFERENCE");
-
+        valuation.set(0.2 ether, true);
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         susd.mint(address(liquidator), 2 ether);
         liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(debtLeft == 9 ether, "DEPEG_LIQUIDATION_DID_NOT_REPAY");
-        require(collateralLeft < 100 ether, "DEPEG_LIQUIDATION_DID_NOT_SEIZE");
+        require(debtLeft == 9 ether, "MARKET_LIQUIDATION_DID_NOT_REPAY");
+        require(collateralLeft < 100 ether, "MARKET_LIQUIDATION_DID_NOT_SEIZE");
     }
 
     function testDustPositionCannotTransferCollateralWithoutSUSDRepayment() public {
