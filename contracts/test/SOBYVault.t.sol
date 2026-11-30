@@ -104,6 +104,8 @@ contract SOBYVaultTest {
         vault.borrow(10 ether);
         // $0.20 per collateral token makes $20 collateral against $10 debt (200%).
         valuation.set(0.2 ether, true);
+        // A borrowing/emergency pause must not block a valid-price liquidation.
+        vault.setPaused(true);
 
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         susd.mint(address(liquidator), 2 ether);
