@@ -66,7 +66,11 @@ contract StatefulVaultActor {
         vault.borrow(debt);
     }
 
-    function borrow(SOBYVault vault, uint256 amount) external {\n        vault.borrow(amount);\n    }\n\n    function repay(StatefulMockSUSD susd, SOBYVault vault, address account, uint256 amount) external {
+    function borrow(SOBYVault vault, uint256 amount) external {
+        vault.borrow(amount);
+    }
+
+    function repay(StatefulMockSUSD susd, SOBYVault vault, address account, uint256 amount) external {
         susd.approve(address(vault), amount);
         vault.repayFor(account, amount);
     }
