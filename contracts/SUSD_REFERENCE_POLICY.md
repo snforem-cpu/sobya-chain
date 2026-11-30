@@ -1,0 +1,52 @@
+# SUSD independent USD reference and activation policy
+
+## Purpose
+
+SUSD targets a one-dollar unit of account. A target is not proof of market value, redemption, or solvency. The SOBY/SUSD DEX pair reports only SUSD per SOBY. It cannot prove SUSD/USD by itself.
+
+## Required valuation path
+
+The vault accepts a single adapter implementing:
+
+`collateralUsdPriceWad() -> (priceWad, valid)`
+
+The adapter may calculate a collateral USD value only when BOTH inputs are independently justified:
+
+1. A valid, sufficiently deep, time-weighted SOBY/SUSD market observation from the canonical SOBYA V2 pair.
+2. An independent SUSD/USD reference that does not derive its value from that same SOBY/SUSD pool.
+
+Acceptable future reference designs require evidence, not assumptions:
+- A legally and operationally enforceable redemption facility backed by assets actually available for redemption; or
+- A genuinely independent, sufficiently liquid SUSD/USD market with robust TWAP and manipulation controls; or
+- Another independently verifiable source with documented trust, liquidity, freshness, and failure assumptions.
+
+A governance-set constant of 1e18, the SUSD token's name, an intended peg, or the SOBY/SUSD pair itself is NOT an independent USD reference.
+
+## Fail-closed rules
+
+- If either input is missing, stale, divergent, too thin, or invalid, the adapter returns `valid=false`.
+- The vault then blocks new borrowing and collateral withdrawals that require repricing.
+- Repayment remains enabled.
+- Liquidation requires a valid valuation and is never authorized by a stale or invalid price.
+- A borrow pause must not disable valid-price liquidations.
+- Do not silently substitute a last trade, spot reserve ratio, admin-entered price, or assumed $1 value.
+- No collateral is sold automatically to defend the SUSD target.
+
+## Initial risk parameters (test configuration only)
+
+- Maximum LTV: 10% (1,000 bps).
+- Liquidation collateral ratio: 300% (30,000 bps).
+- Liquidator incentive: at most 5% (500 bps).
+- Global debt cap: deployment-configured, nonzero, and intentionally small.
+- Collateral: 18-decimal WSOBY only.
+
+These values are conservative starting points for testing, not validated production parameters. They do not eliminate oracle, liquidity, liquidation, governance, or market-gap risk.
+
+## Not yet implemented
+
+- A production SUSD/USD reference adapter.
+- A redemption reserve or enforceable dollar redemption promise.
+- A production liquidation auction/backstop and bad-debt resolution.
+- Formal verification, independent audit, and a complete mainnet deployment plan.
+
+Until these items are complete and independently reviewed, configure no production vault and do not enable real SUSD borrowing.
