@@ -49,5 +49,5 @@ jobs:
           if (!deploy.includes('MAINNET_DEPLOYMENTS')) throw new Error('Recorded mainnet deployment set is missing');
           if (!deploy.includes('Read-only checks passed')) throw new Error('Verifier success report is missing');
           if (!deploy.includes('Deploy SOBYA DEX contracts')) throw new Error('Mobile deploy button label is missing');
-          console.log('PASS: deployment receipts are recorded; mainnet deployer remains locked pending independent audit; public swaps remain safely locked pending funded-pool verification.');
+          console.log('PASS: deployment receipts are recorded; mainnet deployer remains locked pending required oracle, risk, integration and release checks; public swaps remain safely locked pending funded-pool verification.');
           NODE
