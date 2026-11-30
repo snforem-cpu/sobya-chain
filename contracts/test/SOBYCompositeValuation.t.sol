@@ -74,7 +74,7 @@ contract SOBYCompositeValuationTest {
         require(!valid && price == 0, "SHORT_TWAP_ACCEPTED");
     }
 
-    function testFailsClosedWhenReferenceReverts() public {
+    function testReferenceRevertReturnsInvalid() public {
         usdReference.set(1 ether, block.timestamp, true);
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "REFERENCE_FAILURE_ACCEPTED");
