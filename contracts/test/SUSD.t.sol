@@ -13,13 +13,21 @@ contract MockVaultForSUSD {
     }
 }
 
+contract MockVaultTransferHelper {
+    function transferFromUser(SUSD token, address from, address to, uint256 amount) external {
+        require(token.transferFrom(from, to, amount), "TRANSFER_FROM_FAILED");
+    }
+}
+
 contract SUSDTest {
     SUSD private token;
     MockVaultForSUSD private vault;
+    MockVaultTransferHelper private transferHelper;
 
     function setUp() public {
         token = new SUSD();
         vault = new MockVaultForSUSD();
+        transferHelper = new MockVaultTransferHelper();
         token.configureVault(address(vault));
     }
 
@@ -51,14 +59,8 @@ contract SUSDTest {
     function testTransfersAndAllowances() public {
         vault.mint(token, address(this), 5 ether);
         address recipient = address(0xBEEF);
-        token.approve(address(vault), 2 ether);
-        vault.transferFromUser(token, address(this), recipient, 2 ether);
+        token.approve(address(transferHelper), 2 ether);
+        transferHelper.transferFromUser(token, address(this), recipient, 2 ether);
         require(token.balanceOf(recipient) == 2 ether, "TRANSFER_FROM_FAILED");
-    }
-}
-
-contract MockVaultTransferHelper {
-    function transferFromUser(SUSD token, address from, address to, uint256 amount) external {
-        require(token.transferFrom(from, to, amount), "TRANSFER_FROM_FAILED");
     }
 }
