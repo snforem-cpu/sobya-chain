@@ -127,6 +127,58 @@ contract SOBYVaultTest {
         require(vault.totalDebt() == 0, "REPAY_BLOCKED");
     }
 
+
+    function testBorrowCannotExceedCollateralLtv() public {
+        vault.deposit(100 ether);
+        // 100 WSOBY at $2 with 10% LTV supports at most 20 SUSD.
+        vault.borrow(20 ether);
+        (bool ok,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!ok, "BORROW_EXCEEDED_LTV");
+        require(vault.totalDebt() == 20 ether, "DEBT_CHANGED");
+    }
+
+    function testPauseBlocksBorrowAndDebtBackedWithdrawal() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        vault.setPaused(true);
+
+        (bool borrowOk,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        (bool withdrawOk,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
+        );
+        require(!borrowOk, "BORROW_DURING_PAUSE");
+        require(!withdrawOk, "WITHDRAW_DURING_PAUSE");
+        require(vault.totalDebt() == 10 ether, "DEBT_CHANGED");
+    }
+
+    function testDeepCrashMakesPositionUnliquidatableAndRevealsBadDebtGap() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.set(0.01 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 10 ether);
+        (bool ok,) = address(liquidator).call(
+            abi.encodeWithSelector(
+                liquidator.approveAndLiquidate.selector,
+                susd,
+                vault,
+                address(this),
+                1 ether
+            )
+        );
+        require(!ok, "EXPECTED_COLLATERAL_CAP_REJECTION");
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether, "COLLATERAL_CHANGED");
+        require(debtLeft == 10 ether, "DEBT_CHANGED");
+        require(vault.totalDebt() == 10 ether, "TOTAL_DEBT_CHANGED");
+    }
+
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
         (collateralAmount, debtAmount) = vault.positions(address(this));
     }
