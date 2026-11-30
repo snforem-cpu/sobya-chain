@@ -48,7 +48,7 @@ The following are **proposed operating bands for simulation and governance revie
 | Above $1.01 | Permit only otherwise-valid, collateralized issuance within the debt ceiling. No automatic supply expansion or price-targeting mint. |
 | Above $1.05 | Review source integrity, market depth, and manipulation risk before relaxing any issuance limit. Do not change collateral parameters automatically. |
 
-The actual circuit-breaker values must be configured and tested against a real independent source and market data before activation. The current contract's maximum deviation guard is an oracle validity check; it is not by itself a full market-state controller.
+The first issuance circuit-breaker is now implemented in `SOBYCompositeValuation`: an independent SUSD/USD observation below $0.99 invalidates collateral valuation and therefore blocks new borrowing and debt-backed withdrawals; repayment remains outside this valuation path. Above $1.01, issuance can remain available only while the observation is within the separately configured upper deviation ceiling (constructor maximum 5%). Exceeding that ceiling fails closed. This asymmetric guard is not a full autonomous market controller, does not execute buybacks, and does not guarantee a peg. Its behavior is covered by explicit below-target, above-target, and upper-ceiling tests. The live thresholds must still be reviewed against a real independent source and market data before activation.
 
 ## 5. How the market can move toward the target
 
@@ -113,9 +113,9 @@ If any required source is unavailable, stale, thin, circular, or invalid, issuan
 Before treating the mechanism as implemented:
 - [ ] No mint path bypasses the collateral vault or global debt cap.
 - [ ] No price fallback assumes SUSD=$1 or uses the SOBY/SUSD pair as its own USD reference.
-- [ ] Below-target circuit breaker blocks new issuance but never blocks repayment.
-- [ ] Above-target issuance remains fully collateralized and capped; no unbacked minting occurs.
-- [ ] Oracle outage, stale data, thin liquidity, depeg, and recovery transitions are tested.
+- [x] Below-target circuit breaker blocks new issuance below $0.99; repayment remains available through a separate vault path.
+- [x] Above-target valuation is accepted only within the configured upper deviation ceiling; actual issuance remains subject to WSOBY collateral, LTV, global debt cap, pause, and bad-debt checks.
+- [x] Unit tests cover below-target rejection, controlled above-target acceptance, upper-deviation rejection, stale/failing references, and short TWAP rejection; broader vault outage/recovery tests remain in the suite.
 - [ ] Borrowing remains frozen while bad debt exists.
 - [ ] Repayment against normal debt and recorded bad debt updates per-account debt, total debt, and total bad debt without underflow or double counting.
 - [ ] Liquidation remains independent of the SUSD/USD deviation check but requires its own valid market TWAP and actual SUSD payment.
