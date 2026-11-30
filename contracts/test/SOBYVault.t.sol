@@ -42,6 +42,8 @@ contract MockSOBYValuation {
     bool public valid = true;
     uint256 public liquidationPriceWad = 2 ether;
     bool public liquidationValid = true;
+    uint256 public susdUsdPriceWad = 1 ether;
+    bool public susdUsdValid = true;
 
     function set(uint256 price, bool isValid) external {
         priceWad = price;
@@ -57,8 +59,17 @@ contract MockSOBYValuation {
         liquidationValid = susdValid;
     }
 
+    function setSusdUsdPrice(uint256 price, bool isValid) external {
+        susdUsdPriceWad = price;
+        susdUsdValid = isValid;
+    }
+
     function collateralUsdPriceWad() external view returns (uint256, bool) {
         return (priceWad, valid);
+    }
+
+    function susdUsdPriceWad() external view returns (uint256, bool) {
+        return (susdUsdPriceWad, susdUsdValid);
     }
 
     function liquidationPriceSUSDWad() external view returns (uint256, bool) {
@@ -159,7 +170,36 @@ contract SOBYVaultTest {
     }
 
 
-    function testBorrowCannotExceedCollateralLtv() public {
+
+    function testBorrowConvertsSUSDUnitsToUSDBeforeApplyingLtv() public {
+        vault.deposit(100 ether);
+        valuation.setSusdUsdPrice(1.05 ether, true);
+
+        // $200 collateral supports at most $20 debt. At $1.05 per SUSD,
+        // 1.9 SUSD is within the cap, but another 0.01 SUSD is not.
+        vault.borrow(1.9 ether);
+        (bool overLimit,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 0.01 ether)
+        );
+        require(!overLimit, "LTV_IGNORED_SUSD_UNIT_PRICE");
+        require(vault.totalDebt() == 1.9 ether, "USD_DEBT_CAP_ACCOUNTING");
+    }
+
+    function testWithdrawalRechecksDebtUsdAfterSUSDPriceMovesAboveDollar() public {
+        vault.deposit(100 ether);
+        vault.borrow(2 ether);
+        // The position is exactly at 10% LTV when SUSD is $1.
+        valuation.setSusdUsdPrice(1.05 ether, true);
+        // Leaving only 10 WSOBY is $20 collateral; 2 SUSD now represents $2.10 debt,
+        // so the withdrawal must fail rather than treating 2 SUSD as $2.
+        (bool ok,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 90 ether)
+        );
+        require(!ok, "WITHDRAW_IGNORED_SUSD_UNIT_PRICE");
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether && debtLeft == 2 ether, "WITHDRAW_CHANGED_STATE");
+    }
+\n    function testBorrowCannotExceedCollateralLtv() public {
         vault.deposit(100 ether);
         // 100 WSOBY at $2 with 10% LTV supports at most 20 SUSD.
         vault.borrow(20 ether);
