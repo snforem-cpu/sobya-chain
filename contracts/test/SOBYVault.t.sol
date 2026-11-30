@@ -58,6 +58,13 @@ contract SOBYVaultLiquidator {
     }
 }
 
+contract SOBYVaultRepayer {
+    function repayFor(MockVaultSUSD susd, SOBYVault vault, address account, uint256 amount) external {
+        susd.approve(address(vault), amount);
+        vault.repayFor(account, amount);
+    }
+}
+
 contract SOBYVaultTest {
     MockVaultToken private collateral;
     MockVaultSUSD private susd;
@@ -196,6 +203,53 @@ contract SOBYVaultTest {
         // Borrowing can resume only after the deficit is fully repaid with real SUSD.
         vault.borrow(0.1 ether);
         require(vault.totalDebt() == 0.1 ether, "BORROW_DID_NOT_RESUME");
+    }
+
+    function testRepeatedPartialLiquidationsPreserveDebtAndCollateralAccounting() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.set(0.2 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 5 ether);
+
+        uint256 previousCollateral = 100 ether;
+        for (uint256 i = 0; i < 5; i++) {
+            liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
+            (uint256 collateralLeft, uint256 debtLeft) = _position();
+            require(collateralLeft < previousCollateral, "COLLATERAL_NOT_REDUCED");
+            require(collateralLeft > 0, "COLLATERAL_EXHAUSTED_EARLY");
+            require(debtLeft == 9 ether - i * 1 ether, "REPEATED_DEBT_MISMATCH");
+            require(vault.totalDebt() == debtLeft, "REPEATED_TOTAL_DEBT_MISMATCH");
+            require(vault.totalBadDebt() == 0, "FALSE_BAD_DEBT");
+            previousCollateral = collateralLeft;
+        }
+
+        (uint256 finalCollateral,) = _position();
+        require(collateral.balanceOf(address(vault)) == finalCollateral, "VAULT_COLLATERAL_MISMATCH");
+        require(collateral.balanceOf(address(liquidator)) == 100 ether - finalCollateral,
+            "LIQUIDATOR_COLLATERAL_MISMATCH");
+    }
+
+    function testRepayForCanClearRecordedBadDebt() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.set(0.01 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 10 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
+
+        uint256 deficit = vault.badDebtByAccount(address(this));
+        require(deficit > 0, "NO_BAD_DEBT_TO_REPAY");
+
+        SOBYVaultRepayer repayer = new SOBYVaultRepayer();
+        susd.mint(address(repayer), deficit);
+        repayer.repayFor(susd, vault, address(this), deficit);
+
+        require(vault.badDebtByAccount(address(this)) == 0, "ACCOUNT_BAD_DEBT_REMAINS");
+        require(vault.totalBadDebt() == 0, "GLOBAL_BAD_DEBT_REMAINS");
+        require(vault.totalDebt() == 0, "DEBT_REMAINS");
     }
 
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
