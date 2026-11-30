@@ -252,6 +252,27 @@ contract SOBYVaultTest {
         require(vault.totalDebt() == 0, "DEBT_REMAINS");
     }
 
+    function testFuzzLiquidationNeverOverTransfersCollateral(uint96 priceSeed, uint96 debtSeed) public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+
+        uint256 priceWad = 0.01 ether + (uint256(priceSeed) % 0.24 ether);
+        uint256 requestedDebt = 1 wei + (uint256(debtSeed) % 10 ether);
+        valuation.set(priceWad, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 10 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(this), requestedDebt);
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft <= 100 ether, "COLLATERAL_OVERDRAWN");
+        require(collateral.balanceOf(address(vault)) == collateralLeft, "VAULT_BALANCE_MISMATCH");
+        require(collateral.balanceOf(address(liquidator)) == 100 ether - collateralLeft,
+            "LIQUIDATOR_BALANCE_MISMATCH");
+        require(vault.totalDebt() == debtLeft, "FUZZ_TOTAL_DEBT_MISMATCH");
+        require(debtLeft < 10 ether, "DEBT_NOT_REDUCED");
+    }
+
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
         (collateralAmount, debtAmount) = vault.positions(address(this));
     }
