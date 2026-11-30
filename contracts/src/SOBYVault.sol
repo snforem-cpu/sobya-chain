@@ -17,7 +17,7 @@ interface ISOBYUSDValuation {
     /// @notice USD value of one whole collateral token, scaled to 1e18.
     /// @dev Must be an independently justified SUSD/USD reference combined with the
     ///      SOBY/SUSD market ratio. Returning valid=false must fail closed.
-    function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);
+    function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);\n    /// @notice USD value of one SUSD debt unit, scaled to 1e18.\n    function susdUsdPriceWad() external view returns (uint256 priceWad, bool valid);
     /// @notice Market value of one WSOBY in SUSD, used only to settle SUSD debt during liquidation.
     /// @dev Must be a sufficiently deep, manipulation-resistant SOBY/SUSD TWAP; never treated as USD.
     function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
@@ -130,9 +130,12 @@ contract SOBYVault {
         (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
         require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
 
+        (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
+        require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
         uint256 collateralValueUsd = p.collateral * priceWad / WAD;
-        uint256 maxDebt = collateralValueUsd * maxLtvBps / BPS;
-        require(p.debt + amount <= maxDebt, "SOBY_VAULT: LTV_EXCEEDED");
+        uint256 maxDebtUsd = collateralValueUsd * maxLtvBps / BPS;
+        uint256 resultingDebtUsd = (p.debt + amount) * susdPriceWad / WAD;
+        require(resultingDebtUsd <= maxDebtUsd, "SOBY_VAULT: LTV_EXCEEDED");
 
         p.debt += amount;
         totalDebt += amount;
@@ -159,8 +162,11 @@ contract SOBYVault {
             require(!paused, "SOBY_VAULT: PAUSED");
             (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
             require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
+            (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
+            require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
             uint256 remainingValueUsd = remaining * priceWad / WAD;
-            require(remainingValueUsd * maxLtvBps / BPS >= p.debt, "SOBY_VAULT: WOULD_BREACH_LTV");
+            uint256 remainingDebtUsd = p.debt * susdPriceWad / WAD;
+            require(remainingValueUsd * maxLtvBps / BPS >= remainingDebtUsd, "SOBY_VAULT: WOULD_BREACH_LTV");
         }
 
         p.collateral = remaining;
@@ -247,9 +253,12 @@ contract SOBYVault {
         (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
         oracleValid = valid && priceWad > 0;
         if (!oracleValid) return (0, debt, 0, false);
+        (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
+        if (!susdPriceValid || susdPriceWad == 0) return (0, debt, 0, false);
         collateralValueUsd = p.collateral * priceWad / WAD;
         if (debt == 0) return (collateralValueUsd, 0, type(uint256).max, true);
-        collateralRatioBps = collateralValueUsd * BPS / debt;
+        uint256 debtValueUsd = debt * susdPriceWad / WAD;
+        collateralRatioBps = debtValueUsd == 0 ? type(uint256).max : collateralValueUsd * BPS / debtValueUsd;
     }
 
     function _repay(address payer, address account, uint256 amount) private {
