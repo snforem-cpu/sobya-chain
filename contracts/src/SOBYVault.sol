@@ -17,7 +17,9 @@ interface ISOBYUSDValuation {
     /// @notice USD value of one whole collateral token, scaled to 1e18.
     /// @dev Must be an independently justified SUSD/USD reference combined with the
     ///      SOBY/SUSD market ratio. Returning valid=false must fail closed.
-    function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);\n    /// @notice USD value of one SUSD debt unit, scaled to 1e18.\n    function susdUsdPriceWad() external view returns (uint256 priceWad, bool valid);
+    function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);
+    /// @notice USD value of one SUSD debt unit, scaled to 1e18.
+    function susdUsdPriceWad() external view returns (uint256 priceWad, bool valid);
     /// @notice Market value of one WSOBY in SUSD, used only to settle SUSD debt during liquidation.
     /// @dev Must be a sufficiently deep, manipulation-resistant SOBY/SUSD TWAP; never treated as USD.
     function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
@@ -274,7 +276,13 @@ contract SOBYVault {
         emit Repaid(payer, account, actual);
     }
 
-    /// @dev Debt valuation rounds up; collateral valuation rounds down to avoid excess borrowing.\n    function _mulWadUp(uint256 amount, uint256 priceWad) private pure returns (uint256 value) {\n        value = amount * priceWad / WAD;\n        if (mulmod(amount, priceWad, WAD) != 0) value += 1;\n    }\n\n    function _reduceBadDebt(address account, uint256 amount) private {
+    /// @dev Debt valuation rounds up; collateral valuation rounds down to avoid excess borrowing.
+    function _mulWadUp(uint256 amount, uint256 priceWad) private pure returns (uint256 value) {
+        value = amount * priceWad / WAD;
+        if (mulmod(amount, priceWad, WAD) != 0) value += 1;
+    }
+
+    function _reduceBadDebt(address account, uint256 amount) private {
         uint256 recordedBadDebt = badDebtByAccount[account];
         if (recordedBadDebt == 0) return;
         uint256 reduction = amount > recordedBadDebt ? recordedBadDebt : amount;
