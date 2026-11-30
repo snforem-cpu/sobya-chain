@@ -90,8 +90,8 @@ The current branch adds Foundry regression coverage for partial liquidation capp
 
 ### Open liquidation and oracle review questions
 
-- The composite valuation deliberately returns invalid when SUSD/USD moves outside its configured deviation band. Because liquidation also requires a valid valuation, a material SUSD depeg can stop liquidations precisely during stress. Before activation, decide whether to accept this explicit liquidation freeze or implement a separately reviewed valuation path that prices both collateral and SUSD debt consistently using the observed SUSD/USD value. Do not simply widen the band or assume SUSD remains at $1.
-- Extremely small residual collateral values and rounding boundaries must be tested explicitly. If the computed repay capacity rounds to zero, liquidation reverts; the protocol must define how such dust positions are tracked without granting an unpaid transfer of economically meaningful collateral or silently ignoring residual debt.
+- The liquidation path uses a market TWAP denominated in SUSD and remains exposed to TWAP manipulation, shallow liquidity, market gaps, and absence of liquidators/SUSD. Reserve-depth thresholds and TWAP windows must be calibrated against actual deployed liquidity; tests alone do not establish this.
+- Dust policy: if collateral value rounds to zero or cannot support even one wei of SUSD repayment, liquidation reverts and transfers nothing. The collateral remains escrowed and the debt remains outstanding; the user or a third party may still repay SUSD, after which collateral can be withdrawn. This avoids an unpaid collateral transfer or silent debt write-off, but can leave uneconomic dust locked until repayment.
 
 ## Deployment status
 
