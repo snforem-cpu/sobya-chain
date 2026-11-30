@@ -57,6 +57,25 @@ contract SOBYCompositeValuation {
 
     /// @notice Returns USD value of one whole WSOBY, scaled to 1e18, and validity.
     /// @dev Borrow/withdraw valuation remains fail-closed on the independent SUSD/USD reference.
+    /// @notice USD value of one SUSD, scaled to 1e18, after freshness and deviation checks.
+    /// @dev Vault debt is denominated in SUSD, so its USD value must use this live unit price.
+    function susdUsdPriceWad() external view returns (uint256 priceWad, bool valid) {
+        uint256 updatedAt;
+        try susdUsdReference.susdUsdPriceWad() returns (uint256 referencePrice, uint256 timestamp) {
+            priceWad = referencePrice;
+            updatedAt = timestamp;
+        } catch {
+            return (0, false);
+        }
+        if (priceWad == 0 || updatedAt == 0 || updatedAt > block.timestamp) return (0, false);
+        if (block.timestamp - updatedAt > maxReferenceAge) return (0, false);
+
+        uint256 lowerBound = WAD * (BPS - 100) / BPS;
+        uint256 upperBound = WAD * (BPS + maxSusdDeviationBps) / BPS;
+        if (priceWad < lowerBound || priceWad > upperBound) return (0, false);
+        return (priceWad, true);
+    }
+
     function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid) {
         uint256 sobyInSusd;
         uint32 elapsed;
