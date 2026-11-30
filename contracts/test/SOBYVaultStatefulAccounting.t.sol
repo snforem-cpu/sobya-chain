@@ -42,6 +42,8 @@ contract StatefulMockValuation {
     bool public usdValid = true;
     uint256 public marketPrice = 2 ether;
     bool public marketValid = true;
+    uint256 public susdUsdPrice = 1 ether;
+    bool public susdUsdValid = true;
 
     function set(uint256 nextUsdPrice, bool nextUsdValid, uint256 nextMarketPrice, bool nextMarketValid) external {
         usdPrice = nextUsdPrice;
@@ -52,6 +54,10 @@ contract StatefulMockValuation {
 
     function collateralUsdPriceWad() external view returns (uint256, bool) {
         return (usdPrice, usdValid);
+    }
+
+    function susdUsdPriceWad() external view returns (uint256, bool) {
+        return (susdUsdPrice, susdUsdValid);
     }
 
     function liquidationPriceSUSDWad() external view returns (uint256, bool) {
