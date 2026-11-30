@@ -1,0 +1,129 @@
+# SUSD stability mechanism — architecture decision
+
+**Status:** Step 4 design decision  
+**Date:** 2026-11-30  
+**Applies to:** SUSD Foundation PR #106  
+**Deployment authority:** None. This document does not authorize deployment, vault configuration, or public borrowing.
+
+## 1. Decision
+
+SUSD will use a **conservative, SOBY-collateralized debt model with a market-mediated soft $1 target**. It will not use an uncollateralized algorithmic expansion/contraction model, rebasing, reflexive seigniorage, or a promise of guaranteed $1 redemption.
+
+SUSD is a debt token minted only against WSOBY collateral under conservative limits. It is burned when debt is repaid or settled by a liquidator. The protocol's stability tools are:
+- restricted and collateral-backed issuance;
+- borrower repayment at the one-SUSD debt unit;
+- market-driven repayment incentives when SUSD trades below its target;
+- controlled new issuance when SUSD trades above target and all collateral/oracle conditions are healthy;
+- liquidation and global issuance freezes when risk limits are breached;
+- transparent deficit accounting.
+
+This is a **soft target**, not a hard peg, not a dollar claim, and not a guarantee that SUSD can always be sold or redeemed for $1.
+
+## 2. Why this design
+
+A stable price needs an external value reference and arbitrage capacity. A token contract cannot manufacture either. An algorithm that expands supply when price is high and contracts it when price is low is especially unsafe without a liquid secondary market, a funded redemption path, and independent price data. It can amplify a run and transfer losses to later holders.
+
+The SOBY/SUSD pool alone cannot anchor SUSD to USD: it gives only the exchange ratio between SOBY and SUSD. Treating SUSD as $1 to price SOBY from that same pair is circular.
+
+The selected design therefore avoids claiming a peg until independent price discovery and actual market depth exist. It can be developed and tested without buying an oracle subscription or depositing a dollar reserve, but that does not mean it can create dollar liquidity from nothing.
+
+## 3. Issuance and debt rules
+
+1. Only the configured vault may mint SUSD.
+2. Minting requires WSOBY collateral and a valid independent USD valuation path. No hard-coded SUSD=$1 fallback is allowed.
+3. Initial test parameters remain conservative: maximum LTV 10%, liquidation collateral ratio at least 300%, liquidation incentive at most 5%, and a small deployment-configured global debt ceiling. These are test starting points, not production-calibrated parameters.
+4. Borrowing is rejected if the independent reference is missing, stale, outside the configured deviation band, or otherwise invalid; if the vault is paused; if global bad debt is nonzero; or if the debt ceiling would be exceeded.
+5. SUSD debt is denominated in SUSD units. A borrower closes debt by returning and burning the same number of SUSD units, subject to the contract's exact accounting. Repayment remains open during oracle failures and pauses.
+6. There is no automatic rebasing, supply expansion, supply contraction, or algorithmic reward funded by newly minted SUSD.
+
+## 4. Soft-peg response bands
+
+The following are **proposed operating bands for simulation and governance review**, not production promises or calibrated thresholds:
+
+| Observed independent SUSD/USD price | Protocol response |
+| --- | --- |
+| $0.99–$1.01 | Normal risk checks; issuance remains subject to collateral, oracle, debt-cap, and pause controls. |
+| Below $0.99 | Tighten or pause new issuance; keep repayment open. Do not mint rewards or promise buybacks. |
+| Below $0.95 | Emergency issuance pause; publish the observed price and reason; keep repayment open; allow liquidation only under its separately valid SOBY/SUSD TWAP and position rules. |
+| Above $1.01 | Permit only otherwise-valid, collateralized issuance within the debt ceiling. No automatic supply expansion or price-targeting mint. |
+| Above $1.05 | Review source integrity, market depth, and manipulation risk before relaxing any issuance limit. Do not change collateral parameters automatically. |
+
+The actual circuit-breaker values must be configured and tested against a real independent source and market data before activation. The current contract's maximum deviation guard is an oracle validity check; it is not by itself a full market-state controller.
+
+## 5. How the market can move toward the target
+
+### If SUSD trades below $1
+
+- Existing borrowers may buy SUSD below the debt unit and repay their SUSD debt, burning the returned tokens and reducing supply.
+- Third parties may repay another account's debt where permitted by the vault.
+- Lower issuance and a smaller outstanding debt base can reduce sell pressure.
+- These are voluntary market incentives. They do not guarantee buyers, liquidity, or a return to $1.
+
+### If SUSD trades above $1
+
+- A borrower may deposit more WSOBY and mint additional SUSD if the independent collateral valuation is valid, the position remains within LTV, the global debt ceiling has room, and no pause or bad-debt freeze applies.
+- The new supply may ease scarcity if borrowers choose to sell it into a liquid market.
+- This is not an automatic market-making operation and does not guarantee a ceiling price.
+
+### If the market is illiquid or the price source fails
+
+- Do not infer a price from a thin spot pool or a single last trade.
+- Stop new issuance and debt-backed collateral withdrawals.
+- Keep repayment available.
+- Keep liquidation available only if the independent liquidation TWAP itself is valid, deep enough, and within its observation window.
+- Do not claim the peg is defended.
+
+## 6. Liquidation and loss containment
+
+- Liquidation settles SUSD debt against WSOBY using the independently validated SOBY/SUSD TWAP. That TWAP is denominated in SUSD and is not a USD oracle.
+- A liquidator must actually provide SUSD. The protocol cannot create a liquidator or SUSD liquidity.
+- Seize only the collateral corresponding to the amount actually repaid, respecting the configured bonus and rounding rules.
+- Never transfer residual dust for free.
+- Record residual bad debt explicitly and freeze new issuance while bad debt remains.
+- Repayment of recorded debt must be accounted for exactly once. The implementation must distinguish outstanding borrower debt from already-classified bad debt so that repayments cannot underflow aggregate debt or double-count liabilities.
+- No unbacked SUSD mint, hidden write-off, forced loss transfer to unrelated users, or fictitious reserve is permitted.
+
+## 7. Liquidity bootstrap: what is and is not possible without capital
+
+The protocol can create SUSD debt units against deposited WSOBY without a pre-funded dollar reserve. That is **issuance capacity**, not market liquidity.
+
+Without someone contributing assets to a trading pool, there is no executable secondary market and no reliable market price. The protocol must not advertise an active SUSD peg market until actual two-sided liquidity exists.
+
+A capital-free sequence can be:
+1. Deploy/test the contracts without public borrowing.
+2. Establish a valid independent valuation source and a tightly capped, permissioned pilot only after its source and controls are verified.
+3. Let willing participants provide WSOBY collateral and mint only within the cap.
+4. Have participants voluntarily supply SUSD and SOBY (or another real counter-asset) to a disclosed DEX pool. LPs bear impermanent-loss and market risk; the protocol must not imply otherwise.
+5. Increase caps only after sustained depth, volume, oracle integrity, liquidation execution, and deficit behavior have been observed.
+
+If nobody supplies the second asset, the DEX cannot have meaningful liquidity. No algorithm can remove that constraint. Do not use protocol-owned unbacked tokens to simulate depth.
+
+## 8. Required independent inputs
+
+Before real issuance:
+- an independently justified SOBY/USD collateral valuation path (the current composite design derives it from SOBY/SUSD and independent SUSD/USD);
+- an independent SUSD/USD market reference or equivalent source for observing the target deviation;
+- a separate, sufficiently deep SOBY/SUSD TWAP for liquidation;
+- verified pair/factory/TWAP/reference addresses, token decimals, timestamps, freshness, source independence, and failure behavior.
+
+If any required source is unavailable, stale, thin, circular, or invalid, issuance remains disabled. This is an economic/oracle gate, not a paid-audit requirement.
+
+## 9. Implementation and test acceptance criteria
+
+Before treating the mechanism as implemented:
+- [ ] No mint path bypasses the collateral vault or global debt cap.
+- [ ] No price fallback assumes SUSD=$1 or uses the SOBY/SUSD pair as its own USD reference.
+- [ ] Below-target circuit breaker blocks new issuance but never blocks repayment.
+- [ ] Above-target issuance remains fully collateralized and capped; no unbacked minting occurs.
+- [ ] Oracle outage, stale data, thin liquidity, depeg, and recovery transitions are tested.
+- [ ] Borrowing remains frozen while bad debt exists.
+- [ ] Repayment against normal debt and recorded bad debt updates per-account debt, total debt, and total bad debt without underflow or double counting.
+- [ ] Liquidation remains independent of the SUSD/USD deviation check but requires its own valid market TWAP and actual SUSD payment.
+- [ ] No test describes a market-price movement as a guaranteed peg or redemption.
+- [ ] Pilot limits are conservative and can be paused without disabling repayment.
+
+## 10. Final statement
+
+The selected SUSD design is a collateralized debt token with a market-mediated soft target. It prioritizes solvency containment over defending an arbitrary price at all costs. It can be engineered without paid services or initial dollar reserves, but it cannot guarantee $1, manufacture secondary liquidity, or guarantee liquidation in a market with no SUSD bidders.
+
+**Step 4 design decision is complete.** Implementation hardening and validation remain engineering work; no production activation is authorized by this document.
