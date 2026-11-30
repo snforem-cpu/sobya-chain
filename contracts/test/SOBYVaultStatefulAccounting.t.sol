@@ -52,8 +52,8 @@ contract StatefulMockValuation {
         marketValid = nextMarketValid;
     }
 
-    function collateralUsdPriceWad() external view returns (uint256, bool) {
-        return (usdPrice, usdValid);
+    function collateralPriceSUSDWad() external view returns (uint256, bool) {
+        return (marketPrice, marketValid);
     }
 
     function susdUsdPriceWad() external view returns (uint256, bool) {
@@ -246,12 +246,12 @@ contract SOBYVaultStatefulAccountingTest {
 
     /// @notice Oracle outages must fail closed for borrowing/liquidation without trapping repayment.
     function testOracleOutageDepegAndRecoveryKeepVaultAccountingConsistent() public {
-        // A failed USD valuation blocks new borrowing.
-        valuation.set(0, false, 0.2 ether, true);
+        // A failed SOBY/SUSD market TWAP blocks new borrowing.
+        valuation.set(0, false, 0, false);
         (bool borrowOk,) = address(accountA).call(
             abi.encodeWithSelector(StatefulVaultActor.borrow.selector, vault, uint256(1 wei))
         );
-        require(!borrowOk, "BORROW_ALLOWED_DURING_USD_ORACLE_OUTAGE");
+        require(!borrowOk, "BORROW_ALLOWED_DURING_MARKET_ORACLE_OUTAGE");
 
         // A failed market TWAP blocks liquidation and must not take SUSD or collateral.
         susd.mint(address(liquidator), 1 ether);
@@ -268,7 +268,7 @@ contract SOBYVaultStatefulAccountingTest {
         require(debtAfterFailure == 10 ether, "DEBT_CHANGED_DURING_ORACLE_OUTAGE");
         require(susd.balanceOf(address(liquidator)) == susdBefore, "SUSD_TAKEN_DURING_ORACLE_OUTAGE");
 
-        // A depegged/invalid USD reference must not disable a valid SOBY/SUSD-market liquidation.
+        // Once the market TWAP recovers, liquidation can proceed without any USD reference.
         valuation.set(0, false, 0.2 ether, true);
         liquidator.liquidate(susd, vault, address(accountA), 0.1 ether);
         (uint256 collateralAfterLiquidation, uint256 debtAfterLiquidation) =
@@ -276,7 +276,7 @@ contract SOBYVaultStatefulAccountingTest {
         require(collateralAfterLiquidation < 100 ether, "VALID_MARKET_LIQUIDATION_BLOCKED_BY_DEPEG");
         require(debtAfterLiquidation < 10 ether, "VALID_MARKET_LIQUIDATION_DID_NOT_REPAY");
 
-        // Pause and both oracle outages still must not prevent a real SUSD repayment.
+        // Pause and market-oracle outage still must not prevent a real SUSD repayment.
         vault.setPaused(true);
         valuation.set(0, false, 0, false);
         uint256 repayAmount = debtAfterLiquidation / 2;
@@ -301,12 +301,12 @@ contract SOBYVaultStatefulAccountingTest {
         for (uint256 i = 0; i < 12; i++) {
             uint8 choice = uint8(uint256(seed) >> ((i % 12) * 8));
             bool marketValid = (choice & 1) != 0;
-            bool usdValid = (choice & 2) != 0;
+            bool legacyFlag = (choice & 2) != 0;
             uint256 marketPrice = marketValid
                 ? ((choice & 4) != 0 ? 0.2 ether : 2 ether)
                 : 0;
-            uint256 usdPrice = usdValid ? 2 ether : 0;
-            valuation.set(usdPrice, usdValid, marketPrice, marketValid);
+            uint256 ignoredLegacyPrice = legacyFlag ? 2 ether : 0;
+            valuation.set(ignoredLegacyPrice, legacyFlag, marketPrice, marketValid);
 
             // Every attempt may legitimately revert due to health, invalid prices,
             // pause state, or the global deficit lock. The post-state must still balance.
