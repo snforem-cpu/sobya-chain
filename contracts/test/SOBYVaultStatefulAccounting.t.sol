@@ -66,7 +66,7 @@ contract StatefulVaultActor {
         vault.borrow(debt);
     }
 
-    function repay(StatefulMockSUSD susd, SOBYVault vault, address account, uint256 amount) external {
+    function borrow(SOBYVault vault, uint256 amount) external {\n        vault.borrow(amount);\n    }\n\n    function repay(StatefulMockSUSD susd, SOBYVault vault, address account, uint256 amount) external {
         susd.approve(address(vault), amount);
         vault.repayFor(account, amount);
     }
@@ -146,10 +146,7 @@ contract SOBYVaultStatefulAccountingTest {
 
         // The global borrow lock remains until B is actually repaid too.
         (bool borrowOk,) = address(accountA).call(
-            abi.encodeWithSelector(
-                StatefulVaultActor.open.selector,
-                collateral, vault, uint256(0), uint256(1 wei)
-            )
+            abi.encodeWithSelector(StatefulVaultActor.borrow.selector, vault, uint256(1 wei))
         );
         require(!borrowOk, "BORROW_ALLOWED_WITH_ACCOUNT_B_DEFICIT");
 
