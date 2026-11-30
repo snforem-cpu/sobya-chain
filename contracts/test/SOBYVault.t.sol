@@ -358,9 +358,9 @@ contract SOBYVaultTest {
 
         SOBYVaultRepayer repayer = new SOBYVaultRepayer();
         susd.mint(address(repayer), deficitA + deficitB);
-        uint256 partial = deficitA / 2;
-        repayer.repayFor(susd, vault, address(borrowerA), partial);
-        require(vault.totalBadDebt() == deficitA + deficitB - partial, "PARTIAL_REPAY_GLOBAL_BAD_DEBT");
+        uint256 halfDeficit = deficitA / 2;
+        repayer.repayFor(susd, vault, address(borrowerA), halfDeficit);
+        require(vault.totalBadDebt() == deficitA + deficitB - halfDeficit, "PARTIAL_REPAY_GLOBAL_BAD_DEBT");
         (bool stillBlocked,) = address(vault).call(
             abi.encodeWithSelector(vault.borrow.selector, 1 wei)
         );
