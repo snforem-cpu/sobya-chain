@@ -134,7 +134,7 @@ contract SOBYVault {
         require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
         uint256 collateralValueUsd = p.collateral * priceWad / WAD;
         uint256 maxDebtUsd = collateralValueUsd * maxLtvBps / BPS;
-        uint256 resultingDebtUsd = (p.debt + amount) * susdPriceWad / WAD;
+        uint256 resultingDebtUsd = _mulWadUp(p.debt + amount, susdPriceWad);
         require(resultingDebtUsd <= maxDebtUsd, "SOBY_VAULT: LTV_EXCEEDED");
 
         p.debt += amount;
@@ -165,7 +165,7 @@ contract SOBYVault {
             (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
             require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
             uint256 remainingValueUsd = remaining * priceWad / WAD;
-            uint256 remainingDebtUsd = p.debt * susdPriceWad / WAD;
+            uint256 remainingDebtUsd = _mulWadUp(p.debt, susdPriceWad);
             require(remainingValueUsd * maxLtvBps / BPS >= remainingDebtUsd, "SOBY_VAULT: WOULD_BREACH_LTV");
         }
 
@@ -257,7 +257,7 @@ contract SOBYVault {
         if (!susdPriceValid || susdPriceWad == 0) return (0, debt, 0, false);
         collateralValueUsd = p.collateral * priceWad / WAD;
         if (debt == 0) return (collateralValueUsd, 0, type(uint256).max, true);
-        uint256 debtValueUsd = debt * susdPriceWad / WAD;
+        uint256 debtValueUsd = _mulWadUp(debt, susdPriceWad);
         collateralRatioBps = debtValueUsd == 0 ? type(uint256).max : collateralValueUsd * BPS / debtValueUsd;
     }
 
@@ -274,7 +274,7 @@ contract SOBYVault {
         emit Repaid(payer, account, actual);
     }
 
-    function _reduceBadDebt(address account, uint256 amount) private {
+    /// @dev Debt valuation rounds up; collateral valuation rounds down to avoid excess borrowing.\n    function _mulWadUp(uint256 amount, uint256 priceWad) private pure returns (uint256 value) {\n        value = amount * priceWad / WAD;\n        if (mulmod(amount, priceWad, WAD) != 0) value += 1;\n    }\n\n    function _reduceBadDebt(address account, uint256 amount) private {
         uint256 recordedBadDebt = badDebtByAccount[account];
         if (recordedBadDebt == 0) return;
         uint256 reduction = amount > recordedBadDebt ? recordedBadDebt : amount;
