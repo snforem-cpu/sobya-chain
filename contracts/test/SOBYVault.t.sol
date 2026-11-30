@@ -199,7 +199,8 @@ contract SOBYVaultTest {
         (uint256 collateralLeft, uint256 debtLeft) = _position();
         require(collateralLeft == 100 ether && debtLeft == 2 ether, "WITHDRAW_CHANGED_STATE");
     }
-\n    function testBorrowCannotExceedCollateralLtv() public {
+
+    function testBorrowCannotExceedCollateralLtv() public {
         vault.deposit(100 ether);
         // 100 WSOBY at $2 with 10% LTV supports at most 20 SUSD.
         vault.borrow(20 ether);
