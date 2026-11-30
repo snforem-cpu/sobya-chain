@@ -79,7 +79,24 @@ contract SOBYCompositeValuationTest {
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "REFERENCE_FAILURE_ACCEPTED");
     }
-    function testSoftTargetDownsideBandStopsBorrowValuationBelow99Cents() public {
+
+    function testExposesValidatedSUSDUnitPriceForDebtAccounting() public view {
+        (uint256 price, bool valid) = valuation.susdUsdPriceWad();
+        require(valid && price == 1 ether, "SUSD_UNIT_PRICE_INVALID");
+    }
+
+    function testRejectsStaleSUSDUnitPriceForDebtAccounting() public {
+        usdReference.set(1 ether, block.timestamp - 1 hours - 1, false);
+        (uint256 price, bool valid) = valuation.susdUsdPriceWad();
+        require(!valid && price == 0, "STALE_SUSD_UNIT_PRICE_ACCEPTED");
+    }
+
+    function testRejectsFutureSUSDUnitPriceForDebtAccounting() public {
+        usdReference.set(1 ether, block.timestamp + 1, false);
+        (uint256 price, bool valid) = valuation.susdUsdPriceWad();
+        require(!valid && price == 0, "FUTURE_SUSD_UNIT_PRICE_ACCEPTED");
+    }
+\n    function testSoftTargetDownsideBandStopsBorrowValuationBelow99Cents() public {
         usdReference.set(0.989 ether, block.timestamp, false);
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "ISSUANCE_NOT_STOPPED_BELOW_099");
