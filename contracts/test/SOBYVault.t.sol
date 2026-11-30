@@ -205,6 +205,46 @@ contract SOBYVaultTest {
         require(vault.totalDebt() == 0.1 ether, "BORROW_DID_NOT_RESUME");
     }
 
+
+    function testSUSDDepegBlocksBorrowButDoesNotBlockMarketPricedLiquidation() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        // The independent USD reference is depegged/invalid, but the direct SOBY/SUSD
+        // TWAP remains valid. Liquidation is settled in SUSD units on both sides.
+        valuation.setIndependent(0, false, 0.2 ether, true);
+        (bool borrowOk,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!borrowOk, "BORROW_ALLOWED_WITH_DEPEGGED_REFERENCE");
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 2 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(debtLeft == 9 ether, "DEPEG_LIQUIDATION_DID_NOT_REPAY");
+        require(collateralLeft < 100 ether, "DEPEG_LIQUIDATION_DID_NOT_SEIZE");
+    }
+
+    function testDustPositionCannotTransferCollateralWithoutSUSDRepayment() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        // Market price is positive but so small that collateral value rounds to zero.
+        valuation.set(1, true);
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 10 ether);
+        (bool ok,) = address(liquidator).call(
+            abi.encodeWithSelector(
+                liquidator.approveAndLiquidate.selector,
+                susd, vault, address(this), 1 ether
+            )
+        );
+        require(!ok, "ZERO_VALUE_COLLATERAL_LIQUIDATED");
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether, "DUST_COLLATERAL_MOVED_WITHOUT_REPAYMENT");
+        require(debtLeft == 10 ether, "DUST_DEBT_CHANGED");
+        require(collateral.balanceOf(address(liquidator)) == 0, "LIQUIDATOR_RECEIVED_FREE_COLLATERAL");
+    }
+
     function testRepeatedPartialLiquidationsPreserveDebtAndCollateralAccounting() public {
         vault.deposit(100 ether);
         vault.borrow(10 ether);
