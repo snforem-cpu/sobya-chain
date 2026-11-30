@@ -1,93 +1,63 @@
-# SUSD price-reference and loss-allocation decision
+# SUSD valuation and loss-allocation policy
 
-**Status:** Engineering decision for the SUSD foundation PR  
-**Date:** 2026-11-30  
-**Scope:** Design and activation policy only. This document does not authorize deployment, vault configuration, or borrowing.
+**Status:** Relative-market engineering design; no production activation.  
+**Date:** 2026-11-30.
 
-## 1. Decision: do not manufacture a dollar price
+## 1. Valuation decision
 
-The SOBY/SUSD pool provides a market ratio (SUSD per SOBY). It cannot independently establish SUSD/USD. Multiplying that ratio by an assumed $1 SUSD price would be circular and is prohibited.
+The vault no longer requires an external SUSD/USD feed to calculate borrowing capacity. It compares both sides of the position in the same unit:
 
-No production-grade, independent SUSD/USD source or funded dollar-redemption facility has been demonstrated for SOBYA at this stage. Therefore:
-- Do not deploy a production valuation adapter that returns a hard-coded 1e18.
-- Do not treat an admin-entered constant, token name, intended peg, last trade, or the SOBY/SUSD pool as an independent USD reference.
-- Keep borrowing and debt-backed collateral withdrawals fail-closed while the independent reference is unavailable, stale, thin, divergent, or invalid.
-- Repayment remains available during oracle outages and pauses.
-- Liquidation may use only the separately validated SOBY/SUSD TWAP to settle SUSD-denominated debt; this is not a dollar valuation or a $1 recovery promise.
+- WSOBY collateral is valued in SUSD using the validated SOBY/SUSD TWAP.
+- Borrowed debt is already denominated in SUSD.
+- LTV, position health, and liquidation therefore use SUSD units consistently.
 
-This is a deliberate no-fake-price decision, not a requirement to buy an oracle service.
+This is a **relative collateral-credit model**, not a USD valuation model. The SOBY/SUSD ratio does not establish SUSD/USD and does not prove that SUSD is worth one dollar. The SUSD name and intended target are not a redemption promise.
 
-## 2. Future eligible reference designs
+## 2. Critical bootstrap limitation
 
-A production reference can be enabled only after its source and assumptions are technically verified. Candidate designs, in preferred order:
+Removing the external USD feed does not create a price or liquidity. The current valuation adapter still requires a valid SOBY/SUSD TWAP with a 30-minute to 2-hour observation window and the market oracle's minimum reserves on both sides.
 
-1. **Independent SUSD/USD market TWAP:** a market that is not the SOBY/SUSD pool, with a canonical pair, meaningful two-sided liquidity, minimum reserve/depth and trading-volume requirements, a sufficiently long TWAP, freshness bounds, manipulation/circuit-breaker checks, and a documented response to liquidity withdrawal. A pool with no real liquidity does not qualify.
-2. **Independent oracle quorum:** multiple operationally independent reporters publishing SUSD/USD observations, with a defined quorum/median, timestamp and deviation checks, signer rotation/revocation, monitoring, and a documented trust and failure model. A single admin key or a single reporter does not qualify.
-3. **Enforceable redemption reference:** a legally and operationally enforceable redemption mechanism with assets actually available to satisfy redemptions. A promise or unbacked contract function is not sufficient.
+If the SOBY/SUSD pool has not been seeded with real two-sided liquidity, or is too thin/stale/manipulable:
+- the oracle returns invalid;
+- new borrowing and debt-backed collateral withdrawals fail closed;
+- liquidation is unavailable until a valid market observation exists;
+- repayment remains available.
 
-The chosen adapter must expose the existing `susdUsdPriceWad()` interface or a reviewed compatible adapter. Its provenance, decimals, timestamp semantics, update permissions, and failure behavior must be verified before it is wired into `SOBYCompositeValuation`.
+A fixed $1 assumption, a hard-coded SOBY/SUSD ratio, or an admin-entered price must not be described as a market price. This refactor removes the independent USD feed dependency; it does not solve a zero-liquidity bootstrap by itself.
 
-A future reference must not be enabled merely because it returns a plausible number. Source independence and economic liquidity are separate requirements.
+## 3. Risk controls
 
-## 3. SUSD/USD failure policy
+- Borrowing is limited by the configured LTV and global debt cap.
+- New borrowing is blocked while recorded bad debt exists or the vault is paused.
+- Debt-backed withdrawals re-check the current relative market valuation.
+- Liquidation uses the same SOBY/SUSD TWAP and requires the liquidator to transfer actual SUSD.
+- The oracle checks reserve depth, pair identity through the trusted TWAP/factory configuration, and observation duration.
+- Thin, stale, unavailable, zero, or reverting market observations fail closed.
+- The 10% LTV, 300% liquidation ratio, 5% incentive, reserve thresholds, and TWAP windows remain test parameters, not production-calibrated settings.
 
-The composite valuation continues to require both:
-- a valid, sufficiently deep SOBY/SUSD TWAP; and
-- a valid independent SUSD/USD reference.
+## 4. Loss allocation
 
-If either input is missing, stale, out of range, or reverts:
-- new borrowing is rejected;
-- debt-backed collateral withdrawals are rejected;
-- repayment remains open;
-- liquidation remains available only if its own SOBY/SUSD TWAP is valid and the position is liquidatable;
-- no fallback to $1, spot reserves, last trade, or administrator input is allowed.
+1. Borrowers remain responsible for SUSD debt.
+2. A liquidator must actually pay SUSD and receives only the corresponding WSOBY collateral.
+3. Unpaid residual debt is recorded per account and globally.
+4. New borrowing freezes while global bad debt remains.
+5. Actual borrower or third-party SUSD repayments reduce debt and recorded deficits.
+6. No unbacked minting, hidden write-off, forced socialization, or fictitious reserve is permitted.
 
-The deviation band is a circuit breaker for borrowing/withdrawal valuation. It is not a peg mechanism.
+Bad-debt accounting contains and exposes losses; it does not fund them. If no liquidator has SUSD or no market exists, the protocol cannot manufacture either.
 
-## 4. Decision: explicit loss waterfall, with no fictitious backstop
+## 5. Dollar-target boundary
 
-The current no-capital launch design uses the following loss waterfall:
+A market-mediated soft $1 target remains an aspiration only. Relative SOBY/SUSD valuation cannot independently measure a dollar depeg. Repayment incentives may reduce outstanding supply when users choose to buy SUSD and repay, but this is voluntary and does not guarantee a price recovery. No $1 peg, floor, or redemption should be advertised without independent dollar price discovery and enforceable funded redemption.
 
-1. **Borrower debt remains the primary obligation.** Repayments by the borrower or third parties reduce recorded debt.
-2. **Collateral liquidation is limited to what can actually be settled.** A liquidator must provide real SUSD and receives the corresponding WSOBY. The protocol does not invent bidders, SUSD liquidity, or sale proceeds.
-3. **Residual deficit is recorded, not hidden.** Exhausted or non-liquidatable residual debt is tracked per account and globally. New borrowing stays frozen while recorded bad debt remains.
-4. **Actual repayments reduce the deficit.** No SUSD is minted to cover a shortfall, and no debt is erased merely to make accounting appear solvent.
-5. **Future protocol reserve:** if SOBYA later earns real fees/revenue, governance may allocate a disclosed portion to a segregated reserve. That reserve counts as loss-absorbing capital only after the assets are actually deposited, withdraw controls are defined, and the reserve's denomination and market risk are disclosed. It is zero until funded.
-6. **No automatic socialization:** do not dilute SUSD holders, mint unbacked SUSD, seize unrelated users' collateral, or promise $1 redemption to cover a deficit without a separately approved and funded mechanism.
+## 6. Activation checklist
 
-## 5. What this design does and does not guarantee
+Before any public borrowing:
+- [ ] A real SOBY/SUSD pool exists with independently verified two-sided depth and sustained activity.
+- [ ] TWAP manipulation, reserve withdrawal, market gaps, staleness, and recovery are stress-tested against actual liquidity.
+- [ ] Pair, factory, TWAP, token addresses, decimals, and constructor parameters are verified.
+- [ ] LTV, liquidation ratio, bonus, debt cap, reserve thresholds, and TWAP windows are calibrated from observed conditions.
+- [ ] Liquidator incentives and the ability to source SUSD are tested; no assumption of guaranteed bidders.
+- [ ] Deployment, pause, monitoring, and key-control procedures are reviewed.
 
-It does:
-- prevent the SOBY/SUSD pool from being misrepresented as a USD oracle;
-- fail closed for borrowing when independent valuation is unavailable;
-- preserve repayment and separately priced liquidation paths;
-- make deficits visible and stop additional borrowing while deficits remain;
-- avoid creating fictitious reserves or dollar redemption promises.
-
-It does not:
-- guarantee SUSD trades at $1;
-- guarantee that a liquidator will exist or have SUSD;
-- guarantee recovery of bad debt;
-- create dollar liquidity or a redemption reserve;
-- make a no-capital launch equivalent to a fully collateralized stablecoin.
-
-## 6. Activation checklist (engineering gates, not paid-audit prerequisites)
-
-Before enabling real borrowing:
-- [ ] A qualifying independent SUSD/USD source is deployed and its provenance, liquidity, decimals, timestamps, and failure behavior are verified.
-- [ ] The configured market pair, TWAP oracle, factory, and reference adapter addresses are verified as one coherent deployment.
-- [ ] The loss policy is reflected in the deployed contracts and public documentation; any reserve is counted only when funded.
-- [ ] Debt cap and risk parameters are set conservatively for observed liquidity, not copied from test defaults.
-- [ ] Pause, recovery, monitoring, and key-control procedures are exercised.
-- [ ] The exact deployed bytecode and constructor/configuration values are checked against the reviewed source.
-
-These are engineering and economic safety checks. A paid independent audit is not a prerequisite imposed by this project decision. Additional independent review is beneficial when available, but lack of an audit budget must not stop development, testing, or documentation. Passing internal tests is not represented as a guarantee of safety.
-
-## 7. Current project state
-
-At this decision's date, no qualifying independent SUSD/USD source, enforceable dollar redemption facility, or funded loss reserve has been established. Accordingly, SUSD remains a tested engineering foundation, not an activated dollar stablecoin. Keep production borrowing disabled until the relevant gates above are genuinely satisfied.
-
-
-## Debt-unit consistency hardening
-
-SUSD liabilities are denominated in SUSD, while the collateral risk limit is expressed in USD. The vault therefore converts outstanding and proposed SUSD debt to USD using the validated independent SUSD/USD reference before applying LTV. Debt valuation rounds upward; collateral valuation rounds downward. The same conversion is used when checking debt-backed withdrawals and reporting the collateral ratio. This is important even inside the allowed upper deviation band: at $1.05 per SUSD, 2 SUSD is $2.10 of debt, not $2.00. If the SUSD/USD reference is stale, future-dated, outside its allowed band, or unavailable, new borrowing and debt-backed withdrawals fail closed. Repayment remains available.
+A paid audit or paid oracle subscription is not a prerequisite for continued development or internal testing. Passing tests does not prove solvency or a dollar peg.
