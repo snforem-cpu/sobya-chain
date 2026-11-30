@@ -66,6 +66,15 @@ contract StatefulVaultActor {
         vault.borrow(debt);
     }
 
+    function deposit(StatefulMockToken collateral, SOBYVault vault, uint256 amount) external {
+        collateral.approve(address(vault), amount);
+        vault.deposit(amount);
+    }
+
+    function withdraw(SOBYVault vault, uint256 amount) external {
+        vault.withdraw(amount);
+    }
+
     function borrow(SOBYVault vault, uint256 amount) external {
         vault.borrow(amount);
     }
@@ -159,6 +168,67 @@ contract SOBYVaultStatefulAccountingTest {
         require(vault.totalBadDebt() == 0, "GLOBAL_DEFICIT_NOT_ZERO");
         require(vault.badDebtByAccount(address(accountA)) == 0, "ACCOUNT_A_DEFICIT_REAPPEARED");
         require(vault.badDebtByAccount(address(accountB)) == 0, "ACCOUNT_B_DEFICIT_REMAINS");
+    }
+
+    /// @notice Fuzzes mixed state transitions and checks aggregate accounting after every attempt.
+    function testFuzzMixedVaultOperationsMaintainAccounting(uint256 seed) public {
+        for (uint256 i = 0; i < 24; i++) {
+            uint8 action = uint8(seed >> (i * 8));
+            StatefulVaultActor actor = (action & 8) == 0 ? accountA : accountB;
+            address account = address(actor);
+            uint256 amount = (uint256((action >> 4) & 7) + 1) * 0.01 ether;
+            uint8 operation = action % 5;
+
+            if (operation == 0) {
+                collateral.mint(account, amount);
+                (bool ok,) = account.call(
+                    abi.encodeWithSelector(actor.deposit.selector, collateral, vault, amount)
+                );
+                ok;
+            } else if (operation == 1) {
+                valuation.set(2 ether, true, 2 ether, true);
+                (bool ok,) = account.call(
+                    abi.encodeWithSelector(actor.borrow.selector, vault, amount)
+                );
+                ok;
+            } else if (operation == 2) {
+                susd.mint(address(repayer), amount);
+                (bool ok,) = address(repayer).call(
+                    abi.encodeWithSelector(
+                        repayer.repay.selector, susd, vault, account, amount
+                    )
+                );
+                ok;
+            } else if (operation == 3) {
+                valuation.set(2 ether, true, 2 ether, true);
+                (bool ok,) = account.call(
+                    abi.encodeWithSelector(actor.withdraw.selector, vault, amount)
+                );
+                ok;
+            } else {
+                valuation.set(2 ether, true, 0.001 ether, true);
+                susd.mint(address(liquidator), amount);
+                (bool ok,) = address(liquidator).call(
+                    abi.encodeWithSelector(
+                        liquidator.liquidate.selector, susd, vault, account, amount
+                    )
+                );
+                ok;
+            }
+
+            (uint256 collateralA, uint256 debtA) = vault.positions(address(accountA));
+            (uint256 collateralB, uint256 debtB) = vault.positions(address(accountB));
+            uint256 badA = vault.badDebtByAccount(address(accountA));
+            uint256 badB = vault.badDebtByAccount(address(accountB));
+
+            require(vault.totalDebt() == debtA + debtB, "FUZZ_TOTAL_DEBT_SUM_MISMATCH");
+            require(vault.totalBadDebt() == badA + badB, "FUZZ_BAD_DEBT_SUM_MISMATCH");
+            require(badA <= debtA && badB <= debtB, "FUZZ_BAD_DEBT_EXCEEDS_ACCOUNT_DEBT");
+            require(
+                collateral.balanceOf(address(vault)) == collateralA + collateralB,
+                "FUZZ_COLLATERAL_ACCOUNTING_MISMATCH"
+            );
+        }
     }
 
     function _assertGlobalDeficit(uint256 expectedA, uint256 expectedB) private view {
