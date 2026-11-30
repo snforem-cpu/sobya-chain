@@ -197,6 +197,7 @@ contract SOBYVault {
         p.debt -= debtToRepay;
         p.collateral -= collateralSeized;
         totalDebt -= debtToRepay;
+        _reduceBadDebt(account, debtToRepay);
         _safeTransfer(address(collateralToken), msg.sender, collateralSeized);
 
         if (p.collateral == 0 && p.debt > 0) {
@@ -239,14 +240,17 @@ contract SOBYVault {
         susd.burnFrom(address(this), actual);
         p.debt -= actual;
         totalDebt -= actual;
-        uint256 recordedBadDebt = badDebtByAccount[account];
-        if (recordedBadDebt > 0) {
-            uint256 reduction = actual > recordedBadDebt ? recordedBadDebt : actual;
-            badDebtByAccount[account] = recordedBadDebt - reduction;
-            totalBadDebt -= reduction;
-            emit BadDebtReduced(account, reduction, totalBadDebt);
-        }
+        _reduceBadDebt(account, actual);
         emit Repaid(payer, account, actual);
+    }
+
+    function _reduceBadDebt(address account, uint256 amount) private {
+        uint256 recordedBadDebt = badDebtByAccount[account];
+        if (recordedBadDebt == 0) return;
+        uint256 reduction = amount > recordedBadDebt ? recordedBadDebt : amount;
+        badDebtByAccount[account] = recordedBadDebt - reduction;
+        totalBadDebt -= reduction;
+        emit BadDebtReduced(account, reduction, totalBadDebt);
     }
 
     function _safeTransfer(address token, address to, uint256 amount) private {
