@@ -192,6 +192,14 @@ contract SOBYVault {
         }
         require(debtToRepay > 0 && collateralSeized > 0, "SOBY_VAULT: NO_SAFE_LIQUIDATION");
 
+        // Sweep only unredeemable rounding dust that cannot support even 1 wei of SUSD repayment.
+        if (collateralSeized < p.collateral) {
+            uint256 dust = p.collateral - collateralSeized;
+            uint256 dustValueUsd = dust * priceWad / WAD;
+            uint256 dustRepayCapacity = dustValueUsd * BPS / (BPS + liquidationBonusBps);
+            if (dustRepayCapacity == 0) collateralSeized = p.collateral;
+        }
+
         _safeTransferFrom(address(susd), msg.sender, address(this), debtToRepay);
         susd.burnFrom(address(this), debtToRepay);
         p.debt -= debtToRepay;
