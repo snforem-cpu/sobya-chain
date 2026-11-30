@@ -406,6 +406,73 @@ contract SOBYVaultTest {
         require(debtLeft < 10 ether, "DEBT_NOT_REDUCED");
     }
 
+    function testLiquidationFailsClosedWhenMarketOracleIsInvalid() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.setIndependent(2 ether, true, 0, false);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 2 ether);
+        (bool ok,) = address(liquidator).call(
+            abi.encodeWithSelector(
+                liquidator.approveAndLiquidate.selector,
+                susd, vault, address(this), 1 ether
+            )
+        );
+        require(!ok, "LIQUIDATED_WITH_INVALID_MARKET_ORACLE");
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether, "COLLATERAL_MOVED_ON_ORACLE_FAILURE");
+        require(debtLeft == 10 ether, "DEBT_CHANGED_ON_ORACLE_FAILURE");
+        require(collateral.balanceOf(address(vault)) == 100 ether, "VAULT_COLLATERAL_CHANGED");
+        require(collateral.balanceOf(address(liquidator)) == 0, "LIQUIDATOR_RECEIVED_COLLATERAL");
+        require(susd.balanceOf(address(liquidator)) == 2 ether, "SUSD_TAKEN_ON_ORACLE_FAILURE");
+    }
+
+    function testLiquidationFailsWithoutActualSUSDFromLiquidator() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.setIndependent(2 ether, true, 0.2 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        (bool ok,) = address(liquidator).call(
+            abi.encodeWithSelector(
+                liquidator.approveAndLiquidate.selector,
+                susd, vault, address(this), 1 ether
+            )
+        );
+        require(!ok, "LIQUIDATED_WITHOUT_SUSD_PAYMENT");
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether, "COLLATERAL_MOVED_WITHOUT_SUSD");
+        require(debtLeft == 10 ether, "DEBT_CHANGED_WITHOUT_SUSD");
+        require(collateral.balanceOf(address(liquidator)) == 0, "FREE_COLLATERAL_TRANSFER");
+        require(vault.totalDebt() == 10 ether, "TOTAL_DEBT_CHANGED_WITHOUT_SUSD");
+    }
+
+    function testOracleOutageRecoveryKeepsRepaymentAvailableAndRechecksBorrowing() public {
+        vault.deposit(100 ether);
+        vault.borrow(5 ether);
+
+        valuation.setIndependent(0, false, 0.2 ether, true);
+        (bool borrowDuringOutage,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 ether)
+        );
+        (bool withdrawDuringOutage,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
+        );
+        require(!borrowDuringOutage, "BORROW_DURING_ORACLE_OUTAGE");
+        require(!withdrawDuringOutage, "WITHDRAW_DURING_ORACLE_OUTAGE");
+
+        susd.approve(address(vault), 1 ether);
+        vault.repay(1 ether);
+        require(vault.totalDebt() == 4 ether, "REPAY_BLOCKED_DURING_OUTAGE");
+
+        valuation.setIndependent(2 ether, true, 0.2 ether, true);
+        vault.borrow(1 ether);
+        require(vault.totalDebt() == 5 ether, "BORROW_NOT_RESTORED_AFTER_VALID_RECOVERY");
+    }
+
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
         (collateralAmount, debtAmount) = vault.positions(address(this));
     }
