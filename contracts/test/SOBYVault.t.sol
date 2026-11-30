@@ -80,6 +80,15 @@ contract SOBYVaultRepayer {
     }
 }
 
+
+contract SOBYVaultBorrower {
+    function open(MockVaultToken collateral, SOBYVault vault, uint256 collateralAmount, uint256 debtAmount) external {
+        collateral.approve(address(vault), collateralAmount);
+        vault.deposit(collateralAmount);
+        vault.borrow(debtAmount);
+    }
+}
+
 contract SOBYVaultTest {
     MockVaultToken private collateral;
     MockVaultSUSD private susd;
@@ -317,6 +326,63 @@ contract SOBYVaultTest {
         require(vault.badDebtByAccount(address(this)) == 0, "ACCOUNT_BAD_DEBT_REMAINS");
         require(vault.totalBadDebt() == 0, "GLOBAL_BAD_DEBT_REMAINS");
         require(vault.totalDebt() == 0, "DEBT_REMAINS");
+    }
+
+
+    function testMultipleAccountsBadDebtFreezesBorrowingUntilEveryDeficitIsRepaid() public {
+        SOBYVaultBorrower borrowerA = new SOBYVaultBorrower();
+        SOBYVaultBorrower borrowerB = new SOBYVaultBorrower();
+        collateral.mint(address(borrowerA), 100 ether);
+        collateral.mint(address(borrowerB), 100 ether);
+        borrowerA.open(collateral, vault, 100 ether, 10 ether);
+        borrowerB.open(collateral, vault, 100 ether, 10 ether);
+
+        // The test contract is a third, healthy account. Its borrowing must be
+        // frozen by deficits created in either of the other accounts.
+        vault.deposit(100 ether);
+        valuation.set(0.01 ether, true);
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 2 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(borrowerA), 1 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(borrowerB), 1 ether);
+
+        uint256 deficitA = vault.badDebtByAccount(address(borrowerA));
+        uint256 deficitB = vault.badDebtByAccount(address(borrowerB));
+        require(deficitA > 0 && deficitB > 0, "BOTH_ACCOUNT_DEFICITS_REQUIRED");
+        require(vault.totalBadDebt() == deficitA + deficitB, "GLOBAL_DEFICIT_SUM_MISMATCH");
+
+        (bool borrowBlocked,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!borrowBlocked, "BORROW_ALLOWED_WITH_MULTIPLE_DEFICITS");
+
+        SOBYVaultRepayer repayer = new SOBYVaultRepayer();
+        susd.mint(address(repayer), deficitA + deficitB);
+        uint256 partial = deficitA / 2;
+        repayer.repayFor(susd, vault, address(borrowerA), partial);
+        require(vault.totalBadDebt() == deficitA + deficitB - partial, "PARTIAL_REPAY_GLOBAL_BAD_DEBT");
+        (bool stillBlocked,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!stillBlocked, "BORROW_RESUMED_BEFORE_ALL_DEFICITS_CLEARED");
+
+        repayer.repayFor(susd, vault, address(borrowerA), type(uint256).max);
+        require(vault.badDebtByAccount(address(borrowerA)) == 0, "ACCOUNT_A_DEFICIT_REMAINS");
+        require(vault.totalBadDebt() == deficitB, "ACCOUNT_B_DEFICIT_NOT_PRESERVED");
+        (bool oneAccountStillBlocked,) = address(vault).call(
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
+        );
+        require(!oneAccountStillBlocked, "BORROW_RESUMED_WITH_ACCOUNT_B_DEFICIT");
+
+        repayer.repayFor(susd, vault, address(borrowerB), type(uint256).max);
+        require(vault.badDebtByAccount(address(borrowerB)) == 0, "ACCOUNT_B_DEFICIT_REMAINS");
+        require(vault.totalBadDebt() == 0, "GLOBAL_DEFICIT_NOT_CLEARED");
+        require(vault.totalDebt() == 0, "TOTAL_DEBT_NOT_CLEARED");
+
+        // At the current conservative price, the third account may borrow only
+        // the amount supported by its remaining collateral after global recovery.
+        vault.borrow(0.01 ether);
+        require(vault.totalDebt() == 0.01 ether, "BORROW_DID_NOT_RESUME_AFTER_FULL_RECOVERY");
     }
 
     function testFuzzLiquidationNeverOverTransfersCollateral(uint96 priceSeed, uint96 debtSeed) public {
