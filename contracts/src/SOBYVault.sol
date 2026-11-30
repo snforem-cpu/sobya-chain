@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 interface ISOBYVaultERC20 {
+    function decimals() external view returns (uint8);
     function balanceOf(address account) external view returns (uint256);
     function transfer(address to, uint256 amount) external returns (bool);
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
@@ -81,6 +82,7 @@ contract SOBYVault {
         require(collateralToken_ != address(0) && collateralToken_.code.length > 0, "SOBY_VAULT: BAD_COLLATERAL");
         require(susd_ != address(0) && susd_.code.length > 0, "SOBY_VAULT: BAD_SUSD");
         require(valuation_ != address(0) && valuation_.code.length > 0, "SOBY_VAULT: BAD_VALUATION");
+        require(ISOBYVaultERC20(collateralToken_).decimals() == 18, "SOBY_VAULT: COLLATERAL_DECIMALS");
         require(maxLtvBps_ > 0 && maxLtvBps_ <= 1_000, "SOBY_VAULT: LTV_TOO_HIGH");
         require(liquidationRatioBps_ >= 30_000, "SOBY_VAULT: LIQ_RATIO_TOO_LOW");
         require(liquidationBonusBps_ <= 500, "SOBY_VAULT: BONUS_TOO_HIGH");
@@ -169,8 +171,10 @@ contract SOBYVault {
         uint256 collateralValueUsd = p.collateral * priceWad / WAD;
         require(collateralValueUsd * BPS < p.debt * liquidationRatioBps, "SOBY_VAULT: POSITION_HEALTHY");
 
-        uint256 baseCollateral = debtToRepay * WAD / priceWad;
-        uint256 collateralSeized = baseCollateral * (BPS + liquidationBonusBps) / BPS;
+        uint256 debtValueNumerator = debtToRepay * WAD;
+        uint256 baseCollateral = (debtValueNumerator - 1) / priceWad + 1; // round up
+        uint256 bonusNumerator = baseCollateral * (BPS + liquidationBonusBps);
+        uint256 collateralSeized = (bonusNumerator - 1) / BPS + 1; // round up
         require(collateralSeized > 0 && collateralSeized <= p.collateral, "SOBY_VAULT: REPAY_TOO_LARGE");
 
         _safeTransferFrom(address(susd), msg.sender, address(this), debtToRepay);
@@ -193,8 +197,9 @@ contract SOBYVault {
         debt = p.debt;
         (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
         oracleValid = valid && priceWad > 0;
-        if (!oracleValid || debt == 0) return (0, debt, type(uint256).max, oracleValid);
+        if (!oracleValid) return (0, debt, 0, false);
         collateralValueUsd = p.collateral * priceWad / WAD;
+        if (debt == 0) return (collateralValueUsd, 0, type(uint256).max, true);
         collateralRatioBps = collateralValueUsd * BPS / debt;
     }
 
