@@ -41,13 +41,13 @@ contract MockSUSDUSDReference {
 
 contract SOBYCompositeValuationTest {
     MockCompositeMarket private market;
-    MockSUSDUSDReference private reference;
+    MockSUSDUSDReference private usdReference;
     SOBYCompositeValuation private valuation;
 
     function setUp() public {
         market = new MockCompositeMarket();
-        reference = new MockSUSDUSDReference();
-        valuation = new SOBYCompositeValuation(address(market), address(reference), 1 hours, 200);
+        usdReference = new MockSUSDUSDReference();
+        valuation = new SOBYCompositeValuation(address(market), address(usdReference), 1 hours, 200);
     }
 
     function testCombinesMarketRatioWithIndependentSUSDUSDReference() public {
@@ -57,13 +57,13 @@ contract SOBYCompositeValuationTest {
     }
 
     function testRejectsSUSDDepegOutsideConfiguredBand() public {
-        reference.set(0.95 ether, block.timestamp, false);
+        usdReference.set(0.95 ether, block.timestamp, false);
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "DEPEG_ACCEPTED");
     }
 
     function testRejectsMissingOrFutureReferenceTimestamp() public {
-        reference.set(1 ether, 0, false);
+        usdReference.set(1 ether, 0, false);
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "MISSING_TIMESTAMP_ACCEPTED");
     }
@@ -75,7 +75,7 @@ contract SOBYCompositeValuationTest {
     }
 
     function testFailsClosedWhenReferenceReverts() public {
-        reference.set(1 ether, block.timestamp, true);
+        usdReference.set(1 ether, block.timestamp, true);
         (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
         require(!valid && price == 0, "REFERENCE_FAILURE_ACCEPTED");
     }
