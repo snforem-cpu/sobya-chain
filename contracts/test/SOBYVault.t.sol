@@ -176,13 +176,13 @@ contract SOBYVaultTest {
         valuation.setSusdUsdPrice(1.05 ether, true);
 
         // $200 collateral supports at most $20 debt. At $1.05 per SUSD,
-        // 1.9 SUSD is within the cap, but another 0.01 SUSD is not.
-        vault.borrow(1.9 ether);
+        // 19 SUSD is within the cap, but another 0.1 SUSD is not.
+        vault.borrow(19 ether);
         (bool overLimit,) = address(vault).call(
-            abi.encodeWithSelector(vault.borrow.selector, 0.01 ether)
+            abi.encodeWithSelector(vault.borrow.selector, 0.1 ether)
         );
         require(!overLimit, "LTV_IGNORED_SUSD_UNIT_PRICE");
-        require(vault.totalDebt() == 1.9 ether, "USD_DEBT_CAP_ACCOUNTING");
+        require(vault.totalDebt() == 19 ether, "USD_DEBT_CAP_ACCOUNTING");
     }
 
     function testWithdrawalRechecksDebtUsdAfterSUSDPriceMovesAboveDollar() public {
