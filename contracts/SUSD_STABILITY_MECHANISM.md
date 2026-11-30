@@ -111,19 +111,34 @@ If any required source is unavailable, stale, thin, circular, or invalid, issuan
 ## 9. Implementation and test acceptance criteria
 
 Before treating the mechanism as implemented:
-- [ ] No mint path bypasses the collateral vault or global debt cap.
-- [ ] No price fallback assumes SUSD=$1 or uses the SOBY/SUSD pair as its own USD reference.
+- [x] No mint path bypasses the collateral vault or global debt cap; SUSD mint/burn is vault-only and the vault enforces its global debt ceiling.
+- [x] No price fallback assumes SUSD=$1 or uses the SOBY/SUSD pair as its own USD reference.
 - [x] Below-target circuit breaker blocks new issuance below $0.99; repayment remains available through a separate vault path.
 - [x] Above-target valuation is accepted only within the configured upper deviation ceiling; actual issuance remains subject to WSOBY collateral, LTV, global debt cap, pause, and bad-debt checks.
 - [x] Unit tests cover below-target rejection, controlled above-target acceptance, upper-deviation rejection, stale/failing references, and short TWAP rejection; broader vault outage/recovery tests remain in the suite.
-- [ ] Borrowing remains frozen while bad debt exists.
-- [ ] Repayment against normal debt and recorded bad debt updates per-account debt, total debt, and total bad debt without underflow or double counting.
-- [ ] Liquidation remains independent of the SUSD/USD deviation check but requires its own valid market TWAP and actual SUSD payment.
-- [ ] No test describes a market-price movement as a guaranteed peg or redemption.
-- [ ] Pilot limits are conservative and can be paused without disabling repayment.
+- [x] Borrowing remains frozen while bad debt exists; tests cover one and multiple insolvent accounts.
+- [x] Repayment against normal debt and recorded bad debt updates per-account debt, total debt, and total bad debt without underflow or double counting, including third-party and partial repayment.
+- [x] Liquidation remains independent of the SUSD/USD deviation check but requires its own valid market TWAP and actual SUSD payment.
+- [x] No test describes a market-price movement as a guaranteed peg or redemption.
+- [x] Pilot limits are conservative test defaults and can be paused without disabling repayment.
+- [x] Vault LTV checks convert SUSD-denominated debt into USD using the validated live SUSD/USD reference; debt rounds up and collateral value rounds down. Regression tests cover above-$1 SUSD and a price move after borrowing.
+- [x] Borrowing, debt-backed withdrawals, repayment, liquidation, pause, and deficit-recovery paths have regression/stateful coverage.
 
 ## 10. Final statement
 
 The selected SUSD design is a collateralized debt token with a market-mediated soft target. It prioritizes solvency containment over defending an arbitrary price at all costs. It can be engineered without paid services or initial dollar reserves, but it cannot guarantee $1, manufacture secondary liquidity, or guarantee liquidation in a market with no SUSD bidders.
 
 **Step 4 design decision is complete.** Implementation hardening and validation remain engineering work; no production activation is authorized by this document.
+
+
+## Step 5 — implementation hardening and final internal review
+
+The vault now values its liabilities in the same USD unit as the collateral before applying LTV. Because the debt is denominated in SUSD, the vault obtains a separately validated SUSD/USD unit price and computes the USD value of debt using upward rounding. Collateral value is rounded down. This avoids treating 1 SUSD as exactly $1 when the permitted reference band allows a small premium above $1. Debt-backed withdrawals and the read-only position health ratio use the same unit conversion.
+
+Regression coverage includes:
+- borrowing at a $1.05 SUSD reference: a position cannot exceed its USD-denominated LTV merely because SUSD is above $1;
+- refusing a collateral withdrawal after SUSD appreciates and the remaining collateral no longer supports the USD value of debt;
+- rejecting stale and future SUSD/USD timestamps in the debt-unit valuation interface;
+- stateful aggregate debt, bad-debt, and collateral invariants across mixed operations, oracle outages/recovery, multiple accounts, partial liquidations, and third-party repayments.
+
+This completes the current internal engineering hardening step on the PR branch. It does not supply the missing independent production SUSD/USD source, external SUSD liquidity, liquidators, a funded loss reserve, calibrated live-market risk parameters, or an independent security audit. No paid audit is a prerequisite to continuing development. No deployment, one-time vault binding, or public borrowing activation is authorized.
