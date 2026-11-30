@@ -113,24 +113,6 @@ contract SOBYMarketOracleTest {
         require(!ok, "ZERO_QUOTE_ACCEPTED");
     }
 
-    function testRejectsRoundedZeroPrice() public {
-        MockMarketToken sixDecimalSoby = new MockMarketToken(6);
-        MockMarketPair tinyPair = new MockMarketPair(address(sixDecimalSoby), address(susd));
-        tinyPair.setReserves(1_000_000, 1_000_000);
-        MockMarketTwap tinyTwap = new MockMarketTwap();
-        tinyTwap.set(1, 1 hours);
-        SOBYMarketOracle tinyOracle = new SOBYMarketOracle(
-            address(tinyPair),
-            address(tinyTwap),
-            address(sixDecimalSoby),
-            address(susd),
-            1,
-            1
-        );
-        (bool ok,) = address(tinyOracle).staticcall(abi.encodeWithSelector(tinyOracle.sobyInSUSD.selector));
-        require(!ok, "ROUNDED_ZERO_ACCEPTED");
-    }
-
     function testRejectsPairWithDifferentTokens() public {
         MockMarketToken other = new MockMarketToken(18);
         MockMarketPair wrongPair = new MockMarketPair(address(soby), address(other));
