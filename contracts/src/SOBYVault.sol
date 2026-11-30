@@ -13,22 +13,18 @@ interface ISOBYVaultSUSD {
     function burnFrom(address account, uint256 amount) external;
 }
 
-interface ISOBYUSDValuation {
-    /// @notice USD value of one whole collateral token, scaled to 1e18.
-    /// @dev Must be an independently justified SUSD/USD reference combined with the
-    ///      SOBY/SUSD market ratio. Returning valid=false must fail closed.
-    function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);
-    /// @notice USD value of one SUSD debt unit, scaled to 1e18.
-    function susdUsdPriceWad() external view returns (uint256 priceWad, bool valid);
-    /// @notice Market value of one WSOBY in SUSD, used only to settle SUSD debt during liquidation.
-    /// @dev Must be a sufficiently deep, manipulation-resistant SOBY/SUSD TWAP; never treated as USD.
+interface ISOBYMarketValuation {
+    /// @notice Market value of one WSOBY in SUSD, scaled to 1e18.
+    /// @dev Used for both collateralization and liquidation. It is a relative market price,
+    ///      not a USD valuation or a promise that SUSD is worth one dollar.
+    function collateralPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
     function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
 }
 
 /// @title SOBYA SOBY Vault
-/// @notice Non-custodial accounting vault: WSOBY collateral, SUSD debt, repay and liquidation.
-/// @dev Borrowing is deliberately fail-closed until an independent SUSD/USD valuation adapter
-///      is deployed and reports healthy. The SOBY/SUSD TWAP alone is NOT a USD price.
+/// @notice WSOBY-collateralized SUSD debt vault using relative SOBY/SUSD market valuation.
+/// @dev Collateral and debt are compared in SUSD units; no external USD feed is required.
+///      This does not peg SUSD to USD. The market TWAP must be sufficiently deep and valid.
 ///      This contract never sells collateral; liquidators pay SUSD and receive WSOBY.
 contract SOBYVault {
     uint256 public constant WAD = 1e18;
@@ -36,7 +32,7 @@ contract SOBYVault {
 
     ISOBYVaultERC20 public immutable collateralToken;
     ISOBYVaultSUSD public immutable susd;
-    ISOBYUSDValuation public immutable valuation;
+    ISOBYMarketValuation public immutable valuation;
     address public immutable admin;
 
     // Immutable launch-risk parameters: 10% maximum LTV, 300% liquidation ratio,
@@ -100,7 +96,7 @@ contract SOBYVault {
 
         collateralToken = ISOBYVaultERC20(collateralToken_);
         susd = ISOBYVaultSUSD(susd_);
-        valuation = ISOBYUSDValuation(valuation_);
+        valuation = ISOBYMarketValuation(valuation_);
         admin = msg.sender;
         maxLtvBps = maxLtvBps_;
         liquidationRatioBps = liquidationRatioBps_;
@@ -120,7 +116,7 @@ contract SOBYVault {
         emit Deposited(msg.sender, amount);
     }
 
-    /// @notice Borrow SUSD only when the independent USD valuation is healthy.
+    /// @notice Borrow SUSD only when the SOBY/SUSD market valuation is healthy.
     function borrow(uint256 amount) external nonReentrant {
         require(!paused, "SOBY_VAULT: PAUSED");
         require(totalBadDebt == 0, "SOBY_VAULT: BAD_DEBT_OUTSTANDING");
@@ -129,15 +125,11 @@ contract SOBYVault {
         require(p.collateral > 0, "SOBY_VAULT: NO_COLLATERAL");
         require(totalDebt + amount <= globalDebtCap, "SOBY_VAULT: GLOBAL_CAP");
 
-        (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
+        (uint256 priceWad, bool valid) = valuation.collateralPriceSUSDWad();
         require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
-
-        (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
-        require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
-        uint256 collateralValueUsd = p.collateral * priceWad / WAD;
-        uint256 maxDebtUsd = collateralValueUsd * maxLtvBps / BPS;
-        uint256 resultingDebtUsd = _mulWadUp(p.debt + amount, susdPriceWad);
-        require(resultingDebtUsd <= maxDebtUsd, "SOBY_VAULT: LTV_EXCEEDED");
+        uint256 collateralValueSUSD = p.collateral * priceWad / WAD;
+        uint256 maxDebtSUSD = collateralValueSUSD * maxLtvBps / BPS;
+        require(p.debt + amount <= maxDebtSUSD, "SOBY_VAULT: LTV_EXCEEDED");
 
         p.debt += amount;
         totalDebt += amount;
@@ -162,13 +154,10 @@ contract SOBYVault {
 
         if (p.debt > 0) {
             require(!paused, "SOBY_VAULT: PAUSED");
-            (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
+            (uint256 priceWad, bool valid) = valuation.collateralPriceSUSDWad();
             require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
-            (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
-            require(susdPriceValid && susdPriceWad > 0, "SOBY_VAULT: SUSD_PRICE_INVALID");
-            uint256 remainingValueUsd = remaining * priceWad / WAD;
-            uint256 remainingDebtUsd = _mulWadUp(p.debt, susdPriceWad);
-            require(remainingValueUsd * maxLtvBps / BPS >= remainingDebtUsd, "SOBY_VAULT: WOULD_BREACH_LTV");
+            uint256 remainingValueSUSD = remaining * priceWad / WAD;
+            require(remainingValueSUSD * maxLtvBps / BPS >= p.debt, "SOBY_VAULT: WOULD_BREACH_LTV");
         }
 
         p.collateral = remaining;
@@ -245,22 +234,19 @@ contract SOBYVault {
     }
 
     function positionHealth(address account) external view returns (
-        uint256 collateralValueUsd,
+        uint256 collateralValueSUSD,
         uint256 debt,
         uint256 collateralRatioBps,
         bool oracleValid
     ) {
         Position memory p = positions[account];
         debt = p.debt;
-        (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
+        (uint256 priceWad, bool valid) = valuation.collateralPriceSUSDWad();
         oracleValid = valid && priceWad > 0;
         if (!oracleValid) return (0, debt, 0, false);
-        (uint256 susdPriceWad, bool susdPriceValid) = valuation.susdUsdPriceWad();
-        if (!susdPriceValid || susdPriceWad == 0) return (0, debt, 0, false);
-        collateralValueUsd = p.collateral * priceWad / WAD;
-        if (debt == 0) return (collateralValueUsd, 0, type(uint256).max, true);
-        uint256 debtValueUsd = _mulWadUp(debt, susdPriceWad);
-        collateralRatioBps = debtValueUsd == 0 ? type(uint256).max : collateralValueUsd * BPS / debtValueUsd;
+        collateralValueSUSD = p.collateral * priceWad / WAD;
+        if (debt == 0) return (collateralValueSUSD, 0, type(uint256).max, true);
+        collateralRatioBps = collateralValueSUSD * BPS / debt;
     }
 
     function _repay(address payer, address account, uint256 amount) private {
@@ -274,12 +260,6 @@ contract SOBYVault {
         totalDebt -= actual;
         _reduceBadDebt(account, actual);
         emit Repaid(payer, account, actual);
-    }
-
-    /// @dev Debt valuation rounds up; collateral valuation rounds down to avoid excess borrowing.
-    function _mulWadUp(uint256 amount, uint256 priceWad) private pure returns (uint256 value) {
-        value = amount * priceWad / WAD;
-        if (mulmod(amount, priceWad, WAD) != 0) value += 1;
     }
 
     function _reduceBadDebt(address account, uint256 amount) private {
