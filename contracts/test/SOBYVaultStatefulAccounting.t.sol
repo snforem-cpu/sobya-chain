@@ -237,4 +237,101 @@ contract SOBYVaultStatefulAccountingTest {
             "GLOBAL_DEFICIT_NOT_EQUAL_TO_ACCOUNT_SUM"
         );
     }
+
+    /// @notice Oracle outages must fail closed for borrowing/liquidation without trapping repayment.
+    function testOracleOutageDepegAndRecoveryKeepVaultAccountingConsistent() public {
+        // A failed USD valuation blocks new borrowing.
+        valuation.set(0, false, 0.2 ether, true);
+        (bool borrowOk,) = address(accountA).call(
+            abi.encodeWithSelector(StatefulVaultActor.borrow.selector, vault, uint256(1 wei))
+        );
+        require(!borrowOk, "BORROW_ALLOWED_DURING_USD_ORACLE_OUTAGE");
+
+        // A failed market TWAP blocks liquidation and must not take SUSD or collateral.
+        susd.mint(address(liquidator), 1 ether);
+        uint256 susdBefore = susd.balanceOf(address(liquidator));
+        valuation.set(2 ether, true, 0, false);
+        (bool liquidationOk,) = address(liquidator).call(
+            abi.encodeWithSelector(
+                StatefulVaultActor.liquidate.selector, susd, vault, address(accountA), uint256(0.1 ether)
+            )
+        );
+        require(!liquidationOk, "LIQUIDATION_ALLOWED_DURING_MARKET_ORACLE_OUTAGE");
+        (uint256 collateralAfterFailure, uint256 debtAfterFailure) = vault.positions(address(accountA));
+        require(collateralAfterFailure == 100 ether, "COLLATERAL_MOVED_DURING_ORACLE_OUTAGE");
+        require(debtAfterFailure == 10 ether, "DEBT_CHANGED_DURING_ORACLE_OUTAGE");
+        require(susd.balanceOf(address(liquidator)) == susdBefore, "SUSD_TAKEN_DURING_ORACLE_OUTAGE");
+
+        // A depegged/invalid USD reference must not disable a valid SOBY/SUSD-market liquidation.
+        valuation.set(0, false, 0.2 ether, true);
+        liquidator.liquidate(susd, vault, address(accountA), 0.1 ether);
+        (uint256 collateralAfterLiquidation, uint256 debtAfterLiquidation) =
+            vault.positions(address(accountA));
+        require(collateralAfterLiquidation < 100 ether, "VALID_MARKET_LIQUIDATION_BLOCKED_BY_DEPEG");
+        require(debtAfterLiquidation < 10 ether, "VALID_MARKET_LIQUIDATION_DID_NOT_REPAY");
+
+        // Pause and both oracle outages still must not prevent a real SUSD repayment.
+        vault.setPaused(true);
+        valuation.set(0, false, 0, false);
+        uint256 repayAmount = debtAfterLiquidation / 2;
+        susd.mint(address(repayer), repayAmount);
+        repayer.repay(susd, vault, address(accountA), repayAmount);
+
+        (uint256 finalCollateralA, uint256 finalDebtA) = vault.positions(address(accountA));
+        (uint256 finalCollateralB, uint256 finalDebtB) = vault.positions(address(accountB));
+        require(finalDebtA == debtAfterLiquidation - repayAmount, "REPAYMENT_FAILED_DURING_OUTAGE");
+        require(vault.totalDebt() == finalDebtA + finalDebtB, "OUTAGE_TOTAL_DEBT_MISMATCH");
+        require(
+            collateral.balanceOf(address(vault)) == finalCollateralA + finalCollateralB,
+            "OUTAGE_COLLATERAL_ACCOUNTING_MISMATCH"
+        );
+        require(vault.totalBadDebt() ==
+            vault.badDebtByAccount(address(accountA)) + vault.badDebtByAccount(address(accountB)),
+            "OUTAGE_BAD_DEBT_ACCOUNTING_MISMATCH");
+    }
+
+    /// @notice Fuzzes repeated oracle failures/recoveries around liquidation and repayment.
+    function testFuzzOracleFailureRecoveryPreservesAccounting(uint96 seed) public {
+        for (uint256 i = 0; i < 12; i++) {
+            uint8 choice = uint8(uint256(seed) >> ((i % 12) * 8));
+            bool marketValid = (choice & 1) != 0;
+            bool usdValid = (choice & 2) != 0;
+            uint256 marketPrice = marketValid
+                ? ((choice & 4) != 0 ? 0.2 ether : 2 ether)
+                : 0;
+            uint256 usdPrice = usdValid ? 2 ether : 0;
+            valuation.set(usdPrice, usdValid, marketPrice, marketValid);
+
+            // Every attempt may legitimately revert due to health, invalid prices,
+            // pause state, or the global deficit lock. The post-state must still balance.
+            if ((choice & 8) != 0) {
+                (bool borrowOk,) = address(accountA).call(
+                    abi.encodeWithSelector(StatefulVaultActor.borrow.selector, vault, uint256(1 wei))
+                );
+                borrowOk;
+            } else {
+                susd.mint(address(liquidator), 0.01 ether);
+                (bool liquidationOk,) = address(liquidator).call(
+                    abi.encodeWithSelector(
+                        StatefulVaultActor.liquidate.selector,
+                        susd, vault, address(accountA), uint256(0.01 ether)
+                    )
+                );
+                liquidationOk;
+            }
+
+            (uint256 collateralA, uint256 debtA) = vault.positions(address(accountA));
+            (uint256 collateralB, uint256 debtB) = vault.positions(address(accountB));
+            uint256 badA = vault.badDebtByAccount(address(accountA));
+            uint256 badB = vault.badDebtByAccount(address(accountB));
+            require(vault.totalDebt() == debtA + debtB, "ORACLE_FUZZ_DEBT_SUM");
+            require(vault.totalBadDebt() == badA + badB, "ORACLE_FUZZ_BAD_DEBT_SUM");
+            require(badA <= debtA && badB <= debtB, "ORACLE_FUZZ_BAD_DEBT_BOUND");
+            require(
+                collateral.balanceOf(address(vault)) == collateralA + collateralB,
+                "ORACLE_FUZZ_COLLATERAL_SUM"
+            );
+        }
+    }
+
 }
