@@ -476,4 +476,37 @@ contract SOBYVaultTest {
     function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
         (collateralAmount, debtAmount) = vault.positions(address(this));
     }
+
+    function testDebtBackedWithdrawalFailsClosedOnInvalidOrDepeggedUsdReference() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        valuation.setIndependent(0, false, 2 ether, true);
+
+        (bool invalidReferenceOk,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
+        );
+        require(!invalidReferenceOk, "WITHDRAW_ALLOWED_WITH_INVALID_USD_REFERENCE");
+
+        valuation.setIndependent(0.90 ether, true, 2 ether, true);
+        (bool depegOk,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
+        );
+        require(!depegOk, "WITHDRAW_ALLOWED_WITH_DEPEGGED_USD_REFERENCE");
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 100 ether, "COLLATERAL_MOVED_ON_BAD_REFERENCE");
+        require(debtLeft == 10 ether, "DEBT_CHANGED_ON_BAD_REFERENCE");
+        require(collateral.balanceOf(address(vault)) == 100 ether, "VAULT_BALANCE_CHANGED_ON_BAD_REFERENCE");
+    }
+
+    function testDebtFreeWithdrawalRemainsAvailableDuringOracleOutage() public {
+        vault.deposit(10 ether);
+        valuation.setIndependent(0, false, 0, false);
+        vault.withdraw(4 ether);
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 6 ether, "DEBT_FREE_WITHDRAWAL_BLOCKED");
+        require(debtLeft == 0, "UNEXPECTED_DEBT");
+        require(collateral.balanceOf(address(vault)) == 6 ether, "DEBT_FREE_VAULT_BALANCE");
+    }
+
 }
