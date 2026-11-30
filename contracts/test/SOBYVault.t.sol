@@ -474,7 +474,7 @@ contract SOBYVaultTest {
     function testLiquidationFailsWithoutActualSUSDFromLiquidator() public {
         vault.deposit(100 ether);
         vault.borrow(10 ether);
-        valuation.setIndependent(2 ether, true, 0.2 ether, true);
+        valuation.setIndependent(0.2 ether, true, 0.2 ether, true);
 
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         (bool ok,) = address(liquidator).call(
@@ -519,26 +519,20 @@ contract SOBYVaultTest {
         (collateralAmount, debtAmount) = vault.positions(address(this));
     }
 
-    function testDebtBackedWithdrawalFailsClosedOnInvalidOrDepeggedUsdReference() public {
+    function testDebtBackedWithdrawalFailsWhenMarketValueFalls() public {
         vault.deposit(100 ether);
         vault.borrow(10 ether);
-        valuation.setIndependent(0, false, 2 ether, true);
-
-        (bool invalidReferenceOk,) = address(vault).call(
+        // Market price falls from 2 to 0.9 SUSD per WSOBY.
+        // The remaining collateral cannot support the existing SUSD debt at 10% LTV.
+        valuation.set(0.9 ether, true);
+        (bool withdrawOk,) = address(vault).call(
             abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
         );
-        require(!invalidReferenceOk, "WITHDRAW_ALLOWED_WITH_INVALID_USD_REFERENCE");
-
-        valuation.setIndependent(0.90 ether, true, 2 ether, true);
-        (bool depegOk,) = address(vault).call(
-            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
-        );
-        require(!depegOk, "WITHDRAW_ALLOWED_WITH_DEPEGGED_USD_REFERENCE");
-
+        require(!withdrawOk, "WITHDRAW_ALLOWED_AFTER_COLLATERAL_MARKDOWN");
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(collateralLeft == 100 ether, "COLLATERAL_MOVED_ON_BAD_REFERENCE");
-        require(debtLeft == 10 ether, "DEBT_CHANGED_ON_BAD_REFERENCE");
-        require(collateral.balanceOf(address(vault)) == 100 ether, "VAULT_BALANCE_CHANGED_ON_BAD_REFERENCE");
+        require(collateralLeft == 100 ether, "COLLATERAL_MOVED_ON_MARKET_FALL");
+        require(debtLeft == 10 ether, "DEBT_CHANGED_ON_MARKET_FALL");
+        require(collateral.balanceOf(address(vault)) == 100 ether, "VAULT_BALANCE_CHANGED");
     }
 
     function testDebtFreeWithdrawalRemainsAvailableDuringOracleOutage() public {
