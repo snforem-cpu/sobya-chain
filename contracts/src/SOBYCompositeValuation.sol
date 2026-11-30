@@ -42,7 +42,21 @@ contract SOBYCompositeValuation {
         maxSusdDeviationBps = maxSusdDeviationBps_;
     }
 
+    /// @notice Returns the SOBY/SUSD TWAP in SUSD per WSOBY, scaled to 1e18.
+    /// @dev This path is for liquidation settlement only; it makes no claim about SUSD/USD.
+    function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid) {
+        uint32 elapsed;
+        try marketOracle.sobyInSUSD() returns (uint256 marketPrice, uint32 marketElapsed) {
+            priceWad = marketPrice;
+            elapsed = marketElapsed;
+        } catch {
+            return (0, false);
+        }
+        valid = priceWad > 0 && elapsed >= MIN_MARKET_TWAP && elapsed <= MAX_MARKET_TWAP;
+    }
+
     /// @notice Returns USD value of one whole WSOBY, scaled to 1e18, and validity.
+    /// @dev Borrow/withdraw valuation remains fail-closed on the independent SUSD/USD reference.
     function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid) {
         uint256 sobyInSusd;
         uint32 elapsed;
