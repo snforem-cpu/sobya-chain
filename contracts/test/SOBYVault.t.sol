@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import "../src/SOBYVault.sol";
 
 contract MockVaultToken {
+    function decimals() external pure returns (uint8) { return 18; }
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
 
