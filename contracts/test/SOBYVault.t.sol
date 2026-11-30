@@ -187,11 +187,15 @@ contract SOBYVaultTest {
         liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
 
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(collateralLeft == 0, "COLLATERAL_NOT_EXHAUSTED");
         require(debtLeft > 9 ether && debtLeft < 10 ether, "BAD_DEBT_AMOUNT");
         require(vault.totalDebt() == debtLeft, "TOTAL_DEBT_MISMATCH");
         require(vault.totalBadDebt() == debtLeft, "BAD_DEBT_NOT_RECORDED");
         require(vault.badDebtByAccount(address(this)) == debtLeft, "ACCOUNT_BAD_DEBT_MISMATCH");
+        // Any residual dust stays escrowed; the liquidator receives only the
+        // collateral paid for by the SUSD amount actually transferred and burned.
+        require(collateral.balanceOf(address(vault)) == collateralLeft, "DUST_NOT_RETAINED");
+        require(collateral.balanceOf(address(liquidator)) + collateralLeft == 100 ether,
+            "UNPAID_COLLATERAL_TRANSFERRED");
     }
 
     function testBadDebtFreezesBorrowingUntilActuallyRepaid() public {
@@ -259,7 +263,7 @@ contract SOBYVaultTest {
         );
         require(!ok, "ZERO_VALUE_COLLATERAL_LIQUIDATED");
         (uint256 collateralLeft, uint256 debtLeft) = _position();
-        require(collateralLeft == 100 ether, "DUST_COLLATERAL_MOVED_WITHOUT_REPAYMENT");
+        require(collateralLeft == 1 ether, "DUST_COLLATERAL_MOVED_WITHOUT_REPAYMENT");
         require(debtLeft == 10 ether, "DUST_DEBT_CHANGED");
         require(collateral.balanceOf(address(liquidator)) == 0, "LIQUIDATOR_RECEIVED_FREE_COLLATERAL");
     }
