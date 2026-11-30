@@ -202,14 +202,15 @@ contract SOBYVaultTest {
 
 
     function testDebtValuationRoundsUpAtTheLtvBoundary() public {
-        vault.deposit(10 ether);
+        vault.deposit(10 wei);
         valuation.set(1 ether, true);
         valuation.setSusdUsdPrice(1 ether + 1, true);
 
-        // 10 WSOBY at $1 supports $1 debt at 10% LTV. A 1-wei premium
-        // on SUSD makes 1 SUSD worth 1 wei more than the cap and must fail.
+        // 10 wei of collateral at $1 supports exactly 1 wei of debt at
+        // 10% LTV. The 1-wei SUSD price premium makes that debt worth 2 wei
+        // after upward rounding, so the borrow must fail.
         (bool ok,) = address(vault).call(
-            abi.encodeWithSelector(vault.borrow.selector, 1 ether)
+            abi.encodeWithSelector(vault.borrow.selector, 1 wei)
         );
         require(!ok, "DEBT_ROUNDING_CREATED_BORROWING_CAPACITY");
         require(vault.totalDebt() == 0, "FAILED_BORROW_CHANGED_DEBT");
