@@ -86,3 +86,8 @@ These are engineering and economic safety checks. A paid independent audit is no
 ## 7. Current project state
 
 At this decision's date, no qualifying independent SUSD/USD source, enforceable dollar redemption facility, or funded loss reserve has been established. Accordingly, SUSD remains a tested engineering foundation, not an activated dollar stablecoin. Keep production borrowing disabled until the relevant gates above are genuinely satisfied.
+
+
+## Debt-unit consistency hardening
+
+SUSD liabilities are denominated in SUSD, while the collateral risk limit is expressed in USD. The vault therefore converts outstanding and proposed SUSD debt to USD using the validated independent SUSD/USD reference before applying LTV. Debt valuation rounds upward; collateral valuation rounds downward. The same conversion is used when checking debt-backed withdrawals and reporting the collateral ratio. This is important even inside the allowed upper deviation band: at $1.05 per SUSD, 2 SUSD is $2.10 of debt, not $2.00. If the SUSD/USD reference is stale, future-dated, outside its allowed band, or unavailable, new borrowing and debt-backed withdrawals fail closed. Repayment remains available.
