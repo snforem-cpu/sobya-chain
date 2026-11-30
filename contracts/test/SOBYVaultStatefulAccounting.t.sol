@@ -134,11 +134,11 @@ contract SOBYVaultStatefulAccountingTest {
         _assertGlobalDeficit(recoveredDeficitA, deficitB);
 
         // A third party can repay only part of B's remaining debt/deficit.
-        uint256 partial = deficitB / 3;
-        susd.mint(address(repayer), partial);
-        repayer.repay(susd, vault, address(accountB), partial);
+        uint256 partialAmount = deficitB / 3;
+        susd.mint(address(repayer), partialAmount);
+        repayer.repay(susd, vault, address(accountB), partialAmount);
         uint256 remainingB = vault.badDebtByAccount(address(accountB));
-        require(remainingB == deficitB - partial, "PARTIAL_REPAY_B_MISMATCH");
+        require(remainingB == deficitB - partialAmount, "PARTIAL_REPAY_B_MISMATCH");
         _assertGlobalDeficit(recoveredDeficitA, remainingB);
 
         // A's full remaining deficit is cleared without touching B's accounting.
