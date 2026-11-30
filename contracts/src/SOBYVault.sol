@@ -198,12 +198,16 @@ contract SOBYVault {
         }
         require(debtToRepay > 0 && collateralSeized > 0, "SOBY_VAULT: NO_SAFE_LIQUIDATION");
 
-        // Sweep only unredeemable rounding dust that cannot support even 1 wei of SUSD repayment.
+        // Never sweep residual collateral for free. If the remainder cannot support
+        // even 1 wei of SUSD repayment, retain it in the vault and classify the
+        // remaining debt as a recorded deficit. A later price recovery may make
+        // the dust liquidatable; until then new borrowing remains globally frozen.
+        bool residualDustUnliquidatable;
         if (collateralSeized < p.collateral) {
             uint256 dust = p.collateral - collateralSeized;
             uint256 dustValueSUSD = dust * priceWad / WAD;
             uint256 dustRepayCapacity = dustValueSUSD * BPS / (BPS + liquidationBonusBps);
-            if (dustRepayCapacity == 0) collateralSeized = p.collateral;
+            residualDustUnliquidatable = dustRepayCapacity == 0;
         }
 
         _safeTransferFrom(address(susd), msg.sender, address(this), debtToRepay);
@@ -214,11 +218,14 @@ contract SOBYVault {
         _reduceBadDebt(account, debtToRepay);
         _safeTransfer(address(collateralToken), msg.sender, collateralSeized);
 
-        if (p.collateral == 0 && p.debt > 0) {
-            uint256 newlyBad = p.debt - badDebtByAccount[account];
-            badDebtByAccount[account] = p.debt;
-            totalBadDebt += newlyBad;
-            emit BadDebtRecorded(account, newlyBad, totalBadDebt);
+        if ((p.collateral == 0 || residualDustUnliquidatable) && p.debt > 0) {
+            uint256 alreadyRecorded = badDebtByAccount[account];
+            uint256 newlyBad = p.debt > alreadyRecorded ? p.debt - alreadyRecorded : 0;
+            if (newlyBad > 0) {
+                badDebtByAccount[account] = alreadyRecorded + newlyBad;
+                totalBadDebt += newlyBad;
+                emit BadDebtRecorded(account, newlyBad, totalBadDebt);
+            }
         }
 
         emit Liquidated(msg.sender, account, debtToRepay, collateralSeized);
