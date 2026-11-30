@@ -4,6 +4,8 @@
 
 SUSD targets a one-dollar unit of account. A target is not proof of market value, redemption, or solvency. The SOBY/SUSD DEX pair reports only SUSD per SOBY. It cannot prove SUSD/USD by itself.
 
+The project's explicit source and loss-allocation decision is documented in [SUSD_PRICE_AND_LOSS_POLICY.md](./SUSD_PRICE_AND_LOSS_POLICY.md). That decision does not require a paid audit or paid oracle service.
+
 ## Required valuation path
 
 The vault accepts a single adapter implementing:
@@ -44,11 +46,13 @@ A governance-set constant of 1e18, the SUSD token's name, an intended peg, or th
 
 These values are conservative starting points for testing, not validated production parameters. They do not eliminate oracle, liquidity, liquidation, governance, or market-gap risk.
 
-## Not yet implemented
+## Current implementation limits
 
-- A production SUSD/USD reference adapter.
-- A redemption reserve or enforceable dollar redemption promise.
-- A production liquidation auction/backstop and bad-debt resolution.
-- Formal verification, independent audit, and a complete mainnet deployment plan.
+- A production SUSD/USD reference adapter is not yet deployed.
+- No redemption reserve or enforceable dollar redemption promise is established.
+- No funded bad-debt backstop is established. The current contract records deficits and freezes borrowing; repayment reduces recorded deficits. This is accounting and containment, not loss funding.
+- Formal verification and further independent review may improve assurance, but a paid independent audit is not a prerequisite for continuing development and internal testing.
 
-Until these items are complete and independently reviewed, configure no production vault and do not enable real SUSD borrowing.
+## Activation rule
+
+Until a qualifying independent SUSD/USD source is actually deployed and verified, do not configure a production vault or enable real SUSD borrowing. This is an economic/oracle integrity gate, not an audit-budget gate. Development, tests, and documentation continue without a paid auditor.
