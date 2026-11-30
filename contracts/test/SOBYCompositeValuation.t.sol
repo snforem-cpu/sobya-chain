@@ -39,7 +39,14 @@ contract MockSUSDUSDReference {
     }
 }
 
+interface VmCompositeValuation {
+    function warp(uint256 timestamp) external;
+}
+
 contract SOBYCompositeValuationTest {
+    VmCompositeValuation private constant vm =
+        VmCompositeValuation(address(uint160(uint256(keccak256("hevm cheat code")))));
+
     MockCompositeMarket private market;
     MockSUSDUSDReference private usdReference;
     SOBYCompositeValuation private valuation;
@@ -86,7 +93,8 @@ contract SOBYCompositeValuationTest {
     }
 
     function testRejectsStaleSUSDUnitPriceForDebtAccounting() public {
-        usdReference.set(1 ether, block.timestamp - 1 hours - 1, false);
+        vm.warp(10_000);
+        usdReference.set(1 ether, 1, false);
         (uint256 price, bool valid) = valuation.susdUsdPriceWad();
         require(!valid && price == 0, "STALE_SUSD_UNIT_PRICE_ACCEPTED");
     }
