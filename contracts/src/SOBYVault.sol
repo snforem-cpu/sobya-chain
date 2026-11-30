@@ -18,6 +18,9 @@ interface ISOBYUSDValuation {
     /// @dev Must be an independently justified SUSD/USD reference combined with the
     ///      SOBY/SUSD market ratio. Returning valid=false must fail closed.
     function collateralUsdPriceWad() external view returns (uint256 priceWad, bool valid);
+    /// @notice Market value of one WSOBY in SUSD, used only to settle SUSD debt during liquidation.
+    /// @dev Must be a sufficiently deep, manipulation-resistant SOBY/SUSD TWAP; never treated as USD.
+    function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
 }
 
 /// @title SOBYA SOBY Vault
@@ -173,12 +176,15 @@ contract SOBYVault {
         Position storage p = positions[account];
         require(p.debt > 0 && p.collateral > 0, "SOBY_VAULT: NO_LIQUIDATABLE_POSITION");
 
-        (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
-        require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
-        uint256 collateralValueUsd = p.collateral * priceWad / WAD;
-        require(collateralValueUsd * BPS < p.debt * liquidationRatioBps, "SOBY_VAULT: POSITION_HEALTHY");
+        // Liquidation is denominated in SUSD on BOTH sides. Do not gate it on the
+        // independent SUSD/USD reference: a SUSD depeg must stop new borrowing,
+        // but must not itself disable market-priced collateral settlement.
+        (uint256 priceWad, bool valid) = valuation.liquidationPriceSUSDWad();
+        require(valid && priceWad > 0, "SOBY_VAULT: LIQUIDATION_ORACLE_INVALID");
+        uint256 collateralValueSUSD = p.collateral * priceWad / WAD;
+        require(collateralValueSUSD * BPS < p.debt * liquidationRatioBps, "SOBY_VAULT: POSITION_HEALTHY");
 
-        uint256 maxRepay = collateralValueUsd * BPS / (BPS + liquidationBonusBps);
+        uint256 maxRepay = collateralValueSUSD * BPS / (BPS + liquidationBonusBps);
         uint256 debtToRepay = requestedDebt;
         if (debtToRepay > p.debt) debtToRepay = p.debt;
         if (debtToRepay > maxRepay) debtToRepay = maxRepay;
@@ -195,8 +201,8 @@ contract SOBYVault {
         // Sweep only unredeemable rounding dust that cannot support even 1 wei of SUSD repayment.
         if (collateralSeized < p.collateral) {
             uint256 dust = p.collateral - collateralSeized;
-            uint256 dustValueUsd = dust * priceWad / WAD;
-            uint256 dustRepayCapacity = dustValueUsd * BPS / (BPS + liquidationBonusBps);
+            uint256 dustValueSUSD = dust * priceWad / WAD;
+            uint256 dustRepayCapacity = dustValueSUSD * BPS / (BPS + liquidationBonusBps);
             if (dustRepayCapacity == 0) collateralSeized = p.collateral;
         }
 
