@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "../src/SOBYCompositeValuation.sol";
+
+contract MockCompositeMarket {
+    uint256 public price = 2 ether;
+    uint32 public elapsed = 30 minutes;
+    bool public shouldRevert;
+
+    function set(uint256 nextPrice, uint32 nextElapsed, bool fail) external {
+        price = nextPrice;
+        elapsed = nextElapsed;
+        shouldRevert = fail;
+    }
+
+    function sobyInSUSD() external view returns (uint256, uint32) {
+        require(!shouldRevert, "MOCK_MARKET_FAILURE");
+        return (price, elapsed);
+    }
+}
+
+contract MockSUSDUSDReference {
+    uint256 public price = 1 ether;
+    uint256 public updatedAt;
+    bool public shouldRevert;
+
+    constructor() { updatedAt = block.timestamp; }
+
+    function set(uint256 nextPrice, uint256 timestamp, bool fail) external {
+        price = nextPrice;
+        updatedAt = timestamp;
+        shouldRevert = fail;
+    }
+
+    function susdUsdPriceWad() external view returns (uint256, uint256) {
+        require(!shouldRevert, "MOCK_REFERENCE_FAILURE");
+        return (price, updatedAt);
+    }
+}
+
+contract SOBYCompositeValuationTest {
+    MockCompositeMarket private market;
+    MockSUSDUSDReference private reference;
+    SOBYCompositeValuation private valuation;
+
+    function setUp() public {
+        market = new MockCompositeMarket();
+        reference = new MockSUSDUSDReference();
+        valuation = new SOBYCompositeValuation(address(market), address(reference), 1 hours, 200);
+    }
+
+    function testCombinesMarketRatioWithIndependentSUSDUSDReference() public {
+        (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
+        require(valid, "EXPECTED_VALID");
+        require(price == 2 ether, "COMPOSITE_PRICE_WRONG");
+    }
+
+    function testRejectsSUSDDepegOutsideConfiguredBand() public {
+        reference.set(0.95 ether, block.timestamp, false);
+        (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
+        require(!valid && price == 0, "DEPEG_ACCEPTED");
+    }
+
+    function testRejectsMissingOrFutureReferenceTimestamp() public {
+        reference.set(1 ether, 0, false);
+        (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
+        require(!valid && price == 0, "MISSING_TIMESTAMP_ACCEPTED");
+    }
+
+    function testRejectsInsufficientTWAPWindow() public {
+        market.set(2 ether, 5 minutes, false);
+        (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
+        require(!valid && price == 0, "SHORT_TWAP_ACCEPTED");
+    }
+
+    function testFailsClosedWhenReferenceReverts() public {
+        reference.set(1 ether, block.timestamp, true);
+        (uint256 price, bool valid) = valuation.collateralUsdPriceWad();
+        require(!valid && price == 0, "REFERENCE_FAILURE_ACCEPTED");
+    }
+}
