@@ -33,16 +33,16 @@ jobs:
       - name: Compile contracts and deployment script
         working-directory: contracts
         run: forge build
-      - name: Verify deployment approval gate remains locked pending independent audit
+      - name: Verify deployment approval gate remains locked pending release approval
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const script = fs.readFileSync('contracts/script/DeploySobyaDex.s.sol', 'utf8');
           const page = fs.readFileSync('dex/deploy/index.html', 'utf8');
-          if (!script.includes('DEPLOYMENT_APPROVED = false')) throw new Error('Deployment approval gate must remain locked until independent audit and release approval');
-          if (!page.includes('const DEPLOYMENT_LOCKED = true')) throw new Error('Mobile deployer must remain locked until independent audit and release approval');
-          if (!script.includes('SOBYA DEX: AUDIT_GATE_LOCKED')) throw new Error('Keep a defensive revert reason if approval is withdrawn');
-          console.log('Independent-audit approval gate and mobile deployer are safely locked.');
+          if (!script.includes('DEPLOYMENT_APPROVED = false')) throw new Error('Deployment approval gate must remain locked until explicit release approval');
+          if (!page.includes('const DEPLOYMENT_LOCKED = true')) throw new Error('Mobile deployer must remain locked until explicit release approval');
+          if (!script.includes('SOBYA DEX: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive revert reason if approval is withdrawn');
+          console.log('Release approval gate and mobile deployer are safely locked.');
           NODE
       - name: Export and validate mobile deployment artifacts
         run: node contracts/script/export-dex-artifacts.mjs
@@ -84,8 +84,8 @@ jobs:
           SOBYA_EVM_RPC_URL: https://sobya-evm-rpc.nodesafe-dapp.xyz
         run: |
           forge test --fork-url "$SOBYA_EVM_RPC_URL" --match-path test/SobyaMainnetFork.t.sol -vvv
-      - name: Confirm production deployment remains locked pending independent audit
+      - name: Confirm production deployment remains locked pending explicit release approval
         run: |
           grep -F 'DEPLOYMENT_APPROVED = false' contracts/script/DeploySobyaDex.s.sol
           grep -F 'const DEPLOYMENT_LOCKED = true' dex/deploy/index.html
-          grep -F 'SOBYA DEX: AUDIT_GATE_LOCKED' contracts/script/DeploySobyaDex.s.sol
+          grep -F 'SOBYA DEX: RELEASE_GATE_LOCKED' contracts/script/DeploySobyaDex.s.sol
