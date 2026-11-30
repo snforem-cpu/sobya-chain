@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "../src/SOBYVault.sol";
+
+contract MockVaultToken {
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+    function transfer(address to, uint256 amount) external returns (bool) {
+        require(balanceOf[msg.sender] >= amount, "BALANCE");
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        require(allowed >= amount, "ALLOWANCE");
+        allowance[from][msg.sender] = allowed - amount;
+        require(balanceOf[from] >= amount, "BALANCE");
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+}
+
+contract MockVaultSUSD is MockVaultToken {
+    function burnFrom(address account, uint256 amount) external {
+        require(balanceOf[account] >= amount, "BURN_BALANCE");
+        balanceOf[account] -= amount;
+    }
+}
+
+contract MockSOBYValuation {
+    uint256 public priceWad = 2 ether;
+    bool public valid = true;
+
+    function set(uint256 price, bool isValid) external {
+        priceWad = price;
+        valid = isValid;
+    }
+
+    function collateralUsdPriceWad() external view returns (uint256, bool) {
+        return (priceWad, valid);
+    }
+}
+
+contract SOBYVaultLiquidator {
+    function approveAndLiquidate(MockVaultSUSD susd, SOBYVault vault, address account, uint256 amount) external {
+        susd.approve(address(vault), amount);
+        vault.liquidate(account, amount);
+    }
+}
+
+contract SOBYVaultTest {
+    MockVaultToken private collateral;
+    MockVaultSUSD private susd;
+    MockSOBYValuation private valuation;
+    SOBYVault private vault;
+
+    function setUp() public {
+        collateral = new MockVaultToken();
+        susd = new MockVaultSUSD();
+        valuation = new MockSOBYValuation();
+        vault = new SOBYVault(
+            address(collateral),
+            address(susd),
+            address(valuation),
+            1_000,  // 10% maximum LTV
+            30_000, // 300% liquidation ratio
+            500,    // 5% liquidation incentive
+            1_000_000 ether
+        );
+        collateral.mint(address(this), 100 ether);
+        collateral.approve(address(vault), type(uint256).max);
+    }
+
+    function testDepositBorrowRepayAndWithdraw() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        require(susd.balanceOf(address(this)) == 10 ether, "BORROW_BALANCE");
+        susd.approve(address(vault), 4 ether);
+        vault.repay(4 ether);
+        require(vault.totalDebt() == 6 ether, "REPAY_DEBT");
+        vault.withdraw(10 ether);
+        require(collateral.balanceOf(address(this)) == 10 ether, "WITHDRAW_BALANCE");
+    }
+
+    function testBorrowFailsClosedWhenOracleInvalid() public {
+        vault.deposit(100 ether);
+        valuation.set(2 ether, false);
+        (bool ok,) = address(vault).call(abi.encodeWithSelector(vault.borrow.selector, 1 ether));
+        require(!ok, "BORROWED_WITH_INVALID_ORACLE");
+    }
+
+    function testLiquidationPaysSUSDAndSeizesCollateralWithoutSellingIt() public {
+        vault.deposit(100 ether);
+        vault.borrow(10 ether);
+        // $0.20 per collateral token makes $20 collateral against $10 debt (200%).
+        valuation.set(0.2 ether, true);
+
+        SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
+        susd.mint(address(liquidator), 2 ether);
+        liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
+
+        (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(debtLeft == 9 ether, "LIQUIDATION_DEBT");
+        require(collateralLeft < 100 ether, "COLLATERAL_NOT_SEIZED");
+        require(susd.balanceOf(address(vault)) == 0, "SUSD_NOT_BURNED");
+    }
+
+    function testRepaymentWorksWhenOracleInvalidAndPaused() public {
+        vault.deposit(100 ether);
+        vault.borrow(5 ether);
+        susd.approve(address(vault), 5 ether);
+        valuation.set(0, false);
+        vault.setPaused(true);
+        vault.repay(5 ether);
+        require(vault.totalDebt() == 0, "REPAY_BLOCKED");
+    }
+
+    function _position() private view returns (uint256 collateralAmount, uint256 debtAmount) {
+        (collateralAmount, debtAmount) = vault.positions(address(this));
+    }
+}
