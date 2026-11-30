@@ -83,7 +83,12 @@ contract SOBYCompositeValuation {
         if (susdUsd == 0 || updatedAt == 0 || updatedAt > block.timestamp) return (0, false);
         if (block.timestamp - updatedAt > maxReferenceAge) return (0, false);
 
-        uint256 lowerBound = WAD * (BPS - maxSusdDeviationBps) / BPS;
+        // Stability response is intentionally asymmetric:
+        // - below $0.99: stop new borrowing/debt-backed withdrawals;
+        // - above $1.01: collateralized issuance may continue, but only up to
+        //   the separately configured upper deviation ceiling (max 5%).
+        // This is an issuance circuit breaker, not a market peg or redemption promise.
+        uint256 lowerBound = WAD * (BPS - 100) / BPS;
         uint256 upperBound = WAD * (BPS + maxSusdDeviationBps) / BPS;
         if (susdUsd < lowerBound || susdUsd > upperBound) return (0, false);
 
