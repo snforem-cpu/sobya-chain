@@ -77,16 +77,21 @@ Accordingly, the safe launch decision is:
 
 ## Required insolvency behavior before any borrowing activation
 
-The current vault's all-or-revert liquidation is not an insolvency policy. A future reviewed implementation should distinguish:
-- **Recoverable liquidation:** a liquidator pays SUSD and receives collateral, with strict collateral caps and upward rounding.
-- **Exhausted collateral:** seize no more than the position owns, record the exact residual debt as an explicit deficit, stop new borrowing globally, and emit an auditable deficit event. Do not silently decrement debt without burning SUSD or receiving equivalent value.
-- **System recovery:** resume borrowing only after the deficit is covered by assets actually received or after a separately approved, transparently disclosed loss allocation. No automatic SOBY minting and no forced market sale of user collateral.
+The implementation now distinguishes:
+- **Recoverable liquidation:** a liquidator pays SUSD and receives only the WSOBY amount calculated for the debt actually repaid, subject to the position's available collateral and rounding guards.
+- **Exhausted collateral:** when collateral reaches zero while debt remains, the exact residual position debt is recorded as an explicit deficit, new borrowing is frozen globally, and an auditable event is emitted.
+- **System recovery:** repayment with SUSD actually received and burned reduces the recorded deficit; borrowing resumes only when the global recorded deficit reaches zero. No automatic SOBY minting and no forced market sale of user collateral.
 
 This accounting contains damage and makes insolvency visible; it does NOT make the deficit disappear or guarantee SUSD's dollar price. A liquidation incentive cannot solve a market with no bidders or no SUSD liquidity. Any Stability Pool, auction, or backstop must be funded by real participants and must disclose that they can lose value.
 
 ## Engineering gate
 
-The current branch adds Foundry tests for partial liquidation capped at available collateral, full collateral exhaustion, residual bad-debt accounting, global borrowing freeze, recovery only after actual SUSD repayment, and no collateral over-transfer in the deep-crash path. These tests are regression coverage for the implemented containment rules, not proof of economic solvency or production safety. Before activation, add fuzz/invariant tests for rounding boundaries, repeated partial liquidations, oracle outages and recovery, multiple simultaneous insolvent accounts, and debt-cap behavior; then obtain independent security review.
+The current branch adds Foundry regression coverage for partial liquidation capped at available collateral, full collateral exhaustion, residual bad-debt accounting, global borrowing freeze, recovery only after actual SUSD repayment, third-party `repayFor`, repeated partial liquidations, and a fuzzed range of liquidation prices/requested debt amounts to check that collateral is never over-transferred. These tests are not proof of economic solvency or production safety. Still required before activation: invariant/stateful tests across multiple simultaneous insolvent accounts, repeated deposit/repay/withdraw/liquidate sequences, extreme rounding and near-zero collateral values, oracle outage/depeg/recovery, and debt-cap boundaries; then independent security review.
+
+### Open liquidation and oracle review questions
+
+- The composite valuation deliberately returns invalid when SUSD/USD moves outside its configured deviation band. Because liquidation also requires a valid valuation, a material SUSD depeg can stop liquidations precisely during stress. Before activation, decide whether to accept this explicit liquidation freeze or implement a separately reviewed valuation path that prices both collateral and SUSD debt consistently using the observed SUSD/USD value. Do not simply widen the band or assume SUSD remains at $1.
+- Extremely small residual collateral values and rounding boundaries must be tested explicitly. If the computed repay capacity rounds to zero, liquidation reverts; the protocol must define how such dust positions are tracked without granting an unpaid transfer of economically meaningful collateral or silently ignoring residual debt.
 
 ## Deployment status
 
