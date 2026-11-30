@@ -48,6 +48,9 @@ contract SOBYVault {
 
     mapping(address => Position) public positions;
     uint256 public totalDebt;
+    // Residual debt after all collateral in an account has been exhausted.
+    uint256 public totalBadDebt;
+    mapping(address => uint256) public badDebtByAccount;
     bool public paused;
     uint256 private entered = 1;
 
@@ -57,6 +60,8 @@ contract SOBYVault {
     event Repaid(address indexed payer, address indexed account, uint256 amount);
     event Liquidated(address indexed liquidator, address indexed account, uint256 debtRepaid, uint256 collateralSeized);
     event PauseChanged(bool paused);
+    event BadDebtRecorded(address indexed account, uint256 amount, uint256 totalBadDebt);
+    event BadDebtReduced(address indexed account, uint256 amount, uint256 totalBadDebt);
 
     modifier onlyAdmin() {
         require(msg.sender == admin, "SOBY_VAULT: NOT_ADMIN");
@@ -113,6 +118,7 @@ contract SOBYVault {
     /// @notice Borrow SUSD only when the independent USD valuation is healthy.
     function borrow(uint256 amount) external nonReentrant {
         require(!paused, "SOBY_VAULT: PAUSED");
+        require(totalBadDebt == 0, "SOBY_VAULT: BAD_DEBT_OUTSTANDING");
         require(amount > 0, "SOBY_VAULT: ZERO_AMOUNT");
         Position storage p = positions[msg.sender];
         require(p.collateral > 0, "SOBY_VAULT: NO_COLLATERAL");
@@ -159,22 +165,32 @@ contract SOBYVault {
         emit Withdrawn(msg.sender, amount);
     }
 
-    /// @notice Liquidation requires a valid price; stale/invalid prices never authorize seizure.
-    function liquidate(address account, uint256 debtToRepay) external nonReentrant {
-        require(account != address(0) && debtToRepay > 0, "SOBY_VAULT: INVALID_LIQUIDATION");
+    /// @notice Liquidation is capped by available collateral; exhausted positions leave explicit bad debt.
+    /// @dev The liquidator pays only the debt amount supportable by the collateral actually seized.
+    ///      Any residual debt after full collateral exhaustion remains owed and freezes new borrowing.
+    function liquidate(address account, uint256 requestedDebt) external nonReentrant {
+        require(account != address(0) && requestedDebt > 0, "SOBY_VAULT: INVALID_LIQUIDATION");
         Position storage p = positions[account];
-        require(p.debt > 0 && debtToRepay <= p.debt, "SOBY_VAULT: INVALID_DEBT_AMOUNT");
+        require(p.debt > 0 && p.collateral > 0, "SOBY_VAULT: NO_LIQUIDATABLE_POSITION");
 
         (uint256 priceWad, bool valid) = valuation.collateralUsdPriceWad();
         require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
         uint256 collateralValueUsd = p.collateral * priceWad / WAD;
         require(collateralValueUsd * BPS < p.debt * liquidationRatioBps, "SOBY_VAULT: POSITION_HEALTHY");
 
-        uint256 debtValueNumerator = debtToRepay * WAD;
-        uint256 baseCollateral = (debtValueNumerator - 1) / priceWad + 1; // round up
-        uint256 bonusNumerator = baseCollateral * (BPS + liquidationBonusBps);
-        uint256 collateralSeized = (bonusNumerator - 1) / BPS + 1; // round up
-        require(collateralSeized > 0 && collateralSeized <= p.collateral, "SOBY_VAULT: REPAY_TOO_LARGE");
+        uint256 maxRepay = collateralValueUsd * BPS / (BPS + liquidationBonusBps);
+        uint256 debtToRepay = requestedDebt;
+        if (debtToRepay > p.debt) debtToRepay = p.debt;
+        if (debtToRepay > maxRepay) debtToRepay = maxRepay;
+        require(debtToRepay > 0, "SOBY_VAULT: COLLATERAL_VALUE_TOO_LOW");
+
+        uint256 collateralSeized = _collateralForDebt(debtToRepay, priceWad);
+        // Rounding up in both conversions can exceed the conservative estimate by a few wei.
+        while (collateralSeized > p.collateral && debtToRepay > 0) {
+            debtToRepay -= 1;
+            collateralSeized = debtToRepay == 0 ? 0 : _collateralForDebt(debtToRepay, priceWad);
+        }
+        require(debtToRepay > 0 && collateralSeized > 0, "SOBY_VAULT: NO_SAFE_LIQUIDATION");
 
         _safeTransferFrom(address(susd), msg.sender, address(this), debtToRepay);
         susd.burnFrom(address(this), debtToRepay);
@@ -183,7 +199,19 @@ contract SOBYVault {
         totalDebt -= debtToRepay;
         _safeTransfer(address(collateralToken), msg.sender, collateralSeized);
 
+        if (p.collateral == 0 && p.debt > 0) {
+            uint256 newlyBad = p.debt - badDebtByAccount[account];
+            badDebtByAccount[account] = p.debt;
+            totalBadDebt += newlyBad;
+            emit BadDebtRecorded(account, newlyBad, totalBadDebt);
+        }
+
         emit Liquidated(msg.sender, account, debtToRepay, collateralSeized);
+    }
+
+    function _collateralForDebt(uint256 debtAmount, uint256 priceWad) private view returns (uint256) {
+        uint256 baseCollateral = (debtAmount * WAD - 1) / priceWad + 1;
+        return (baseCollateral * (BPS + liquidationBonusBps) - 1) / BPS + 1;
     }
 
     function positionHealth(address account) external view returns (
@@ -211,6 +239,13 @@ contract SOBYVault {
         susd.burnFrom(address(this), actual);
         p.debt -= actual;
         totalDebt -= actual;
+        uint256 recordedBadDebt = badDebtByAccount[account];
+        if (recordedBadDebt > 0) {
+            uint256 reduction = actual > recordedBadDebt ? recordedBadDebt : actual;
+            badDebtByAccount[account] = recordedBadDebt - reduction;
+            totalBadDebt -= reduction;
+            emit BadDebtReduced(account, reduction, totalBadDebt);
+        }
         emit Repaid(payer, account, actual);
     }
 
