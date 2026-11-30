@@ -12,6 +12,7 @@
 
 - `SUSD.sol`: ERC-20-compatible token with a one-time vault binding. Only that vault can mint or burn. The deployer cannot replace the configured vault.
 - `SOBYMarketOracle.sol`: reads the SOBYA V2 TWAP for the configured SOBY/SUSD pair, checks minimum reserves on both sides, and reports SUSD per SOBY normalized to 18 decimals. The TWAP contract validates that the pair belongs to its configured factory.
+- `SOBYCompositeValuation.sol`: combines the SOBY/SUSD TWAP with a separate SUSD/USD reference, rejects stale references, short TWAP windows, and SUSD deviations outside a configured band. It is only a composition adapter; it does not create or guarantee the independent reference.
 - `SOBYVault.sol`: implements WSOBY collateral accounting, capped SUSD borrowing, repayment, collateral withdrawal, and SUSD-funded liquidation. Liquidation transfers WSOBY to the liquidator; it does not execute a market sale.
 - Tests cover SUSD authorization/accounting, basic vault flows and fail-closed behavior, and SOBY/SUSD oracle reserve/decimal guards.
 
@@ -19,9 +20,9 @@
 
 The SOBY/SUSD pair is circular as a USD reference. It can report SUSD per SOBY, but cannot independently establish SUSD/USD.
 
-The vault accepts an immutable `ISOBYUSDValuation` adapter and only allows borrowing or debt-backed withdrawals when that adapter returns a valid, nonzero price. This interface is not itself an oracle and does not authenticate the truth of a price. A malicious, misconfigured, stale, thin, or circular adapter can make the vault unsafe even though the vault checks its `valid` flag.
+The vault accepts an immutable `ISOBYUSDValuation` adapter and only allows borrowing or debt-backed withdrawals when that adapter returns a valid, nonzero price. `SOBYCompositeValuation.sol` implements the composition logic, but its `ISUSDUSDReference` input is only an interface. It does not provide a real market feed, reserve, redemption right, or independently verified price. A malicious, misconfigured, stale, thin, or circular reference can make the vault unsafe even though the adapter checks timestamps and a deviation band.
 
-**No production-approved valuation adapter is included in this PR.** Do not deploy a vault for public borrowing or configure the SUSD token to it until the valuation source is independently specified, reviewed, and tested against manipulation, staleness, outages, and market divergence. A future design must establish SUSD/USD independently or explicitly define a different debt denomination and risk model; it must not assume SUSD equals $1 merely because its name says USD.
+**No production SUSD/USD reference source is included in this PR.** Do not deploy a vault for public borrowing or configure the SUSD token to it until a real independent source is selected, its trust/liquidity assumptions are documented, and manipulation, staleness, outages, and market divergence are tested. The adapter's 1-dollar deviation band is a rejection guard, not a mechanism that keeps SUSD at $1.
 
 ## Current code versus production readiness
 
@@ -29,7 +30,7 @@ The vault source includes a borrowing entrypoint and a liquidation path, but the
 
 Before public borrowing, the next review must resolve at least:
 
-1. Independent and manipulation-resistant collateral valuation, including the actual USD value of SUSD debt.
+1. A real independent SUSD/USD source and manipulation-resistant composite collateral valuation, including the actual USD value of SUSD debt.
 2. A defensible SUSD stabilization/redemption mechanism, or explicit disclosure that SUSD can trade below/above $1 with no redemption guarantee.
 3. Bad-debt handling when collateral value is insufficient or liquidation cannot execute.
 4. Liquidation incentives, partial-liquidation behavior, minimum debt sizes, and stress scenarios during gaps or market closures.
