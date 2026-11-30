@@ -49,11 +49,13 @@ Before public borrowing, the next review must resolve at least:
 7. Any future stability reserve must consist of assets actually received and controlled, not projected service revenue, future demand, or promises.
 8. Do not describe SUSD as guaranteed to equal or redeem for one US dollar unless enforceable backing and redemption actually exist.
 
-## Newly confirmed vault insolvency limitation
+## Vault insolvency containment added for review
 
-A stress test now records a concrete failure mode: after borrowing 10 SUSD against 100 WSOBY, if the valuation falls to $0.01 per SOBY, the entire collateral is worth only $1. Even a 1 SUSD partial liquidation requires more than the available collateral once the liquidation incentive is included, so the current `liquidate()` call reverts. The position remains with 10 SUSD debt and 100 WSOBY recorded, while the vault has no bad-debt or deficit accounting.
+The vault now caps each liquidation to the amount supportable by the collateral actually held. If a position's collateral is fully exhausted while debt remains, the remaining debt is recorded in `badDebtByAccount` and `totalBadDebt`, with an auditable event. The contract never transfers more WSOBY than the position owns.
 
-This is not a safe or complete insolvency policy. The test is intentionally a regression alarm documenting a known limitation, not evidence that the vault handles bad debt. Do not enable borrowing until a separately reviewed loss-allocation design exists. Any future design must explicitly decide who bears the shortfall (for example, a funded reserve, subordinated capital, or SUSD holders through a disclosed loss mechanism); it must not silently erase debt, fabricate collateral, mint SOBY, or promise dollar redemption without assets. A liquidation function must also avoid transferring more collateral than the position owns and must account for residual debt transparently.
+While `totalBadDebt > 0`, all new borrowing is globally blocked. Repayment remains available during pauses and oracle outages; actual SUSD repayment reduces the recorded deficit. Borrowing can resume only after the recorded deficit has been fully repaid with SUSD. This is a containment rule, not a source of funds: it does not guarantee that anyone will have or supply SUSD to repay the deficit, and it does not guarantee a $1 market price.
+
+The liquidation path still requires a valid oracle and an external liquidator willing and able to pay SUSD. If there are no liquidators or no SUSD available, the contract cannot create them. Residual debt remains outstanding and visible rather than being silently erased.
 
 ## Deployment sequence constraint
 
@@ -84,7 +86,7 @@ This accounting contains damage and makes insolvency visible; it does NOT make t
 
 ## Engineering gate
 
-Before implementation, add state-machine tests for: partial liquidation capped at available collateral; full collateral exhaustion; residual bad-debt accounting; global borrowing freeze while deficits exist; recovery only after actual deficit coverage; no collateral over-transfer; and oracle outage behavior. The current regression test that demonstrates a failed deep-crash liquidation is a diagnostic test, not a passing insolvency solution.
+The current branch adds Foundry tests for partial liquidation capped at available collateral, full collateral exhaustion, residual bad-debt accounting, global borrowing freeze, recovery only after actual SUSD repayment, and no collateral over-transfer in the deep-crash path. These tests are regression coverage for the implemented containment rules, not proof of economic solvency or production safety. Before activation, add fuzz/invariant tests for rounding boundaries, repeated partial liquidations, oracle outages and recovery, multiple simultaneous insolvent accounts, and debt-cap behavior; then obtain independent security review.
 
 ## Deployment status
 
