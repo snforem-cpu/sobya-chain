@@ -161,7 +161,6 @@ contract SOBYVault {
 
     /// @notice Liquidation requires a valid price; stale/invalid prices never authorize seizure.
     function liquidate(address account, uint256 debtToRepay) external nonReentrant {
-        require(!paused, "SOBY_VAULT: PAUSED");
         require(account != address(0) && debtToRepay > 0, "SOBY_VAULT: INVALID_LIQUIDATION");
         Position storage p = positions[account];
         require(p.debt > 0 && debtToRepay <= p.debt, "SOBY_VAULT: INVALID_DEBT_AMOUNT");
