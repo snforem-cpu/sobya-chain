@@ -59,6 +59,33 @@ This is not a safe or complete insolvency policy. The test is intentionally a re
 
 SUSD's vault binding is one-time and irreversible. The intended deployment sequence must therefore be simulated and reviewed carefully: deploy the SUSD token, deploy the final vault with its immutable dependencies and parameters, then configure that exact vault once. Any mistake in the configured vault can permanently strand the mint/burn authority. Never configure it to a test, placeholder, or unreviewed contract.
 
+
+## Proposed no-external-liquidity launch boundary
+
+There is no mathematically sound way to guarantee a redeemable $1 SUSD claim using only volatile SOBY collateral, with no reserve, no committed buyers, and no independent redemption facility. A higher collateral ratio reduces risk but cannot eliminate a discontinuous or near-total SOBY price collapse. A Stability Pool funded with SUSD is not a bootstrap solution unless someone first supplies SUSD and accepts the loss risk.
+
+Accordingly, the safe launch decision is:
+
+1. **Do not enable public SUSD borrowing or advertise a $1 redemption guarantee** while there is no independent SUSD/USD reference and no funded loss-absorption path.
+2. Keep the SUSD token and vault as source-only/test-only until their economic mode is selected and reviewed. A deployed token with no minting enabled is safer than an unbacked dollar promise.
+3. If the project insists on starting with SOBY only and zero external liquidity, choose explicitly between:
+   - **Floating collateral-credit mode:** SUSD is not represented as a guaranteed dollar. Its market value floats, and any collateral redemption is in-kind and subject to available collateral and disclosed haircut/queue rules. This avoids a false dollar claim but is not a stablecoin.
+   - **Dollar-target mode:** no public minting until an enforceable redemption asset/source, independently verifiable SUSD/USD price, and funded loss-absorption mechanism exist. SOBY may be collateral, but cannot be the sole source of guaranteed dollars.
+4. Never treat projected service fees, future demand, a governance-set $1 constant, the SOBY/SUSD pool itself, or unissued protocol tokens as reserves.
+
+## Required insolvency behavior before any borrowing activation
+
+The current vault's all-or-revert liquidation is not an insolvency policy. A future reviewed implementation should distinguish:
+- **Recoverable liquidation:** a liquidator pays SUSD and receives collateral, with strict collateral caps and upward rounding.
+- **Exhausted collateral:** seize no more than the position owns, record the exact residual debt as an explicit deficit, stop new borrowing globally, and emit an auditable deficit event. Do not silently decrement debt without burning SUSD or receiving equivalent value.
+- **System recovery:** resume borrowing only after the deficit is covered by assets actually received or after a separately approved, transparently disclosed loss allocation. No automatic SOBY minting and no forced market sale of user collateral.
+
+This accounting contains damage and makes insolvency visible; it does NOT make the deficit disappear or guarantee SUSD's dollar price. A liquidation incentive cannot solve a market with no bidders or no SUSD liquidity. Any Stability Pool, auction, or backstop must be funded by real participants and must disclose that they can lose value.
+
+## Engineering gate
+
+Before implementation, add state-machine tests for: partial liquidation capped at available collateral; full collateral exhaustion; residual bad-debt accounting; global borrowing freeze while deficits exist; recovery only after actual deficit coverage; no collateral over-transfer; and oracle outage behavior. The current regression test that demonstrates a failed deep-crash liquidation is a diagnostic test, not a passing insolvency solution.
+
 ## Deployment status
 
 Source-only and review-only. No contract has been deployed, no live SUSD has been minted, and no DEX configuration has been changed. This branch must pass the full Foundry suite, receive independent security review, and be merged/deployed only through a separately approved process.
