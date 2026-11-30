@@ -28,10 +28,10 @@ A governance-set constant of 1e18, the SUSD token's name, an intended peg, or th
 - The vault then blocks new borrowing and collateral withdrawals that require repricing.
 - Repayment remains enabled.
 - Liquidation uses a separate direct SOBY/SUSD TWAP, expressed in SUSD per WSOBY, and requires the configured minimum TWAP duration and reserve-depth checks. It does not use or assume SUSD/USD equals $1.
-- If collateral value rounds to zero or cannot support at least 1 wei of SUSD repayment, liquidation reverts without transferring collateral. Debt remains and can be repaid even during oracle outage.
+- If the entire position value rounds to zero or cannot support at least 1 wei of SUSD repayment, liquidation reverts without transferring collateral. If a paid partial liquidation leaves residual dust that cannot support 1 wei, that dust remains escrowed (never swept for free), the remaining debt is recorded as a deficit, and global borrowing freezes. Debt can still be repaid during oracle outages.
 - A borrow pause must not disable valid-price liquidations.
 - Do not silently substitute a last trade, spot reserve ratio, admin-entered price, or assumed $1 value.
-- A valid liquidation TWAP is not a USD peg or redemption guarantee; if SUSD is depegged, liquidation clears SUSD-denominated debt at the observed SOBY/SUSD market ratio.
+- A valid liquidation TWAP is not a USD peg or redemption guarantee; if SUSD is depegged, liquidation clears SUSD-denominated debt at the observed SOBY/SUSD market ratio. A SUSD/USD depeg or deviation-band rejection alone does not disable this path; invalid/stale/thin SOBY/SUSD TWAP still does.
 - No collateral is sold automatically to defend the SUSD target.
 
 ## Initial risk parameters (test configuration only)
