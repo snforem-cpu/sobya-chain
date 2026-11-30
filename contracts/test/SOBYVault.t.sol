@@ -42,7 +42,7 @@ contract MockSOBYValuation {
     bool public valid = true;
     uint256 public liquidationPriceWad = 2 ether;
     bool public liquidationValid = true;
-    uint256 public susdUsdPriceWad = 1 ether;
+    uint256 public susdUsdPriceValue = 1 ether;
     bool public susdUsdValid = true;
 
     function set(uint256 price, bool isValid) external {
@@ -60,7 +60,7 @@ contract MockSOBYValuation {
     }
 
     function setSusdUsdPrice(uint256 price, bool isValid) external {
-        susdUsdPriceWad = price;
+        susdUsdPriceValue = price;
         susdUsdValid = isValid;
     }
 
@@ -69,7 +69,7 @@ contract MockSOBYValuation {
     }
 
     function susdUsdPriceWad() external view returns (uint256, bool) {
-        return (susdUsdPriceWad, susdUsdValid);
+        return (susdUsdPriceValue, susdUsdValid);
     }
 
     function liquidationPriceSUSDWad() external view returns (uint256, bool) {
