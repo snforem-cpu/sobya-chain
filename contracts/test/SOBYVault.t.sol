@@ -227,8 +227,12 @@ contract SOBYVaultTest {
 
     function testDustPositionCannotTransferCollateralWithoutSUSDRepayment() public {
         vault.deposit(100 ether);
+        // Borrow and withdraw down to 1 WSOBY while the oracle price is high and valid.
+        valuation.set(200 ether, true);
         vault.borrow(10 ether);
-        // Market price is positive but so small that collateral value rounds to zero.
+        vault.withdraw(99 ether);
+        // A positive one-wei market price makes the remaining 1 WSOBY worth
+        // less than one wei of SUSD after 18-decimal normalization.
         valuation.set(1, true);
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         susd.mint(address(liquidator), 10 ether);
