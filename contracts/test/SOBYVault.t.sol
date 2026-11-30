@@ -180,13 +180,17 @@ contract SOBYVaultTest {
     function testDeepCrashPartiallyLiquidatesAndRecordsBadDebt() public {
         vault.deposit(100 ether);
         vault.borrow(10 ether);
-        valuation.set(0.01 ether, true);
+        // At 1 wei of SUSD per WSOBY, the 100 WSOBY position is worth
+        // only 100 wei. The liquidator can repay 95 wei, but the remaining
+        // 0.25 WSOBY rounds below 1 wei of repay capacity and must stay escrowed.
+        valuation.set(1, true);
 
         SOBYVaultLiquidator liquidator = new SOBYVaultLiquidator();
         susd.mint(address(liquidator), 10 ether);
         liquidator.approveAndLiquidate(susd, vault, address(this), 1 ether);
 
         (uint256 collateralLeft, uint256 debtLeft) = _position();
+        require(collateralLeft == 0.25 ether, "DUST_SHOULD_REMAIN_ESCROWED");
         require(debtLeft > 9 ether && debtLeft < 10 ether, "BAD_DEBT_AMOUNT");
         require(vault.totalDebt() == debtLeft, "TOTAL_DEBT_MISMATCH");
         require(vault.totalBadDebt() == debtLeft, "BAD_DEBT_NOT_RECORDED");
