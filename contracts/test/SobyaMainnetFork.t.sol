@@ -176,7 +176,7 @@ contract SOBYMainnetForkEconomicTest {
         require(grossWsobySold == 700_000 ether && susdAttackOutput > 0,
             "FORK_ATTACK_FLOW_INVALID");
 
-        uint256 arbInput = susdAttackOutput / 3;
+        uint256 arbInput = susdAttackOutput / 10;
         uint256 wsobyBeforeArb = wrapped.balanceOf(address(this));
         _forkSwapExactIn(address(susd), arbInput);
         wsobyBoughtBack = wrapped.balanceOf(address(this)) - wsobyBeforeArb;
