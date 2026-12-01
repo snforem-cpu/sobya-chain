@@ -154,7 +154,7 @@ contract SOBYMainnetForkEconomicTest {
         vm.deal(address(this), 1_801_000 ether);
         wrapped.deposit{value: 1_801_000 ether}();
         require(wrapped.approve(address(vault), type(uint256).max), "VAULT_APPROVE_FAILED");
-        vault.bootstrapIssue(1_000_000 ether, 100_000 ether, address(this));
+        vault.bootstrapIssue(1_000_000 ether, 10_000 ether, address(this));
 
         // Bootstrap collateral and LP inventory are separate, non-overlapping buckets.
         require(wrapped.transfer(pairAddress, 100_000 ether), "POOL_WSOBY_TRANSFER_FAILED");
