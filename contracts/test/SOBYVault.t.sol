@@ -555,7 +555,6 @@ contract SOBYVaultTest {
         require(collateral.balanceOf(address(vault)) == 6 ether, "DEBT_FREE_VAULT_BALANCE");
     }
 
-}
     function testOneTimeBootstrapIssuesAgainstEscrowedCollateralBeforePoolExists() public {
         // No market price is available yet: the bootstrap path is the only permitted first issuance.
         valuation.set(0, false);
@@ -593,3 +592,4 @@ contract SOBYVaultTest {
         require(!nonAdmin, "NON_ADMIN_BOOTSTRAP_ALLOWED");
         require(!vault.bootstrapUsed(), "FAILED_BOOTSTRAP_CONSUMED_ONE_TIME_LOCK");
     }
+}
