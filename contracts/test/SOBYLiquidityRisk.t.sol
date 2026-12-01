@@ -48,4 +48,27 @@ contract SOBYLiquidityRiskTest {
             "RISK_TEST: EXPECTED_MORE_THAN_TWO_PERCENT_SPOT_MOVE"
         );
     }
+    function testBootstrapCollateralMustRemainAboveLiquidationThreshold() public pure {
+        // Proposed launch plan: 1,000,000 SOBY / 70,000 SUSD pool.
+        // A 7,000,000 WSOBY / 70,000 SUSD bootstrap position is worth
+        // 490,000 SUSD at that pool ratio: 700% collateralization.
+        uint256 reserveSoby = 1_000_000 * WAD;
+        uint256 reserveSusd = 70_000 * WAD;
+        uint256 bootstrapCollateral = 7_000_000 * WAD;
+        uint256 bootstrapDebt = 70_000 * WAD;
+
+        uint256 collateralValueSUSD = bootstrapCollateral * reserveSusd / reserveSoby;
+        uint256 collateralRatioBps = collateralValueSUSD * 10_000 / bootstrapDebt;
+        require(collateralRatioBps == 70_000, "BOOTSTRAP_TEST: EXPECTED_700_PERCENT");
+
+        // The previous 10:1 floor would produce only 70% collateralization
+        // for the same debt at this market ratio, below the 300% liquidation line.
+        uint256 oldCollateral = 700_000 * WAD;
+        uint256 oldValueSUSD = oldCollateral * reserveSusd / reserveSoby;
+        uint256 oldRatioBps = oldValueSUSD * 10_000 / bootstrapDebt;
+        require(oldRatioBps == 7_000, "BOOTSTRAP_TEST: OLD_FLOOR_NOT_REPRODUCED");
+        require(oldRatioBps < 30_000, "BOOTSTRAP_TEST: OLD_FLOOR_MUST_BE_LIQUIDATABLE");
+        require(collateralRatioBps > 30_000, "BOOTSTRAP_TEST: NEW_FLOOR_BELOW_LIQUIDATION_LINE");
+    }
+
 }
