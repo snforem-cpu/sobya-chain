@@ -183,7 +183,8 @@ contract SOBYMainnetForkEconomicTest {
         require(wsobyBoughtBack > 0 && wsobyBoughtBack < grossWsobySold,
             "FORK_ARB_FLOW_INVALID");
 
-        oracle.update(address(pair));
+        // The oracle's last checkpoint is the baseline at t=30m. Do not reset it
+        // immediately after the attack; let the full minimum period elapse first.
         vm.warp(block.timestamp + 30 minutes);
         oracle.update(address(pair));
         (uint256 stressedTwap, bool stressedValid) = valuation.liquidationPriceSUSDWad();
