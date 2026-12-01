@@ -48,8 +48,9 @@ This is an important remaining bootstrap constraint: removing the external USD f
 
 - Liquidation settles SUSD debt against WSOBY using the validated SOBY/SUSD TWAP.
 - The liquidator must transfer actual SUSD and receives only collateral corresponding to the amount repaid.
-- Residual debt is recorded per account and globally; new borrowing freezes while bad debt remains.
-- Actual SUSD repayments reduce the deficit. No unrelated user's collateral is seized and no deficit is hidden or erased.
+- Residual debt is recorded per account and globally. While any bad debt remains, new borrowing and collateral withdrawals from every debt-bearing position are frozen; debt-free users may still withdraw their unencumbered collateral.
+- Liquidation and actual SUSD repayment remain available. Repayment reduces the recorded deficit; no unrelated user's collateral is seized and no deficit is hidden or erased.
+- A regression now forces one position into residual bad debt and verifies that a separate, otherwise healthy debt-bearing position cannot withdraw collateral until the deficit is cleared.
 - If there are no liquidators or no SUSD available, the protocol cannot create them.
 
 This is loss containment, not a funded backstop.
