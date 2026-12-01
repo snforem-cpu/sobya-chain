@@ -89,7 +89,7 @@ jobs:
         env:
           SOBYA_EVM_RPC_URL: https://sobya-evm-rpc.nodesafe-dapp.xyz
         run: |
-          forge test --fork-url "$SOBYA_EVM_RPC_URL" --match-path test/SobyaMainnetFork.t.sol -vvv
+          forge test --fork-url "$SOBYA_EVM_RPC_URL" --match-path test/SobyaMainnetFork.t.sol -vvvv
       - name: Confirm production deployment remains locked pending explicit release approval
         run: |
           grep -F 'DEPLOYMENT_APPROVED = false' contracts/script/DeploySobyaDex.s.sol
