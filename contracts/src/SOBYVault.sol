@@ -23,9 +23,10 @@ interface ISOBYMarketValuation {
 }
 
 /// @title SOBYA SOBY Vault
-/// @notice WSOBY-collateralized SUSD debt vault using relative SOBY/SUSD market valuation.
-/// @dev Collateral and debt are compared in SUSD units; no external USD feed is required.
-///      This does not peg SUSD to USD. The market TWAP must be sufficiently deep and valid.
+/// @notice WSOBY-collateralized SUSD debt vault using the SOBY/SUSD market valuation.
+/// @dev SUSD is the protocol's dollar-denominated unit of account; collateral and debt
+///      are compared in SUSD. The market TWAP discovers SOBY's value in that unit. It does
+///      not independently verify external SUSD/USD pricing or promise dollar redemption.
 ///      This contract never sells collateral; liquidators pay SUSD and receive WSOBY.
 contract SOBYVault {
     uint256 public constant WAD = 1e18;
