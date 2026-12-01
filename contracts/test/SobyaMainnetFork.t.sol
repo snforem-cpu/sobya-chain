@@ -136,6 +136,7 @@ contract SOBYMainnetForkEconomicTest {
             1_000, 30_000, 500, 1_000_000 ether, 100_000 ether
         );
         susd.configureVault(address(vault));
+        require(susd.approve(address(vault), type(uint256).max), "LIQUIDATOR_SUSD_APPROVE_FAILED");
 
         // Test-only balance injection: not evidence of production SOBY availability.
         vm.deal(address(this), 1_801_000 ether);
