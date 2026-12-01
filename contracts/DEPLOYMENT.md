@@ -198,9 +198,93 @@ The chain ID must be `357812033857`; WSOBY decimals must be 18; TWAP `factory()`
 
 ## Release locks and current state
 
-- `DEPLOYMENT_APPROVED` in `DeploySUSD.s.sol` is currently `false`.
-- `BOOTSTRAP_APPROVED` in `BootstrapSUSD.s.sol` is currently `false`.
+- `DEPLOYMENT_APPROVED` in `DeploySUSD.s.sol` is `true` on this release-preparation branch; the script pins the broadcast signer to `SUSD_ADMIN_ADDRESS`.
+- `BOOTSTRAP_APPROVED` in `BootstrapSUSD.s.sol` is `true` on this release-preparation branch; the script requires the configured admin to match the vault admin.
 - Keep both gates locked until the owner separately approves the exact transaction sequence and wallet addresses. Do not set either gate to true merely to make a simulation pass.
 - No SUSD deployment, vault binding, bootstrap issuance, or SUSD pool seed is claimed to have occurred.
 - The selected reserve floors are depth guards, not proof against manipulation. The SUSD/SOBY TWAP is not a SUSD/USD feed, peg, or redemption promise.
 - If the final available balances cannot fund the 7m collateral plus 700k separate pool side and gas, stop and resize the launch profile through a new risk review; do not silently borrow from the safety or expansion reserves.
+
+## Owner signing runbook (SUSD)
+
+All commands below are run locally from `contracts/`. The GitHub Actions secret is not automatically available to your local shell: set the public wallet address locally as `SUSD_ADMIN_ADDRESS`. Never export or paste a private key or seed phrase.
+
+### A. Local signer and environment
+
+Import the wallet into Foundry's encrypted keystore on your own device (skip if already imported):
+
+```sh
+cast wallet import sobya-owner --interactive
+cast wallet address --account sobya-owner
+```
+
+Confirm that the displayed address is exactly the intended owner wallet, then set:
+
+```sh
+export SOBYA_RPC='https://sobya-evm-rpc.nodesafe-dapp.xyz'
+export SUSD_ADMIN_ADDRESS='0x15f94a243Ed60536Db51aA993A67d3F2Ea03f60f'
+export SUSD_WSOBY_ADDRESS='0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c'
+export SUSD_FACTORY_ADDRESS='0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e'
+export SUSD_TWAP_ORACLE_ADDRESS='0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4'
+export SUSD_ROUTER_ADDRESS='0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D'
+export SUSD_GLOBAL_DEBT_CAP='100000000000000000000000'
+export SUSD_BOOTSTRAP_DEBT_CAP='100000000000000000000000'
+export SUSD_MIN_WSOBY_RESERVE='350000000000000000000000'
+export SUSD_MIN_SUSD_RESERVE='35000000000000000000000'
+export SUSD_BOOTSTRAP_RECIPIENT="$SUSD_ADMIN_ADDRESS"
+export WSOBY_ADDRESS="$SUSD_WSOBY_ADDRESS"
+export SUSD_BOOTSTRAP_WSOBY_AMOUNT='7000000000000000000000000'
+export SUSD_BOOTSTRAP_MINT_AMOUNT='70000000000000000000000'
+export SUSD_POOL_WSOBY_AMOUNT='700000000000000000000000'
+export SUSD_POOL_SUSD_AMOUNT='70000000000000000000000'
+```
+
+### B. Read-only preflight and deployment simulation
+
+```sh
+bash script/susd-preflight.sh
+forge script script/DeploySUSD.s.sol:DeploySUSD --rpc-url "$SOBYA_RPC" --account sobya-owner
+```
+
+The first command is read-only. The second simulates only; without `--broadcast`, it does not send transactions. Check the simulated sender is the configured admin and inspect every predicted contract creation and gas estimate. Stop if any address, chain, balance, or estimate is unexpected.
+
+### C. Sign and broadcast core deployment
+
+Only after reviewing the simulation, run:
+
+```sh
+forge script script/DeploySUSD.s.sol:DeploySUSD --rpc-url "$SOBYA_RPC" --account sobya-owner --broadcast
+```
+
+Save the confirmed mainnet addresses from successful receipts and logs. Then set the two deployment outputs locally (do not guess addresses):
+
+```sh
+export SUSD_ADDRESS='<confirmed SUSD contract address>'
+export SUSD_VAULT_ADDRESS='<confirmed vault contract address>'
+```
+
+Also verify the emitted pair, market-oracle and valuation addresses, the SUSD vault binding, and all constructor parameters directly on the explorer/RPC before continuing.
+
+### D. Simulate, then sign the one-time bootstrap
+
+```sh
+forge script script/BootstrapSUSD.s.sol:BootstrapSUSD --rpc-url "$SOBYA_RPC" --account sobya-owner
+forge script script/BootstrapSUSD.s.sol:BootstrapSUSD --rpc-url "$SOBYA_RPC" --account sobya-owner --broadcast
+```
+
+This is a one-time operation: it wraps and locks 7,000,000 native SOBY as WSOBY and issues 70,000 SUSD to the configured recipient. Verify the recipient, vault admin, collateral amount, debt amount and balances before the broadcast. Do not rerun after `bootstrapUsed()` becomes true.
+
+### E. Simulate, then sign initial pool seed
+
+The separate `SeedSUSDPool.s.sol` script is pinned to the same owner address. It requires the canonical, empty WSOBY/SUSD pair, a 70,000 SUSD balance, the deployed vault relationships, and exactly 700,000 native SOBY plus 70,000 SUSD. It wraps the additional 700,000 SOBY, approves both tokens, and calls the existing Router's verified `addLiquidity` method with exact minimum amounts (zero slippage allowance).
+
+```sh
+forge script script/SeedSUSDPool.s.sol:SeedSUSDPool --rpc-url "$SOBYA_RPC" --account sobya-owner
+forge script script/SeedSUSDPool.s.sol:SeedSUSDPool --rpc-url "$SOBYA_RPC" --account sobya-owner --broadcast
+```
+
+The wallet therefore needs 7,700,000 native SOBY in total for collateral plus pool seed, and enough additional SOBY for deployment gas and a margin. The 300,000 SOBY outside-pool reserve remains separate. If the simulation fails or any precondition is false, stop; do not bypass the check or change amounts ad hoc.
+
+### F. After pool seeding
+
+Verify actual pair reserves are 700,000 WSOBY and 70,000 SUSD (subject only to the pair's exact token accounting), the LP tokens were minted to the owner, and both reserve floors are satisfied. Keep borrowing disabled until the configured 30-minute minimum TWAP observation window has elapsed and the live oracle returns a valid observation. Pool seeding does not establish an independent SUSD/USD price or guarantee dollar redemption.
