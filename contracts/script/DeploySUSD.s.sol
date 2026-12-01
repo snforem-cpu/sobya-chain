@@ -55,6 +55,45 @@ contract DeploySUSD {
     event SUSDDexDeployed(address factory, address pair, address twapOracle, address router);
     event SUSDOracleDeployed(address marketOracle, address valuation);
 
+    /// @notice Exposes the exact preflight validation for deterministic negative tests.
+    /// @dev This view function performs no writes and never broadcasts transactions.
+    function validateExistingDex(
+        address wsoby,
+        address factory,
+        address twapOracle,
+        address router,
+        uint256 globalDebtCap,
+        uint256 minWSOBYReserve,
+        uint256 minSUSDReserve
+    ) external view {
+        _validateExistingDex(
+            wsoby, factory, twapOracle, router,
+            globalDebtCap, minWSOBYReserve, minSUSDReserve
+        );
+    }
+
+    function _validateExistingDex(
+        address wsoby,
+        address factory,
+        address twapOracle,
+        address router,
+        uint256 globalDebtCap,
+        uint256 minWSOBYReserve,
+        uint256 minSUSDReserve
+    ) internal view {
+        require(
+            wsoby.code.length > 0 && factory.code.length > 0 &&
+            twapOracle.code.length > 0 && router.code.length > 0,
+            "SUSD: EXISTING_DEX_CONTRACT_MISSING"
+        );
+        require(ISUSDExistingToken(wsoby).decimals() == 18, "SUSD: WSOBY_DECIMALS");
+        require(ISUSDExistingOracle(twapOracle).factory() == factory, "SUSD: ORACLE_FACTORY_MISMATCH");
+        require(ISUSDExistingRouter(router).factory() == factory, "SUSD: ROUTER_FACTORY_MISMATCH");
+        require(ISUSDExistingRouter(router).wrappedSoby() == wsoby, "SUSD: ROUTER_WSOBY_MISMATCH");
+        require(globalDebtCap >= 100, "SUSD: DEBT_CAP_TOO_SMALL");
+        require(minWSOBYReserve > 0 && minSUSDReserve > 0, "SUSD: ZERO_ORACLE_DEPTH");
+    }
+
     function run() external {
         require(DEPLOYMENT_APPROVED, "SUSD: RELEASE_GATE_LOCKED");
         require(block.chainid == 357812033857, "SUSD: WRONG_CHAIN_ID");
@@ -67,17 +106,10 @@ contract DeploySUSD {
         uint256 minWSOBYReserve = vm.envUint("SUSD_MIN_WSOBY_RESERVE");
         uint256 minSUSDReserve = vm.envUint("SUSD_MIN_SUSD_RESERVE");
 
-        require(
-            wsoby.code.length > 0 && factory.code.length > 0 &&
-            twapOracle.code.length > 0 && router.code.length > 0,
-            "SUSD: EXISTING_DEX_CONTRACT_MISSING"
+        _validateExistingDex(
+            wsoby, factory, twapOracle, router,
+            globalDebtCap, minWSOBYReserve, minSUSDReserve
         );
-        require(ISUSDExistingToken(wsoby).decimals() == 18, "SUSD: WSOBY_DECIMALS");
-        require(ISUSDExistingOracle(twapOracle).factory() == factory, "SUSD: ORACLE_FACTORY_MISMATCH");
-        require(ISUSDExistingRouter(router).factory() == factory, "SUSD: ROUTER_FACTORY_MISMATCH");
-        require(ISUSDExistingRouter(router).wrappedSoby() == wsoby, "SUSD: ROUTER_WSOBY_MISMATCH");
-        require(globalDebtCap >= 100, "SUSD: DEBT_CAP_TOO_SMALL");
-        require(minWSOBYReserve > 0 && minSUSDReserve > 0, "SUSD: ZERO_ORACLE_DEPTH");
 
         vm.startBroadcast();
         DeploymentAddresses memory d;
