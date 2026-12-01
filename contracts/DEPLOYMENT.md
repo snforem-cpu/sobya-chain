@@ -1,9 +1,9 @@
 # SOBYA DEX mainnet deployment guide
 
 ## Deployment model
-The deployment is owner-signed and is never run by GitHub Actions. It creates four contracts: WSOBY, Factory, TWAP Oracle, and Router. The independent security review is complete and the current SOBYA EVM endpoint passed the read-only RPC preflight and disposable mainnet-fork deployment simulation. The compile-time approval gate is enabled for owner-controlled deployment. Every broadcast still requires explicit local wallet authorization. Do not treat this as an RPC or wallet failure.
+The deployment is owner-signed and is never run by GitHub Actions. It creates four contracts: WSOBY, Factory, TWAP Oracle, and Router. The compile-time approval gate is currently locked (`DEPLOYMENT_APPROVED = false`). Do not claim an independent audit or treat a local test, RPC preflight, or fork simulation as production approval. Every broadcast requires a separate release review and explicit local wallet authorization.
 
-This guide prepares the owner-controlled process; it does not mean the contracts have been audited, approved, or deployed. The gate must only be changed in a separately reviewed release after the owner has reviewed the residual risks and independent security review findings. No private key is needed for the preflight.
+This guide prepares the owner-controlled process; it does not mean the contracts have been audited, approved, or deployed. The gate must only be changed in a separately reviewed release after the owner has reviewed the residual risks and exact-chain deployment evidence. No private key is needed for the preflight.
 
 ## Requirements
 - Foundry installed locally (`cast` and `forge`).
@@ -45,10 +45,10 @@ The EVM chain ID must be exactly `357812033857`. Confirm the owner address and e
 The current source contains:
 
 ```solidity
-bool private constant DEPLOYMENT_APPROVED = true;
+bool private constant DEPLOYMENT_APPROVED = false;
 ```
 
-The independent audit and exact-chain integration checks have been completed. Simulate first, review the output and wallet, and broadcast only when the owner is ready. The gate does not automate or authorize transactions on the owner's behalf.
+This is an intentional release lock. Do not change it merely to run a simulation. A separately reviewed release change and explicit owner approval are required before a broadcast.
 
 After an authorized release has changed the gate, simulate without broadcasting:
 
@@ -152,6 +152,7 @@ export SUSD_MIN_SUSD_RESERVE='35000000000000000000000'
 # Set these only after selecting and independently verifying the intended wallet addresses:
 export SUSD_ADMIN_ADDRESS='<OWNER_ADDRESS>'
 export SUSD_BOOTSTRAP_RECIPIENT='<POOL_AND_BOOTSTRAP_RECIPIENT_ADDRESS>'
+export SUSD_ADDRESS='<SUSD_ADDRESS_FROM_CONFIRMED_DEPLOYMENT_RECEIPT>'
 export WSOBY_ADDRESS="$SUSD_WSOBY_ADDRESS"
 export SUSD_VAULT_ADDRESS='<VAULT_ADDRESS_FROM_CONFIRMED_DEPLOYMENT_RECEIPT>'
 export SUSD_BOOTSTRAP_WSOBY_AMOUNT='7000000000000000000000000'
@@ -171,7 +172,10 @@ cast balance "$SUSD_ADMIN_ADDRESS" --rpc-url "$SOBYA_RPC"
 cast code "$SUSD_WSOBY_ADDRESS" --rpc-url "$SOBYA_RPC"
 cast call "$SUSD_WSOBY_ADDRESS" 'decimals()(uint8)' --rpc-url "$SOBYA_RPC"
 cast call "$SUSD_TWAP_ORACLE_ADDRESS" 'factory()(address)' --rpc-url "$SOBYA_RPC"
-cast call "$SUSD_FACTORY_ADDRESS" 'getPair(address,address)(address)' "$SUSD_WSOBY_ADDRESS" '<SUSD_ADDRESS_AFTER_DEPLOYMENT>' --rpc-url "$SOBYA_RPC"
+cast call "$SUSD_ROUTER_ADDRESS" 'factory()(address)' --rpc-url "$SOBYA_RPC"
+cast call "$SUSD_ROUTER_ADDRESS" 'wrappedSoby()(address)' --rpc-url "$SOBYA_RPC"
+# After SUSD deployment, verify the factory pair:
+cast call "$SUSD_FACTORY_ADDRESS" 'getPair(address,address)(address)' "$SUSD_WSOBY_ADDRESS" "$SUSD_ADDRESS" --rpc-url "$SOBYA_RPC"
 ```
 
 The chain ID must be `357812033857`; WSOBY decimals must be 18; TWAP `factory()` must equal the configured Factory; and Router `factory()` / `wrappedSoby()` must equal the configured Factory / WSOBY. The last `getPair` read is only applicable after SUSD has been deployed. Stop on any mismatch, missing bytecode, insufficient funds, or unexpected wallet address.
