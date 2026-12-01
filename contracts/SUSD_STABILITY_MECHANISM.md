@@ -180,3 +180,21 @@ After a fresh 30-minute baseline TWAP, the borrower opens 100 SUSD debt at the 1
 **Fork scope and limitations:** the deployed DEX infrastructure and chain state are real fork state, but SUSD, its pair, pool reserves, and the vault are newly deployed/seeded only in the disposable fork. The test therefore does not claim that a live SUSD market exists. The 700,000 WSOBY is injected test capital; the counter-trade is deterministic rather than an independent profit-seeking arbitrageur; and the scenario does not model gas economics, external venues, competing MEV, organic liquidity providers, or capital constraints on real holders. It is a higher-fidelity integration regression, not a production manipulation-cost estimate, independent audit, or proof of solvency.
 
 No production parameters, deployed contracts, balances, or release gates are changed by this test. No transaction is broadcast to SOBYA Mainnet. The SOBY/SUSD TWAP remains incapable of establishing SUSD/USD or a dollar redemption promise.
+
+
+### Observed disposable-fork trace (CI head `2c19e5b35c7f89b9d882d31ec984aba94ca403bc`)
+
+The `ForkAttackMetrics` event emitted by the passing fork test recorded:
+
+| Metric | Fork trace |
+|---|---:|
+| Gross WSOBY sold | 700,000 |
+| SUSD received from attack | 87,467.101140 |
+| WSOBY bought back in counter-trade | 328,248.008042 |
+| Net WSOBY exposure after counter-trade | 371,751.991958 |
+| SUSD retained after liquidation | 78,677.431390 |
+| Initial TWAP | 1.000000 SUSD/WSOBY |
+| Stressed TWAP | 0.045107 SUSD/WSOBY |
+| Recorded residual bad debt | 57.040363 SUSD |
+
+These are observed balances/ratios in the disposable fork scenario only. The 700,000 WSOBY was injected with `vm.deal`, so it is not evidence that a real attacker or SOBYA owner has this capital. Net WSOBY exposure is not a USD-denominated loss, and the SUSD output/retained balance is not a dollar valuation. The scenario does not establish the cheapest manipulation strategy or the real-world cost to sustain a price distortion.
