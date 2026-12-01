@@ -100,6 +100,16 @@ contract SOBYVaultBorrower {
     }
 }
 
+contract SOBYVaultVaultBootstrapCaller {
+    function callBootstrap(SOBYVault vault, uint256 collateralAmount, uint256 susdAmount, address recipient)
+        external returns (bool ok)
+    {
+        (ok,) = address(vault).call(
+            abi.encodeWithSelector(vault.bootstrapIssue.selector, collateralAmount, susdAmount, recipient)
+        );
+    }
+}
+
 contract SOBYVaultTest {
     MockVaultToken private collateral;
     MockVaultSUSD private susd;
@@ -546,3 +556,40 @@ contract SOBYVaultTest {
     }
 
 }
+    function testOneTimeBootstrapIssuesAgainstEscrowedCollateralBeforePoolExists() public {
+        // No market price is available yet: the bootstrap path is the only permitted first issuance.
+        valuation.set(0, false);
+        collateral.mint(address(this), 10 ether);
+        vault.bootstrapIssue(10 ether, 1 ether, address(this));
+        require(susd.balanceOf(address(this)) == 1 ether, "BOOTSTRAP_SUSD_NOT_MINTED");
+        require(vault.totalDebt() == 1 ether, "BOOTSTRAP_DEBT_NOT_RECORDED");
+        require(vault.bootstrapUsed(), "BOOTSTRAP_NOT_LOCKED");
+        (uint256 lockedCollateral, uint256 recordedDebt) = vault.positions(address(this));
+        require(lockedCollateral == 10 ether && recordedDebt == 1 ether, "BOOTSTRAP_POSITION_MISMATCH");
+
+        (bool secondIssue,) = address(vault).call(
+            abi.encodeWithSelector(vault.bootstrapIssue.selector, 10 ether, 1 ether, address(this))
+        );
+        require(!secondIssue, "SECOND_BOOTSTRAP_ALLOWED");
+        (bool withdrawWithoutTwap,) = address(vault).call(
+            abi.encodeWithSelector(vault.withdraw.selector, 1 ether)
+        );
+        require(!withdrawWithoutTwap, "BOOTSTRAP_COLLATERAL_WITHDRAWN_WITHOUT_TWAP");
+
+        // Once a real market valuation is available, ordinary health checks still govern withdrawal.
+        valuation.set(2 ether, true);
+        vault.withdraw(1 ether);
+        (lockedCollateral, recordedDebt) = vault.positions(address(this));
+        require(lockedCollateral == 9 ether && recordedDebt == 1 ether, "POST_TWAP_WITHDRAWAL_MISMATCH");
+    }
+
+    function testBootstrapRejectsInsufficientCollateralAndNonAdmin() public {
+        (bool lowCollateral,) = address(vault).call(
+            abi.encodeWithSelector(vault.bootstrapIssue.selector, 9 ether, 1 ether, address(this))
+        );
+        require(!lowCollateral, "UNDERCOLLATERALIZED_BOOTSTRAP_ALLOWED");
+        SOBYVaultVaultBootstrapCaller caller = new SOBYVaultVaultBootstrapCaller();
+        (bool nonAdmin,) = caller.callBootstrap(vault, 10 ether, 1 ether, address(this));
+        require(!nonAdmin, "NON_ADMIN_BOOTSTRAP_ALLOWED");
+        require(!vault.bootstrapUsed(), "FAILED_BOOTSTRAP_CONSUMED_ONE_TIME_LOCK");
+    }
