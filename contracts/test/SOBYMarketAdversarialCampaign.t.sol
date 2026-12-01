@@ -191,6 +191,8 @@ contract SOBYMarketAdversarialCampaignTest {
         susd.mint(address(this), 20 ether);
         vault.liquidate(address(this), 20 ether);
         require(vault.totalBadDebt() > 0, "BAD_DEBT_NOT_RECORDED");
+        require(vault.totalBadDebt() <= vault.globalDebtCap(), "BAD_DEBT_EXCEEDS_HARD_DEBT_CAP");
+        require(vault.totalDebt() <= vault.globalDebtCap(), "TOTAL_DEBT_EXCEEDS_HARD_DEBT_CAP");
         require(vault.badDebtByAccount(address(this)) == vault.totalBadDebt(),
             "ACCOUNT_BAD_DEBT_MISMATCH");
 
