@@ -50,9 +50,9 @@ contract SOBYVault {
 
     mapping(address => Position) public positions;
     uint256 public totalDebt;
-    // One-time bootstrap issuance is capped at 1% of the configured global debt ceiling.
-    // It requires at least 10 WSOBY units per SUSD unit and remains subject to TWAP checks
-    // for any later debt-backed withdrawal or liquidation. This is NOT a price oracle.
+    // One-time bootstrap issuance has its own immutable cap, independently bounded by
+    // the global debt ceiling. The raw 10:1 collateral quantity guard is not a valuation
+    // or USD peg; later debt-backed withdrawals and liquidations still require valid TWAP.
     uint256 public immutable bootstrapDebtCap;
     bool public bootstrapUsed;
     // Residual debt after all collateral in an account has been exhausted.
