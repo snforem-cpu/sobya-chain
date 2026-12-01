@@ -200,3 +200,22 @@ The `ForkAttackMetrics` event emitted by the passing fork test recorded the foll
 | Recorded residual bad debt | 87.968043 SUSD |
 
 This trace shows that the modeled shock drove the TWAP down by about **98.74%** and left about **87.97 SUSD** of the borrower's initial 100 SUSD debt recorded as bad debt. The test passes because it verifies that the oracle captures the shock, liquidation records the residual deficit, and borrowing freezes; it does **not** pass because the system resisted the shock or kept losses below an approved budget. The 700,000 WSOBY was injected with `vm.deal`, the reverse trade is deterministic, and the pair is ephemeral fork state. These figures are not a live-market attack-cost estimate, USD-denominated loss, or evidence of available production capital. The trace also does not establish the cheapest attack, a safe reserve floor, or a production loss budget.
+
+## 13. Manipulation-cost, liquidity-withdrawal, and loss-bound regressions
+
+The adversarial suite now adds two measurable regressions against the actual local SOBYA V2 pair → TWAP oracle → market oracle → valuation path:
+
+- `testMeasuredShockCostAndThirtyMinuteTwapCapture` records the starting WSOBY/SUSD reserves, the exact WSOBY input committed by the attacker, SUSD output, post-trade spot ratio, and the TWAP after a full 30-minute manipulated interval. It emits `AttackCostMetrics` so CI logs preserve the measurements. The fixture is a synthetic 1,000 WSOBY / 2,000 SUSD pool and a 5,000 WSOBY shock; this is a reproducible test vector, **not** an estimate of live-market attack cost.
+- `testLpWithdrawalBelowReserveFloorDisablesCollateralValuation` removes 99.9% of the test LP position after a valid historical TWAP exists. It asserts that the market oracle rejects the now-thin reserves and the vault valuation fails closed instead of continuing to price collateral from stale historical depth.
+
+The sustained-collapse regression now also asserts that both total debt and recorded bad debt remain at or below the immutable **100,000 SUSD** global debt cap. This is the hard upper bound on nominal protocol credit exposure in SUSD units, assuming all debt is fully unrecoverable. It is **not** a USD loss limit, does not make SUSD worth one dollar, and does not guarantee that 100,000 SUSD can be repaid or redeemed.
+
+### What these checks establish—and what they do not
+
+- A 30-minute TWAP is not immune to a manipulation that is maintained through the observation interval. The new test deliberately demonstrates capture of a sustained shock rather than claiming to prevent it.
+- Reserve floors stop valuation when LP withdrawals leave the pool too thin. They do not stop LPs from withdrawing, guarantee that liquidity remains, or guarantee that a liquidator has SUSD available.
+- The 100,000 SUSD cap bounds the maximum nominal debt/bad-debt accounting exposure. Actual economic loss in SOBY, SUSD, or USD depends on realizable recovery value, market depth, and whether SUSD itself retains value; no USD loss ceiling can be honestly asserted without a defensible external SUSD/USD reference and redemption/liquidity mechanism.
+- The suite does not yet prove the cheapest adversarial strategy across external venues, repeated block-level manipulation, MEV competition, flash liquidity, LP coordination, or capital financing. The production attack cost is therefore **unknown**, not zero and not the synthetic fixture input.
+- A price-deviation circuit breaker is not silently added: without an independent reference, a breaker can be manipulated itself or can disable liquidation during a genuine market crash. The current safe response to thin/unavailable observations is to block borrowing and collateral withdrawals, preserve repayment, and keep liquidation available only when a valid market TWAP and an actual SUSD-paying liquidator exist.
+
+**Release consequence:** the selected 100,000 SUSD cap is a hard maximum exposure, not a declaration that the system is safe to activate. Keep deployment and bootstrap locked. Do not enable public borrowing until a separately reviewed live-liquidity and liquidation-capacity assessment is completed.
