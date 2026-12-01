@@ -65,3 +65,19 @@ Before any public borrowing:
 - [ ] Deployment, pause, monitoring, and key-control procedures are reviewed.
 
 A paid audit or paid oracle subscription is not a prerequisite for continued development or internal testing. Passing tests does not prove solvency or a dollar peg.
+
+## 7. Selected initial configuration (engineering decision)
+
+Use this conservative launch profile for the first proposed pool; it is not a dollar peg and does not itself authorize deployment:
+
+- Global immutable debt cap: **100,000 SUSD**.
+- Immutable one-time bootstrap cap: **100,000 SUSD**.
+- Initial bootstrap issuance: **70,000 SUSD** against **7,000,000 WSOBY** escrowed.
+- Initial separate pool seed: **700,000 WSOBY + 70,000 SUSD**.
+- Hold **300,000 SOBY** outside the pool as uncommitted liquidity reserve.
+- Oracle minimum reserves: **350,000 WSOBY and 35,000 SUSD** (50% of the proposed initial reserves on each side).
+- Keep max LTV **10%**, liquidation ratio **300%**, liquidation bonus **5%**, and the existing **30-minute to 2-hour** TWAP window.
+
+The 50% reserve floor is intentionally conservative: if either side falls below it, new borrowing and debt-backed withdrawals should fail closed rather than weakening the threshold to preserve availability. It is a depth guard, not proof that the pool cannot be manipulated; actual trading depth, volume, TWAP behavior, and liquidator SUSD availability must still be observed. At the proposed pool ratio, the initial 7m/70k bootstrap starts at 1,000% collateralization, exactly 10% LTV. The 100k global cap leaves at most 30k theoretical headroom after the bootstrap, but the LTV check remains independently binding.
+
+All values use 18-decimal raw units in Foundry environment variables. These are the selected engineering inputs for the next release-preparation stage; they do not unlock either script, merge the PR, create liquidity, mint tokens, or authorize a mainnet transaction.
