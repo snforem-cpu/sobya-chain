@@ -182,18 +182,20 @@ contract SobyaV2OracleTest {
         (uint256 initialPrice, uint32 initialElapsed) = market.sobyInSUSD();
         require(initialPrice == 1 ether && initialElapsed == 30 minutes, "INITIAL_MARKET_PRICE");
 
-        OracleMockToken thinner = soby == address(tokenA) ? tokenA : tokenB;
-        thinner.burn(address(pair), 60 ether);
-        pair.sync();
+        // Exercise the actual LP burn path rather than editing reserves directly.
+        uint256 lpBalance = pair.balanceOf(address(this));
+        pair.transfer(address(pair), lpBalance);
+        pair.burn(address(this));
 
         (bool thinPoolAccepted,) = address(market).staticcall(
             abi.encodeCall(market.sobyInSUSD, ())
         );
         require(!thinPoolAccepted, "THIN_POOL_VALUATION_ACCEPTED");
 
-        // Restore depth, checkpoint a new window, and require a complete fresh period.
-        thinner.mint(address(pair), 60 ether);
-        pair.sync();
+        // Re-seed both sides after the LP withdrawal, then require a fresh TWAP window.
+        tokenA.mint(address(pair), 100 ether);
+        tokenB.mint(address(pair), 100 ether);
+        pair.mint(address(this));
         oracle.update(address(pair));
         vm.warp(block.timestamp + 30 minutes);
         // Roll the checkpoint so consult selects the post-restoration 30-minute interval.
