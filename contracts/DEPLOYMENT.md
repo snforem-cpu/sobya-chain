@@ -288,3 +288,17 @@ The wallet therefore needs 7,700,000 native SOBY in total for collateral plus po
 ### F. After pool seeding
 
 Verify actual pair reserves are 700,000 WSOBY and 70,000 SUSD (subject only to the pair's exact token accounting), the LP tokens were minted to the owner, and both reserve floors are satisfied. Keep borrowing disabled until the configured 30-minute minimum TWAP observation window has elapsed and the live oracle returns a valid observation. Pool seeding does not establish an independent SUSD/USD price or guarantee dollar redemption.
+
+
+## MetaMask mobile wallet interface
+
+The owner-facing browser flow is available at:
+
+- GitHub Pages: `https://snforem-cpu.github.io/sobya-chain/dex/susd/`
+- Source: `dex/susd/index.html`
+
+Connect MetaMask on SOBYA Mainnet. Stage 1 deploys SUSD, creates the canonical WSOBY/SUSD pair, deploys the market oracle, valuation and vault, then configures the token's one-time vault binding. Stage 2 wraps and locks 7,000,000 SOBY and performs the 70,000 SUSD one-time bootstrap. Stage 3 wraps another 700,000 SOBY and adds the 700,000 WSOBY / 70,000 SUSD initial pool liquidity using the existing Router. Each on-chain operation requests a separate MetaMask approval; the page never receives a private key.
+
+The page checks the existing DEX bytecode and constructor links, verifies exported artifact SHA-256 hashes, records transaction hashes and deployment addresses in browser-local storage, and provides a read-only transaction/receipt recovery panel. If a transaction is pending or its receipt cannot be read, inspect the saved hash before retrying; the UI is designed to avoid duplicate deployment and funding transactions.
+
+The GitHub Pages workflow compiles contracts and exports the SUSD and DEX browser artifacts before publishing the site. The DEX's separate mobile deployer remains locked; this interface is scoped to the explicitly approved SUSD deployment, bootstrap, and initial pool-seed sequence. No transaction is submitted until the wallet owner presses the relevant action and approves each MetaMask prompt.
