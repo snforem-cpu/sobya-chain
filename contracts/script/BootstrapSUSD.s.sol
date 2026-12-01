@@ -9,13 +9,16 @@ interface VmSUSDBootstrap {
 }
 
 interface IWSOBYBootstrap {
+    function decimals() external view returns (uint8);
     function deposit() external payable;
     function approve(address spender, uint256 amount) external returns (bool);
 }
 
 interface ISOBYVaultBootstrap {
     function admin() external view returns (address);
+    function collateralToken() external view returns (address);
     function bootstrapDebtCap() external view returns (uint256);
+    function totalDebt() external view returns (uint256);
     function bootstrapUsed() external view returns (bool);
     function bootstrapIssue(uint256 collateralAmount, uint256 susdAmount, address recipient) external;
 }
@@ -39,11 +42,15 @@ contract BootstrapSUSD {
         uint256 susdAmount = vm.envUint("SUSD_BOOTSTRAP_MINT_AMOUNT");
 
         require(wsobyAddress.code.length > 0 && vaultAddress.code.length > 0, "SUSD_BOOTSTRAP: BAD_CONTRACT");
+        require(adminAddress != address(0), "SUSD_BOOTSTRAP: ZERO_ADMIN");
         require(recipient != address(0), "SUSD_BOOTSTRAP: ZERO_RECIPIENT");
+        require(IWSOBYBootstrap(wsobyAddress).decimals() == 18, "SUSD_BOOTSTRAP: WSOBY_DECIMALS");
         require(collateralAmount > 0 && susdAmount > 0, "SUSD_BOOTSTRAP: ZERO_AMOUNT");
-        require(collateralAmount / 10 >= susdAmount, "SUSD_BOOTSTRAP: COLLATERAL_RATIO");
+        require(collateralAmount / 100 >= susdAmount, "SUSD_BOOTSTRAP: COLLATERAL_RATIO_100_TO_1");
         ISOBYVaultBootstrap vault = ISOBYVaultBootstrap(vaultAddress);
+        require(vault.collateralToken() == wsobyAddress, "SUSD_BOOTSTRAP: COLLATERAL_MISMATCH");
         require(vault.admin() == adminAddress, "SUSD_BOOTSTRAP: ADMIN_MISMATCH");
+        require(vault.totalDebt() == 0, "SUSD_BOOTSTRAP: DEBT_ALREADY_EXISTS");
         require(vault.bootstrapDebtCap() >= susdAmount, "SUSD_BOOTSTRAP: ABOVE_CAP");
         require(!vault.bootstrapUsed(), "SUSD_BOOTSTRAP: ALREADY_USED");
 
