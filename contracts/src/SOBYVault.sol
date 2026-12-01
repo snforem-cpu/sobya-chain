@@ -121,7 +121,7 @@ contract SOBYVault {
 
     function deposit(uint256 amount) external nonReentrant {
         require(amount > 0, "SOBY_VAULT: ZERO_AMOUNT");
-        _safeTransferFrom(address(collateralToken), msg.sender, address(this), amount);
+        _safeCollateralTransferFrom(msg.sender, amount);
         positions[msg.sender].collateral += amount;
         emit Deposited(msg.sender, amount);
     }
@@ -146,7 +146,7 @@ contract SOBYVault {
 
         // Set before external token calls; a revert rolls this state change back atomically.
         bootstrapUsed = true;
-        _safeTransferFrom(address(collateralToken), msg.sender, address(this), collateralAmount);
+        _safeCollateralTransferFrom(msg.sender, collateralAmount);
         positions[recipient].collateral += collateralAmount;
         positions[recipient].debt += susdAmount;
         totalDebt += susdAmount;
@@ -307,6 +307,16 @@ contract SOBYVault {
         badDebtByAccount[account] = recordedBadDebt - reduction;
         totalBadDebt -= reduction;
         emit BadDebtReduced(account, reduction, totalBadDebt);
+    }
+
+    function _safeCollateralTransferFrom(address from, uint256 amount) private {
+        uint256 balanceBefore = collateralToken.balanceOf(address(this));
+        _safeTransferFrom(address(collateralToken), from, address(this), amount);
+        uint256 balanceAfter = collateralToken.balanceOf(address(this));
+        require(
+            balanceAfter >= balanceBefore && balanceAfter - balanceBefore == amount,
+            "SOBY_VAULT: COLLATERAL_AMOUNT_MISMATCH"
+        );
     }
 
     function _safeTransfer(address token, address to, uint256 amount) private {
