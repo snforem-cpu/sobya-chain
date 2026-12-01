@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071326"><title>SOBYA USD · Wallet Deployment</title>
+<style>
+:root{color-scheme:dark;--bg:#061225;--panel:#102541;--line:#294362;--text:#f2f6ff;--muted:#a9bad4;--cyan:#66e0e8;--gold:#e8c77b;--red:#ff9d9d;--green:#9ce7bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#173967,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:760px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0 18px}.brand{font-weight:900;letter-spacing:.16em;color:inherit;text-decoration:none}.brand small{display:block;font-size:10px;color:var(--muted);letter-spacing:.12em}.panel{background:linear-gradient(145deg,#102541,#0b1b30);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}.btn{border:0;background:linear-gradient(110deg,#397fe0,#4aa8d8);color:#061225;padding:13px 16px;border-radius:11px;font-weight:800;width:100%;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#173454;color:white;border:1px solid var(--line)}.muted{color:var(--muted);font-size:13px}.warn{color:var(--gold)}.danger{color:var(--red)}.good{color:var(--green)}.status{padding:12px;border-radius:10px;background:#07182b;border:1px solid var(--line);margin:12px 0;overflow-wrap:anywhere}.item{padding:11px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.label{font-size:12px;color:var(--muted)}.value{overflow-wrap:anywhere;font:12px ui-monospace,monospace}.step{font-weight:800;color:var(--cyan)}h1{font-size:30px;line-height:1.15;margin:14px 0 8px}a{color:var(--cyan)}input{width:100%;padding:12px;background:#07182b;color:var(--text);border:1px solid var(--line);border-radius:9px;font:12px ui-monospace,monospace}.foot{text-align:center;color:var(--muted);font-size:12px;margin:25px 0}button+button{margin-top:8px}.small{font-size:12px}
+</style>
+<script async src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+</head>
+<body><main class="wrap">
+<header class="top"><a class="brand" href="../">SOBYA<small>SOBYA USD · SECURE WALLET FLOW</small></a><button class="btn secondary" style="width:auto" id="connect">Connect MetaMask</button></header>
+<h1>SOBYA USD deployment</h1>
+<p class="muted">Connect your wallet, review each operation, and approve every transaction inside MetaMask. This page never asks for a private key or recovery phrase. It stores transaction hashes and deployment addresses locally in this browser so you can recover after an interrupted session.</p>
+<div class="status" id="connectStatus">Loading verified SUSD build artifacts…</div>
+<section class="panel">
+<div class="item"><div class="label">Connected wallet</div><div class="value" id="wallet">Not connected</div></div>
+<div class="item"><div class="label">Network</div><div class="value" id="network">Not checked</div></div>
+<div class="item"><div class="label">Native SOBY balance</div><div class="value" id="balance">—</div></div>
+<div class="item"><div class="label">Verified source commit</div><div class="value" id="commit">Loading…</div></div>
+<div class="item"><div class="label">Build integrity</div><div class="value" id="build">Not checked</div></div>
+<div class="item"><div class="label">Transaction / gas status</div><div class="value" id="gas">Waiting for wallet connection</div></div>
+</section>
+<section class="panel">
+<strong class="step">Stage 1 · Deploy SUSD infrastructure</strong>
+<p class="muted">Deploys SUSD, creates the WSOBY/SUSD pair in the existing SOBYA Factory, deploys the market oracle, valuation and vault, then binds the SUSD token to its vault. Each deployment or contract call opens a separate MetaMask approval.</p>
+<div class="item"><div class="label">Existing SOBYA contracts</div><div class="value">WSOBY: 0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c</div><div class="value">Factory: 0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e</div><div class="value">TWAP Oracle: 0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4</div><div class="value">Router: 0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D</div></div>
+<button class="btn" id="deployCore" disabled>Deploy SUSD contracts</button>
+<div class="status" id="coreStatus">Connect MetaMask to SOBYA Mainnet and verify the build first.</div>
+<div id="coreResults"></div>
+</section>
+<section class="panel">
+<strong class="step">Stage 2 · Bootstrap issuance</strong>
+<p class="muted">Wraps 7,000,000 native SOBY into WSOBY, approves the vault, and issues 70,000 SUSD to the connected wallet against that collateral. This is a one-time operation and cannot be repeated.</p>
+<button class="btn" id="bootstrap" disabled>Start 7M SOBY / 70K SUSD bootstrap</button>
+<div class="status" id="bootstrapStatus">Complete Stage 1 first.</div>
+</section>
+<section class="panel">
+<strong class="step">Stage 3 · Seed SOBY/SUSD liquidity</strong>
+<p class="muted">Wraps another 700,000 SOBY and adds exactly 700,000 WSOBY + 70,000 SUSD to the new pair, with zero slippage tolerance. The remaining 300,000 SOBY stays outside the pool as the separate reserve.</p>
+<button class="btn" id="seed" disabled>Add initial 700K / 70K liquidity</button>
+<div class="status" id="seedStatus">Complete Stage 2 first.</div>
+</section>
+<section class="panel">
+<strong>Recover and inspect a transaction</strong>
+<p class="muted">Enter any transaction hash from this wallet. This read-only check retrieves the transaction, receipt, status, sender, recipient, contract address (if deployment), gas used, and block number. It never sends a transaction.</p>
+<input id="txHash" placeholder="0x transaction hash" spellcheck="false" autocomplete="off">
+<button class="btn secondary" id="recover">Inspect transaction</button>
+<div class="status" id="recoverStatus">No transaction checked yet.</div>
+<div id="recoverDetails"></div>
+</section>
+<section class="panel">
+<strong>Deployment record</strong>
+<p class="muted">Addresses and transaction hashes recorded by this browser for the connected wallet.</p>
+<div id="records" class="status">No deployments recorded yet.</div>
+</section>
+<p class="foot"><a href="../">Back to SOBYA DEX</a> · <a href="../../">Official SOBYA website</a></p>
+</main>
+<script type="module">
+const CHAIN=357812033857, CHAIN_HEX="0x534f425941", RPC="https://sobya-evm-rpc.nodesafe-dapp.xyz";
+const ADDR={wsoby:"0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c",factory:"0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e",twap:"0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4",router:"0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D"};
+const AMOUNTS={collateral:7000000n*10n**18n,mint:70000n*10n**18n,poolWsoby:700000n*10n**18n,poolSusd:70000n*10n**18n,globalCap:100000n*10n**18n,bootstrapCap:100000n*10n**18n,minWsoby:350000n*10n**18n,minSusd:35000n*10n**18n};
+const $=id=>document.getElementById(id);
+let walletProvider,provider,signer,account,bundle,ready=false,busy=false,evmClient=null,store={};
+const names=["SUSD","SOBYMarketOracle","SOBYCompositeValuation","SOBYVault"];
+const say=(id,msg)=>$(id).textContent=msg;
+const short=e=>e?.shortMessage||e?.reason||e?.message||String(e);
+const fmt=x=>ethers.formatEther(x)+" SOBY";
+async function sha256(s){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s.toLowerCase()));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function key(){return "sobya.susd.walletflow."+CHAIN+"."+account.toLowerCase()}
+function loadStore(){try{store=JSON.parse(localStorage.getItem(key())||"{}")}catch(_){store={}}store.addresses||={};store.txs||={};store.steps||={}}
+function save(){localStorage.setItem(key(),JSON.stringify(store));renderRecords()}
+function renderRecords(){const rows=[];for(const [n,a] of Object.entries(store.addresses||{}))rows.push(n+": "+a);for(const [n,h] of Object.entries(store.txs||{}))rows.push(n+" tx: "+h);$("records").textContent=rows.length?rows.join("\n"):"No deployments recorded yet."}
+function row(parent,title,detail){const d=document.createElement("div");d.className="item";const l=document.createElement("div");l.className="label";l.textContent=title;const v=document.createElement("div");v.className="value";v.textContent=detail;d.append(l,v);parent.append(d)}
+async function loadBuild(){
+ const res=await fetch("../deploy/artifacts.json",{cache:"no-store"});if(!res.ok)throw Error("SUSD build artifacts are not published yet.");
+ bundle=await res.json();if(bundle.schemaVersion!==1||bundle.chainId!==CHAIN||!/^([0-9a-f]{40})$/i.test(bundle.sourceCommit||""))throw Error("Invalid build manifest or chain ID.");
+ for(const n of ["WSOBY","SobyaV2Factory","SobyaV2Oracle","SobyaV2Router",...names]){const c=bundle.contracts?.[n];if(!c||!Array.isArray(c.abi)||!/^0x[0-9a-f]+$/i.test(c.bytecode||"")||await sha256(c.bytecode)!==c.bytecodeSha256)throw Error("Missing or invalid verified artifact: "+n)}
+ $("commit").textContent=bundle.sourceCommit;$("build").textContent="9 contract artifacts · SHA-256 bytecode checks passed · "+bundle.compiler;
+}
+async function connect(){
+ $("connect").disabled=true;ready=false;
+ try{
+  if(evmClient){await evmClient.connect({chainIds:[CHAIN_HEX],forceRequest:true});walletProvider=evmClient.getProvider();let a=evmClient.getAccount?.();if(typeof a==="string"&&/^0x[a-fA-F0-9]{40}$/.test(a))account=a}
+  if(!walletProvider){if(!window.ethereum)throw Error("MetaMask was not detected. Open this page in MetaMask or use MetaMask Connect.");walletProvider=window.ethereum}
+  if(!account){const ac=await walletProvider.request({method:"eth_requestAccounts"});account=ac?.[0]}
+  if(!account)throw Error("No wallet account was selected.");
+  const chain=parseInt(await walletProvider.request({method:"eth_chainId"}),16);
+  $("wallet").textContent=account;$("network").textContent="Chain ID "+chain;
+  if(chain!==CHAIN){ready=false;say("connectStatus","Connected, but wrong network. Switch MetaMask to SOBYA (357812033857) and reconnect.");return}
+  provider=new ethers.BrowserProvider(walletProvider);signer=await provider.getSigner();
+  const bal=await provider.getBalance(account);$("balance").textContent=fmt(bal);
+  loadStore();renderRecords();
+  await validateExistingDex();
+  ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
+  $("deployCore").disabled=false;$("bootstrap").disabled=!!store.steps.bootstrap;$("seed").disabled=!!store.steps.seed;
+  say("coreStatus",store.steps.core?"SUSD infrastructure deployment recorded.":"Ready for Stage 1.");
+  say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":"Waiting for Stage 1.");
+  say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":"Waiting for Stage 2.");
+ }catch(e){ready=false;say("connectStatus","Connection/preflight failed: "+short(e)+". No transaction was sent.");}
+ finally{$("connect").disabled=false}
+}
+async function validateExistingDex(){
+ const providerCode=await Promise.all(Object.values(ADDR).map(a=>provider.getCode(a)));
+ if(providerCode.some(c=>c==="0x"))throw Error("An existing DEX contract has no bytecode at its configured address.");
+ const factory=new ethers.Contract(ADDR.factory,bundle.contracts.SobyaV2Factory.abi,provider);
+ const oracle=new ethers.Contract(ADDR.twap,bundle.contracts.SobyaV2Oracle.abi,provider);
+ const router=new ethers.Contract(ADDR.router,bundle.contracts.SobyaV2Router.abi,provider);
+ const [of,rf,rw]=await Promise.all([oracle.factory(),router.factory(),router.wrappedSoby()]);
+ if(of.toLowerCase()!==ADDR.factory.toLowerCase()||rf.toLowerCase()!==ADDR.factory.toLowerCase()||rw.toLowerCase()!==ADDR.wsoby.toLowerCase())throw Error("Existing Oracle/Router constructor links do not match the configured Factory/WSOBY.");
+}
+async function submit(label,tx){
+ if(!tx?.hash)throw Error(label+": wallet did not return a transaction hash.");
+ store.txs[label]=tx.hash;save();$("gas").textContent=label+" submitted · "+tx.hash+" · waiting for confirmation in SOBYA Mainnet.";
+ say("coreStatus",label+" submitted. Approve in MetaMask and wait for confirmation.");
+ let receipt;try{receipt=await tx.wait()}catch(e){throw Error(label+" is pending or receipt lookup failed. Saved hash: "+tx.hash+". Inspect it below; do not repeat this operation. "+short(e))}
+ if(!receipt)throw Error(label+" receipt unavailable. Saved hash: "+tx.hash+". Do not repeat.");
+ if(Number(receipt.status)!==1)throw Error(label+" failed on-chain. Transaction: "+tx.hash);
+ $("gas").textContent=label+" confirmed in block "+receipt.blockNumber+" · gas used "+receipt.gasUsed.toString();
+ return receipt;
+}
+async function deployContract(name,args,label){
+ const existing=store.addresses[name];if(existing){const code=await provider.getCode(existing);if(code!=="0x")return existing;throw Error(name+" address is saved but has no code. Inspect its transaction before retrying.")}
+ const a=bundle.contracts[name],factory=new ethers.ContractFactory(a.abi,a.bytecode,signer);
+ $("gas").textContent="Estimating "+name+" deployment. MetaMask will show the final gas and fee.";
+ const contract=await factory.deploy(...args);
+ const tx=contract.deploymentTransaction();const hash=tx.hash;store.txs[label]=hash;save();
+ say("coreStatus",name+" deployment requested. Confirm this transaction in MetaMask.");
+ let receipt;try{receipt=await tx.wait()}catch(e){throw Error(name+" transaction submitted; saved hash "+hash+". Inspect it before continuing. "+short(e))}
+ if(!receipt||Number(receipt.status)!==1||!receipt.contractAddress)throw Error(name+" deployment receipt did not confirm success. Hash: "+hash);
+ store.addresses[name]=receipt.contractAddress;save();
+ const code=await provider.getCode(receipt.contractAddress);if(code==="0x")throw Error(name+" receipt succeeded but runtime bytecode is not visible yet. Do not redeploy.");
+ row($("coreResults"),name,"Address: "+receipt.contractAddress+" · Tx: "+hash);
+ $("gas").textContent=name+" deployed · block "+receipt.blockNumber+" · gas "+receipt.gasUsed;
+ return receipt.contractAddress;
+}
+async function runCore(){
+ if(!ready||busy)return;busy=true;$("deployCore").disabled=true;$("bootstrap").disabled=true;$("seed").disabled=true;
+ try{
+  const susd=await deployContract("SUSD",[],"Deploy SUSD");
+  const factory=new ethers.Contract(ADDR.factory,bundle.contracts.SobyaV2Factory.abi,signer);
+  let pair=await factory.getPair(ADDR.wsoby,susd);
+  if(pair===ethers.ZeroAddress){
+   const tx=await factory.createPair(ADDR.wsoby,susd);await submit("Create WSOBY/SUSD pair",tx);
+   pair=await factory.getPair(ADDR.wsoby,susd);
+  }
+  if(pair===ethers.ZeroAddress)throw Error("Factory did not return the new pair address.");
+  store.addresses.Pair=pair;save();row($("coreResults"),"WSOBY/SUSD Pair","Address: "+pair);
+  const market=await deployContract("SOBYMarketOracle",[pair,ADDR.twap,ADDR.wsoby,susd,AMOUNTS.minWsoby,AMOUNTS.minSusd],"Deploy SUSD Market Oracle");
+  const valuation=await deployContract("SOBYCompositeValuation",[market],"Deploy SUSD Valuation");
+  const vault=await deployContract("SOBYVault",[ADDR.wsoby,susd,valuation,1000,30000,500,AMOUNTS.globalCap,AMOUNTS.bootstrapCap],"Deploy SUSD Vault");
+  const token=new ethers.Contract(susd,bundle.contracts.SUSD.abi,signer);
+  if((await token.vault())===ethers.ZeroAddress){const tx=await token.configureVault(vault);await submit("Configure SUSD Vault",tx)}
+  const bound=await token.vault();if(bound.toLowerCase()!==vault.toLowerCase())throw Error("SUSD vault binding verification failed.");
+  store.steps.core=true;save();say("coreStatus","Stage 1 complete. All five contract addresses and SUSD vault binding are recorded and verified.");
+  $("bootstrap").disabled=false;
+ }catch(e){say("coreStatus","Stopped: "+short(e)+". Earlier confirmed addresses and hashes are saved; reconnect and resume without redeploying confirmed contracts.")}
+ finally{busy=false;$("deployCore").disabled=!ready||!!store.steps.core;$("bootstrap").disabled=!ready||!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+}
+async function runBootstrap(){
+ if(!ready||busy||!store.steps.core)return;busy=true;$("bootstrap").disabled=true;$("seed").disabled=true;
+ try{
+  const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,signer);
+  const susd=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,signer);
+  const vault=new ethers.Contract(store.addresses.SOBYVault,bundle.contracts.SOBYVault.abi,signer);
+  if(await vault.bootstrapUsed())throw Error("Vault reports bootstrapUsed=true. This one-time issuance has already been consumed.");
+  if((await provider.getBalance(account))<AMOUNTS.collateral)throw Error("Wallet native SOBY balance is below 7,000,000 SOBY plus gas.");
+  if((await wsoby.balanceOf(account))<AMOUNTS.collateral){const tx=await wsoby.deposit({value:AMOUNTS.collateral});await submit("Wrap 7M SOBY collateral",tx)}
+  if((await wsoby.allowance(account,store.addresses.SOBYVault))<AMOUNTS.collateral){const tx=await wsoby.approve(store.addresses.SOBYVault,AMOUNTS.collateral);await submit("Approve 7M WSOBY collateral",tx)}
+  if(!(await vault.bootstrapUsed())){
+   const tx=await vault.bootstrapIssue(AMOUNTS.collateral,AMOUNTS.mint,account);await submit("Issue 70K SUSD bootstrap",tx)
+  }
+  if((await susd.balanceOf(account))<AMOUNTS.poolSusd)throw Error("Bootstrap completed, but wallet SUSD balance is below the 70,000 required for pool seed.");
+  store.steps.bootstrap=true;save();say("bootstrapStatus","Bootstrap confirmed: 7,000,000 WSOBY collateral and 70,000 SUSD debt/issuance recorded.");
+  $("seed").disabled=false;
+ }catch(e){say("bootstrapStatus","Stopped: "+short(e)+". Completed transaction hashes are saved. Inspect pending hashes before retrying.")}
+ finally{busy=false;$("bootstrap").disabled=!ready||!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+}
+async function runSeed(){
+ if(!ready||busy||!store.steps.bootstrap)return;busy=true;$("seed").disabled=true;
+ try{
+  const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,signer);
+  const susd=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,signer);
+  const router=new ethers.Contract(ADDR.router,bundle.contracts.SobyaV2Router.abi,signer);
+  const pair=store.addresses.Pair;
+  const pairContract=new ethers.Contract(pair,["function getReserves() view returns(uint112,uint112,uint32)"],provider);
+  const reserves=await pairContract.getReserves();if(reserves[0]!==0n||reserves[1]!==0n)throw Error("Pool is not empty. Refusing to add the bootstrap seed twice.");
+  if((await provider.getBalance(account))<AMOUNTS.poolWsoby)throw Error("Wallet native SOBY balance is below 700,000 SOBY plus gas.");
+  if((await wsoby.balanceOf(account))<AMOUNTS.poolWsoby){const tx=await wsoby.deposit({value:AMOUNTS.poolWsoby});await submit("Wrap 700K SOBY pool seed",tx)}
+  if((await wsoby.allowance(account,ADDR.router))<AMOUNTS.poolWsoby){const tx=await wsoby.approve(ADDR.router,AMOUNTS.poolWsoby);await submit("Approve 700K WSOBY for Router",tx)}
+  if((await susd.allowance(account,ADDR.router))<AMOUNTS.poolSusd){const tx=await susd.approve(ADDR.router,AMOUNTS.poolSusd);await submit("Approve 70K SUSD for Router",tx)}
+  const tx=await router.addLiquidity(ADDR.wsoby,store.addresses.SUSD,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,account,Math.floor(Date.now()/1000)+900);
+  const receipt=await submit("Add initial WSOBY/SUSD liquidity",tx);
+  const after=await pairContract.getReserves();if(after[0]===0n||after[1]===0n)throw Error("Liquidity transaction succeeded but pair reserves are not visible yet. Inspect the receipt; do not repeat.");
+  store.steps.seed=true;save();say("seedStatus","Liquidity transaction confirmed in block "+receipt.blockNumber+". Pair reserves are non-zero; inspect the pair and LP receipt on the explorer.");
+ }catch(e){say("seedStatus","Stopped: "+short(e)+". Saved transaction hashes protect against duplicate operations; inspect before retrying.")}
+ finally{busy=false;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+}
+async function recover(){
+ const hash=$("txHash").value.trim();$("recoverDetails").replaceChildren();say("recoverStatus","Read-only lookup in progress…");
+ if(!ready){say("recoverStatus","Connect MetaMask to SOBYA Mainnet first.");return}
+ if(!/^0x[a-fA-F0-9]{64}$/.test(hash)){say("recoverStatus","Enter a valid 32-byte transaction hash.");return}
+ try{
+  const [tx,receipt]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)]);
+  if(!tx&&!receipt)throw Error("Transaction not found by the connected SOBYA RPC.");
+  if(tx){row($("recoverDetails"),"Transaction sender",tx.from);row($("recoverDetails"),"Transaction target",tx.to||"Contract creation");row($("recoverDetails"),"Nonce / value",tx.nonce+" / "+ethers.formatEther(tx.value)+" SOBY");row($("recoverDetails"),"Input selector",tx.data?.slice(0,10)||"Unavailable");}
+  if(receipt){row($("recoverDetails"),"Receipt status",Number(receipt.status)===1?"SUCCESS":"FAILED");row($("recoverDetails"),"Block / gas used",receipt.blockNumber+" / "+receipt.gasUsed.toString());row($("recoverDetails"),"Contract created",receipt.contractAddress||"No contract creation in this transaction");row($("recoverDetails"),"Effective gas price",receipt.gasPrice?ethers.formatUnits(receipt.gasPrice,"gwei")+" gwei":"Unavailable");}
+  else row($("recoverDetails"),"Confirmation","Pending / not yet mined");
+  row($("recoverDetails"),"Transaction hash",hash);
+  say("recoverStatus",receipt?(Number(receipt.status)===1?"Transaction confirmed successfully.":"Transaction was mined and failed."):"Transaction exists but has no receipt yet.");
+ }catch(e){say("recoverStatus","Read-only lookup failed: "+short(e))}
+}
+$("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);
+(async()=>{try{await loadBuild();say("connectStatus","Verified SUSD artifacts loaded. Connect MetaMask to continue.")}catch(e){say("connectStatus","Build unavailable: "+short(e)+". Deployment remains disabled.")}})();
+(async()=>{try{const m=await import("https://esm.sh/@metamask/connect-evm@2.1.1?bundle");evmClient=await m.createEVMClient({dapp:{name:"SOBYA USD",url:location.href,iconUrl:new URL("../../assets/logo/sobya-coin-128.png",location.href).href},api:{supportedNetworks:{[CHAIN_HEX]:RPC}},analytics:{enabled:false}})}catch(e){console.warn("MetaMask Connect init failed; injected provider fallback remains available.",e)}})();
+if(window.ethereum?.on){window.ethereum.on("chainChanged",()=>location.reload());window.ethereum.on("accountsChanged",()=>location.reload())}
+</script></body></html>
