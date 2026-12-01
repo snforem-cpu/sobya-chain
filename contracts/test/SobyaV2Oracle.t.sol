@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import "../src/SobyaV2Factory.sol";
 import "../src/SobyaV2Pair.sol";
 import "../src/SobyaV2Oracle.sol";
+import "../src/SOBYMarketOracle.sol";
 
 interface VmOracle {
     function warp(uint256) external;
@@ -11,6 +12,7 @@ interface VmOracle {
 
 contract OracleMockToken {
     mapping(address => uint256) public balanceOf;
+    function decimals() external pure returns (uint8) { return 18; }
     function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
     function burn(address from, uint256 amount) external {
         require(balanceOf[from] >= amount, "MOCK: BALANCE");
@@ -141,6 +143,61 @@ contract SobyaV2OracleTest {
             abi.encodeCall(oracle.update, (address(pair)))
         );
         require(!updateSucceeded, "EMPTY_POOL_NEW_OBSERVATION_ACCEPTED");
+    }
+
+    /// @dev Demonstrates that a manipulated reserve ratio contributes to the live TWAP
+    ///      for the time it persists. This is an oracle-behavior regression, not an attack-cost proof.
+    function testSustainedSpotManipulationMovesThirtyMinuteTwap() public {
+        oracle.update(address(pair));
+        vm.warp(block.timestamp + 15 minutes);
+
+        address token0 = pair.token0();
+        OracleMockToken input = token0 == address(tokenA) ? tokenA : tokenB;
+        // Move the spot ratio by swapping token0 into the pool and taking token1 out.
+        input.transfer(address(pair), 10 ether);
+        pair.swap(0, 9 ether, address(this));
+
+        vm.warp(block.timestamp + 15 minutes);
+        (uint256 averagePrice, uint32 elapsed) =
+            oracle.consultPriceX112(address(pair), token0);
+        require(elapsed == 30 minutes, "MANIPULATION_WINDOW");
+        // The first 15 minutes were at 1:1; the next 15 minutes accrued at 91/110.
+        // A sustained reserve distortion therefore moves the 30-minute average materially.
+        require(averagePrice < (2 ** 112) * 95 / 100, "SUSTAINED_MOVE_NOT_REFLECTED");
+        require(averagePrice > (2 ** 112) * 90 / 100, "TWAP_MOVE_OUT_OF_EXPECTED_RANGE");
+    }
+
+    /// @dev Confirms that current reserve floors stop valuation after LP-side depth collapses,
+    ///      and that a fresh observation window is required after depth is restored.
+    function testMarketOracleFailsClosedBelowReserveFloorAndRecoversAfterFreshWindow() public {
+        address soby = pair.token0();
+        address susd = pair.token1();
+        SOBYMarketOracle market = new SOBYMarketOracle(
+            address(pair), address(oracle), soby, susd, 50 ether, 50 ether
+        );
+
+        oracle.update(address(pair));
+        vm.warp(block.timestamp + 30 minutes);
+        (uint256 initialPrice, uint32 initialElapsed) = market.sobyInSUSD();
+        require(initialPrice == 1 ether && initialElapsed == 30 minutes, "INITIAL_MARKET_PRICE");
+
+        OracleMockToken thinner = soby == address(tokenA) ? tokenA : tokenB;
+        thinner.burn(address(pair), 60 ether);
+        pair.sync();
+
+        (bool thinPoolAccepted,) = address(market).staticcall(
+            abi.encodeCall(market.sobyInSUSD, ())
+        );
+        require(!thinPoolAccepted, "THIN_POOL_VALUATION_ACCEPTED");
+
+        // Restore depth, checkpoint a new window, and require a complete fresh period.
+        thinner.mint(address(pair), 60 ether);
+        pair.sync();
+        oracle.update(address(pair));
+        vm.warp(block.timestamp + 30 minutes);
+        (uint256 recoveredPrice, uint32 recoveredElapsed) = market.sobyInSUSD();
+        require(recoveredPrice > 0, "MARKET_DID_NOT_RECOVER");
+        require(recoveredElapsed == 30 minutes, "RECOVERY_WINDOW_NOT_FRESH");
     }
 
     function testRejectsInvalidToken() public {
