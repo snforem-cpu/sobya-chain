@@ -87,7 +87,7 @@ jobs:
       - name: Run SUSD read-only mainnet preflight for the configured admin wallet
         env:
           SOBYA_RPC: https://sobya-evm-rpc.nodesafe-dapp.xyz
-          SUSD_ADMIN_ADDRESS: 0x15f94a243Ed60536Db51aA993A67d3F2Ea03f60f
+          SUSD_ADMIN_ADDRESS: ${{ secrets.SUSD_ADMIN_ADDRESS }}
         run: bash contracts/script/susd-preflight.sh
       - name: Simulate deployment and contract wiring on disposable SOBYA mainnet fork
         working-directory: contracts
