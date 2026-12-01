@@ -32,3 +32,10 @@ The vault caps liquidation to the collateral actually held and to the amount of 
 ## Current status
 
 Source-only and review-only. No contract has been deployed, no SUSD vault binding has been configured, no live SUSD has been minted, and no live DEX setting has been changed. Risk parameters remain test defaults and must be calibrated against actual market depth before any activation.
+
+## Deployment workflow (scripts are release-locked)
+
+- `script/DeploySUSD.s.sol` deploys WSOBY, the SOBYA V2 factory/TWAP/router, SUSD, an empty canonical WSOBY/SUSD pair, the market oracle, valuation adapter, and vault; it configures the SUSD vault exactly once at the end.
+- The deploy script deliberately leaves `DEPLOYMENT_APPROVED = false`. It requires `SUSD_GLOBAL_DEBT_CAP`, `SUSD_MIN_WSOBY_RESERVE`, and `SUSD_MIN_SUSD_RESERVE` from the local Foundry environment. Reserve thresholds are raw 18-decimal token units and must be selected from a reviewed liquidity plan.
+- `script/BootstrapSUSD.s.sol` is a separate operator action. It wraps native SOBY into WSOBY, approves the vault, and invokes the one-time bootstrap for a chosen recipient. It requires `WSOBY_ADDRESS`, `SUSD_VAULT_ADDRESS`, `SUSD_ADMIN_ADDRESS`, `SUSD_BOOTSTRAP_RECIPIENT`, `SUSD_BOOTSTRAP_WSOBY_AMOUNT`, and `SUSD_BOOTSTRAP_MINT_AMOUNT`. The Foundry broadcast signer is explicitly set to the configured admin address.
+- Neither script adds liquidity, opens public borrowing, or changes the DEX frontend lock. Do not enable either release path until contract review, exact addresses, reserve thresholds, and a separate operational approval are complete.
