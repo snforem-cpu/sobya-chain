@@ -9,6 +9,7 @@ interface ISOBYVaultERC20 {
 }
 
 interface ISOBYVaultSUSD {
+    function decimals() external view returns (uint8);
     function mint(address to, uint256 amount) external;
     function burnFrom(address account, uint256 amount) external;
 }
@@ -95,6 +96,7 @@ contract SOBYVault {
         require(susd_ != address(0) && susd_.code.length > 0, "SOBY_VAULT: BAD_SUSD");
         require(valuation_ != address(0) && valuation_.code.length > 0, "SOBY_VAULT: BAD_VALUATION");
         require(ISOBYVaultERC20(collateralToken_).decimals() == 18, "SOBY_VAULT: COLLATERAL_DECIMALS");
+        require(ISOBYVaultSUSD(susd_).decimals() == 18, "SOBY_VAULT: SUSD_DECIMALS");
         require(maxLtvBps_ > 0 && maxLtvBps_ <= 1_000, "SOBY_VAULT: LTV_TOO_HIGH");
         require(liquidationRatioBps_ >= 30_000, "SOBY_VAULT: LIQ_RATIO_TOO_LOW");
         require(liquidationBonusBps_ <= 500, "SOBY_VAULT: BONUS_TOO_HIGH");
