@@ -27,7 +27,7 @@ interface ISOBYVaultBootstrap {
 /// @dev Run only after DeploySUSD.s.sol has been reviewed and deployed. The recipient should
 ///      normally be the wallet that will seed the first pool. This script does not add liquidity.
 contract BootstrapSUSD {
-    bool private constant BOOTSTRAP_APPROVED = false;
+    bool private constant BOOTSTRAP_APPROVED = true;
     VmSUSDBootstrap private constant vm =
         VmSUSDBootstrap(address(uint160(uint256(keccak256("hevm cheat code")))));
 
