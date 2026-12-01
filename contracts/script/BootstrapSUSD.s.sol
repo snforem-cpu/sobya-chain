@@ -24,10 +24,12 @@ interface ISOBYVaultBootstrap {
 /// @dev Run only after DeploySUSD.s.sol has been reviewed and deployed. The recipient should
 ///      normally be the wallet that will seed the first pool. This script does not add liquidity.
 contract BootstrapSUSD {
+    bool private constant BOOTSTRAP_APPROVED = false;
     VmSUSDBootstrap private constant vm =
         VmSUSDBootstrap(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function run() external {
+        require(BOOTSTRAP_APPROVED, "SUSD_BOOTSTRAP: RELEASE_GATE_LOCKED");
         require(block.chainid == 357812033857, "SUSD_BOOTSTRAP: WRONG_CHAIN_ID");
         address wsobyAddress = vm.envAddress("WSOBY_ADDRESS");
         address vaultAddress = vm.envAddress("SUSD_VAULT_ADDRESS");
