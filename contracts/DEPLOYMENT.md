@@ -159,6 +159,14 @@ export SUSD_BOOTSTRAP_WSOBY_AMOUNT='7000000000000000000000000'
 export SUSD_BOOTSTRAP_MINT_AMOUNT='70000000000000000000000'
 ```
 
+**Automated read-only check:** after exporting the RPC, wallet and contract-address variables above, run this from the repository root:
+
+```sh
+bash contracts/script/susd-preflight.sh
+```
+
+The script checks the live chain ID, latest block, wallet's native SOBY balance, bytecode at the four configured DEX addresses, WSOBY decimals, and the Oracle/Router contract relationships. It does not read a private key, sign, or broadcast. It must pass before proceeding to any separate deployment review. The wallet address belongs only in your local shell environment; do not commit it to this repository.
+
 **Important funding arithmetic:** bootstrap wraps and locks 7,000,000 native SOBY as WSOBY. The pool seed requires a further 700,000 WSOBY (or native SOBY to wrap separately) plus the 70,000 SUSD minted to the recipient. Therefore plan for at least **7,700,000 SOBY in total**, plus deployment gas and a safety margin, if the same wallet funds both collateral and pool. The additional 300,000 SOBY reserve remains outside the pool. Do not count the locked 7m collateral as pool liquidity.
 
 ## Read-only preflight before any release
