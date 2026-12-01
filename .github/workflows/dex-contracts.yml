@@ -41,6 +41,8 @@ jobs:
           const susdDeploy = fs.readFileSync('contracts/script/DeploySUSD.s.sol', 'utf8');
           const susdBootstrap = fs.readFileSync('contracts/script/BootstrapSUSD.s.sol', 'utf8');
           const page = fs.readFileSync('dex/deploy/index.html', 'utf8');
+          const susdPage = fs.readFileSync('dex/susd/index.html', 'utf8');
+          const exporter = fs.readFileSync('contracts/script/export-dex-artifacts.mjs', 'utf8');
           if (!script.includes('DEPLOYMENT_APPROVED = false')) throw new Error('DEX deployment approval gate must remain locked');
           if (!susdDeploy.includes('DEPLOYMENT_APPROVED = true')) throw new Error('Explicitly approved SUSD deployment gate must be open on this release-preparation PR');
           if (!susdBootstrap.includes('BOOTSTRAP_APPROVED = true')) throw new Error('Explicitly approved SUSD bootstrap gate must be open on this release-preparation PR');
@@ -48,7 +50,14 @@ jobs:
           if (!script.includes('SOBYA DEX: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive DEX release-gate revert reason');
           if (!susdDeploy.includes('SUSD: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive SUSD deployment-gate revert reason');
           if (!susdBootstrap.includes('SUSD_BOOTSTRAP: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive SUSD bootstrap-gate revert reason');
-          console.log('Original DEX and mobile deployer remain locked; explicitly approved SUSD deployment and bootstrap gates are open.');
+          for (const marker of ['eth_requestAccounts', 'createPair', 'bootstrapIssue', 'addLiquidity', 'getTransactionReceipt']) {
+            if (!susdPage.includes(marker)) throw new Error('SUSD wallet interface is missing required flow: ' + marker);
+          }
+          for (const name of ['SUSD', 'SOBYMarketOracle', 'SOBYCompositeValuation', 'SOBYVault']) {
+            if (!exporter.includes('"' + name + '"')) throw new Error('SUSD browser artifact export is missing ' + name);
+          }
+          if (susdPage.includes('DEPLOYMENT_LOCKED = true')) throw new Error('SUSD wallet deployment interface must not be hard-locked after explicit approval');
+          console.log('Original DEX and mobile deployer remain locked; approved SUSD wallet deployment and bootstrap flows are present.');
           NODE
       - name: Export and validate mobile deployment artifacts
         run: node contracts/script/export-dex-artifacts.mjs
