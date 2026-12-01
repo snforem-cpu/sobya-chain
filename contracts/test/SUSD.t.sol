@@ -51,6 +51,17 @@ contract SUSDTest {
         require(token.totalSupply() == 1 ether, "BURN_SUPPLY_WRONG");
     }
 
+    function testVaultMustReferenceThisSUSDToken() public {
+        SUSD otherToken = new SUSD();
+        MockVaultForSUSD wrongVault = new MockVaultForSUSD(address(otherToken));
+        SUSD freshToken = new SUSD();
+        (bool ok,) = address(freshToken).call(
+            abi.encodeWithSelector(freshToken.configureVault.selector, address(wrongVault))
+        );
+        require(!ok, "WRONG_TOKEN_VAULT_BOUND");
+        require(freshToken.vault() == address(0), "FAILED_BINDING_CHANGED_STATE");
+    }
+
     function testVaultCannotBeReplaced() public {
         MockVaultForSUSD second = new MockVaultForSUSD(address(token));
         (bool ok,) = address(token).call(
