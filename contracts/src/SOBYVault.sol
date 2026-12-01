@@ -90,7 +90,8 @@ contract SOBYVault {
         uint256 maxLtvBps_,
         uint256 liquidationRatioBps_,
         uint256 liquidationBonusBps_,
-        uint256 globalDebtCap_
+        uint256 globalDebtCap_,
+        uint256 bootstrapDebtCap_
     ) {
         require(collateralToken_ != address(0) && collateralToken_.code.length > 0, "SOBY_VAULT: BAD_COLLATERAL");
         require(susd_ != address(0) && susd_.code.length > 0, "SOBY_VAULT: BAD_SUSD");
@@ -110,8 +111,9 @@ contract SOBYVault {
         liquidationRatioBps = liquidationRatioBps_;
         liquidationBonusBps = liquidationBonusBps_;
         globalDebtCap = globalDebtCap_;
-        bootstrapDebtCap = globalDebtCap_ / 100;
-        require(bootstrapDebtCap > 0, "SOBY_VAULT: BOOTSTRAP_CAP_ZERO");
+        require(bootstrapDebtCap_ > 0, "SOBY_VAULT: BOOTSTRAP_CAP_ZERO");
+        require(bootstrapDebtCap_ <= globalDebtCap_, "SOBY_VAULT: BOOTSTRAP_CAP_EXCEEDS_GLOBAL");
+        bootstrapDebtCap = bootstrapDebtCap_;
     }
 
     function setPaused(bool value) external onlyAdmin {
