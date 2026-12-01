@@ -19,7 +19,7 @@ chain_id="$(cast chain-id --rpc-url "$SOBYA_RPC")"
 [[ "$chain_id" == "$EXPECTED_CHAIN_ID" ]] || { echo "ERROR: expected chain $EXPECTED_CHAIN_ID, received $chain_id" >&2; exit 1; }
 echo "Chain ID: $chain_id (OK)"
 echo "Block: $(cast block-number --rpc-url "$SOBYA_RPC")"
-echo "Admin wallet: $SUSD_ADMIN_ADDRESS"
+echo "Admin wallet: configured (address withheld from logs)"
 echo "Native SOBY balance (wei): $(cast balance "$SUSD_ADMIN_ADDRESS" --rpc-url "$SOBYA_RPC")"
 
 check_code() {
