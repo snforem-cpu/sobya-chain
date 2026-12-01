@@ -16,7 +16,7 @@ interface VmSUSDDeploy {
     function envUint(string calldata name) external returns (uint256);
 }
 
-/// @notice Deploys the SOBYA SUSD foundation and creates an EMPTY SOBY/SUSD pair.
+/// @notice Deploys the SOBYA SUSD foundation and creates an EMPTY WSOBY/SUSD pair.
 /// @dev No liquidity is added and no bootstrap issuance occurs in this script.
 ///      DEPLOYMENT_APPROVED must remain false until explicit release approval.
 contract DeploySUSD {
@@ -24,17 +24,21 @@ contract DeploySUSD {
     VmSUSDDeploy private constant vm =
         VmSUSDDeploy(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    event SUSDDeployment(
-        address indexed wsoby,
-        address indexed susd,
-        address factory,
-        address pair,
-        address twapOracle,
-        address marketOracle,
-        address valuation,
-        address vault,
-        address router
-    );
+    struct DeploymentAddresses {
+        address wsoby;
+        address susd;
+        address factory;
+        address pair;
+        address twapOracle;
+        address marketOracle;
+        address valuation;
+        address vault;
+        address router;
+    }
+
+    event SUSDCoreDeployed(address indexed wsoby, address indexed susd, address indexed vault);
+    event SUSDDexDeployed(address factory, address pair, address twapOracle, address router);
+    event SUSDOracleDeployed(address marketOracle, address valuation);
 
     function run() external {
         require(DEPLOYMENT_APPROVED, "SUSD: RELEASE_GATE_LOCKED");
@@ -47,47 +51,40 @@ contract DeploySUSD {
         require(minWSOBYReserve > 0 && minSUSDReserve > 0, "SUSD: ZERO_ORACLE_DEPTH");
 
         vm.startBroadcast();
+        DeploymentAddresses memory d;
 
-        WSOBY wsoby = new WSOBY();
-        SobyaV2Factory factory = new SobyaV2Factory();
-        SobyaV2Oracle twap = new SobyaV2Oracle(address(factory));
-        SobyaV2Router router = new SobyaV2Router(address(factory), address(wsoby));
-        SUSD susd = new SUSD();
+        d.wsoby = address(new WSOBY());
+        d.factory = address(new SobyaV2Factory());
+        d.twapOracle = address(new SobyaV2Oracle(d.factory));
+        d.router = address(new SobyaV2Router(d.factory, d.wsoby));
+        d.susd = address(new SUSD());
 
-        address pair = factory.createPair(address(wsoby), address(susd));
-        SOBYMarketOracle market = new SOBYMarketOracle(
-            pair,
-            address(twap),
-            address(wsoby),
-            address(susd),
+        d.pair = SobyaV2Factory(d.factory).createPair(d.wsoby, d.susd);
+        d.marketOracle = address(new SOBYMarketOracle(
+            d.pair,
+            d.twapOracle,
+            d.wsoby,
+            d.susd,
             minWSOBYReserve,
             minSUSDReserve
-        );
-        SOBYCompositeValuation valuation = new SOBYCompositeValuation(address(market));
-        SOBYVault vault = new SOBYVault(
-            address(wsoby),
-            address(susd),
-            address(valuation),
+        ));
+        d.valuation = address(new SOBYCompositeValuation(d.marketOracle));
+        d.vault = address(new SOBYVault(
+            d.wsoby,
+            d.susd,
+            d.valuation,
             1_000,
             30_000,
             500,
             globalDebtCap
-        );
+        ));
 
         // One-time binding: only after the vault has been fully constructed.
-        susd.configureVault(address(vault));
+        SUSD(d.susd).configureVault(d.vault);
 
-        emit SUSDDeployment(
-            address(wsoby),
-            address(susd),
-            address(factory),
-            pair,
-            address(twap),
-            address(market),
-            address(valuation),
-            address(vault),
-            address(router)
-        );
+        emit SUSDCoreDeployed(d.wsoby, d.susd, d.vault);
+        emit SUSDDexDeployed(d.factory, d.pair, d.twapOracle, d.router);
+        emit SUSDOracleDeployed(d.marketOracle, d.valuation);
         vm.stopBroadcast();
     }
 }
