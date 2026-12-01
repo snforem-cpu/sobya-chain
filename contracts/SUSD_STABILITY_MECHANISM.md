@@ -130,3 +130,15 @@ The current regression run passed **114 Foundry tests, 0 failed, 0 skipped**. Th
 A further bounded regression, `testMultiIntervalManipulationAndReverseArbitrageAreReflectedInTwap`, now performs two real pair swaps over three 10-minute accrual intervals: a token0-in reserve shock, followed by a reverse token1-in flow representing partial arbitrage recovery. It asserts that the 30-minute TWAP remains below parity while recovering above the first distorted spot ratio. This confirms that the oracle averages the time spent at each reserve state; it does not model a rational arbitrageur's profit, external markets, gas, attacker financing, or an optimal manipulation strategy.
 
 **Still required before activation:** a fork-based economic campaign with adversarial trades across multiple blocks, realistic arbitrage sizing and incentives enabled and disabled, repeated LP withdrawals/re-additions, observation rollover, price-recovery timing, and a quantified maximum bad-debt/loss budget. The current deterministic reverse swap is a regression fixture, not a competitive-arbitrage simulation. No production reserve thresholds or borrowing cap should be approved until that campaign is reviewed.
+
+
+## 13. Vault market-markdown stress regression
+
+`SOBYVaultMarketStress.t.sol` connects the market valuation returned by the valuation adapter to the vault's actual risk decisions:
+
+- Opens a position with 100 WSOBY collateral and 20 SUSD debt at 2 SUSD/WSOBY (10% LTV).
+- Moves the supplied market valuation to 0.60 SUSD/WSOBY, exactly the 300% liquidation boundary, and verifies liquidation is rejected because the contract uses a strict-below comparison.
+- Moves valuation to 0.59 SUSD/WSOBY (29,500 bps collateral ratio), verifies additional borrowing is rejected, and verifies a real partial liquidation reduces both debt and collateral while preserving aggregate debt accounting.
+- Separately makes the valuation unavailable and verifies borrowing and liquidation fail closed while repayment remains available.
+
+**Scope limitation:** this is a vault integration regression with a deterministic valuation adapter. It proves how the vault reacts when a validated market price changes; it does not prove that a live TWAP will move by these amounts, estimate manipulation capital, model competing arbitrageurs, or establish a safe production LTV/liquidation ratio. Those require fork-based, multi-actor market simulations and measured pool depth. No production risk parameter is approved by this test.
