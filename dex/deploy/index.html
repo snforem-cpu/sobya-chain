@@ -16,10 +16,10 @@
 <h1>Mobile DEX deployment</h1>
 <p class="muted">This page sends deployment transactions directly from your MetaMask wallet. No private key is collected or transmitted. Each contract deployment requires a separate wallet approval.</p>
 <section class="panel">
-<strong class="warn">Independent review and mainnet-fork validation completed</strong>
-<p class="muted">The independent security review is complete and the current SOBYA EVM endpoint passed the read-only RPC preflight and disposable mainnet-fork deployment simulation. Review each transaction and its gas cost in MetaMask before approving.</p>
+<strong class="danger">Mainnet deployment is locked pending independent security audit</strong>
+<p class="muted">Automated tests and a disposable mainnet-fork simulation do not establish production safety. This deployer remains locked until the required oracle, risk, chain-integration, and release checks are documented and explicitly approved. A paid audit is not a development prerequisite.</p>
 <strong class="warn">Mainnet risk notice</strong>
-<p class="muted">Deploying these contracts costs real SOBY and cannot be undone. Independent review and automated validation have been completed, but deployment remains owner-authorized and each transaction must be checked carefully. Do not fund pools with assets you cannot afford to lose.</p>
+<p class="muted">Deploying these contracts costs real SOBY and cannot be undone. Do not deploy until the independent security audit, live-chain integration review, and release approval are complete. Do not fund pools with assets you cannot afford to lose.</p>
 <p class="muted">Never enter or share your Secret Recovery Phrase or private key on this page.</p>
 </section>
 <section class="panel">
@@ -64,7 +64,7 @@ const CHAIN_ID=357812033857;
 const CHAIN_ID_HEX="0x534f425941";
 const RPC="https://sobya-evm-rpc.nodesafe-dapp.xyz";
 const $=id=>document.getElementById(id);
-const DEPLOYMENT_LOCKED = false; // Independent audit completed; current SOBYA mainnet fork integration passed.
+const DEPLOYMENT_LOCKED = true; // Keep locked until oracle, risk, chain-integration and explicit release checks pass.
 let provider,signer,account,bundle,buildReady=false,ready=false,busy=false,evmClient=null,connectError=null,preflightStage="initialization",savedDeployments={},pendingDeployments={};
 const say=m=>$("status").textContent=m;
 const connectSay=m=>$("connectStatus").textContent=m;
@@ -456,7 +456,7 @@ async function verifyMainnetDeployments(){
 async function runDeploy(){
  if(DEPLOYMENT_LOCKED){say("Deployment is locked.");return;}
  if(!ready||busy)return;
- if(!confirm("This will deploy four permanent contracts on SOBYA Mainnet and spend real SOBY on gas. The independent review is complete, but each transaction is permanent. Continue only if you have checked the wallet, network, contract order and gas estimate. Continue?"))return;
+ if(!confirm("This will deploy four permanent contracts on SOBYA Mainnet and spend real SOBY on gas. Required oracle, risk, chain-integration and release checks must pass before any mainnet deployment. Continue only if you have checked the wallet, network, contract order and gas estimate. Continue?"))return;
  busy=true;$("deploy").disabled=true;
  try{
   const obtain=async(name,args,label)=>{

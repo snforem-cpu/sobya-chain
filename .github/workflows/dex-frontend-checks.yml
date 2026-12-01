@@ -41,7 +41,7 @@ jobs:
             throw new Error('Wallet transaction controls must require verified deployment and explicit liquidity/trading gates');
           }
           if (!html.includes('CHAIN_ID=357812033857n')) throw new Error('Wallet chain guard missing');
-          if (!deploy.includes('const DEPLOYMENT_LOCKED = false')) throw new Error('Mobile deployer must be enabled after independent audit and live integration');
+          if (!deploy.includes('const DEPLOYMENT_LOCKED = true')) throw new Error('Mobile deployer must remain locked until independent audit and explicit release approval');
           if (!deploy.includes('if(DEPLOYMENT_LOCKED){')) throw new Error('Mobile deploy handler does not enforce the deployment lock');
           if (!deploy.includes('id="verifyMainnet"') || !deploy.includes('async function verifyMainnetDeployments()')) {
             throw new Error('Read-only mainnet deployment verifier is missing');
@@ -49,5 +49,5 @@ jobs:
           if (!deploy.includes('MAINNET_DEPLOYMENTS')) throw new Error('Recorded mainnet deployment set is missing');
           if (!deploy.includes('Read-only checks passed')) throw new Error('Verifier success report is missing');
           if (!deploy.includes('Deploy SOBYA DEX contracts')) throw new Error('Mobile deploy button label is missing');
-          console.log('PASS: deployed contract addresses are recorded; liquidity is available for owner-directed initialization; public swaps remain safely locked pending funded-pool verification.');
+          console.log('PASS: deployment receipts are recorded; mainnet deployer remains locked pending required oracle, risk, integration and release checks; public swaps remain safely locked pending funded-pool verification.');
           NODE

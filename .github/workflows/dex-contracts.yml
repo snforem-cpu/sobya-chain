@@ -33,16 +33,31 @@ jobs:
       - name: Compile contracts and deployment script
         working-directory: contracts
         run: forge build
-      - name: Verify deployment approval gate is open after independent audit
+      - name: Verify deployment approval gate remains locked pending release approval
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const script = fs.readFileSync('contracts/script/DeploySobyaDex.s.sol', 'utf8');
+          const susdDeploy = fs.readFileSync('contracts/script/DeploySUSD.s.sol', 'utf8');
+          const susdBootstrap = fs.readFileSync('contracts/script/BootstrapSUSD.s.sol', 'utf8');
           const page = fs.readFileSync('dex/deploy/index.html', 'utf8');
-          if (!script.includes('DEPLOYMENT_APPROVED = true')) throw new Error('Deployment approval gate must be explicitly enabled after independent audit');
-          if (!page.includes('const DEPLOYMENT_LOCKED = false')) throw new Error('Mobile deployer must be enabled');
-          if (!script.includes('SOBYA DEX: AUDIT_GATE_LOCKED')) throw new Error('Keep a defensive revert reason if approval is withdrawn');
-          console.log('Independent-audit approval gate and mobile deployer are enabled.');
+          const susdPage = fs.readFileSync('dex/susd/index.html', 'utf8');
+          const exporter = fs.readFileSync('contracts/script/export-dex-artifacts.mjs', 'utf8');
+          if (!script.includes('DEPLOYMENT_APPROVED = false')) throw new Error('DEX deployment approval gate must remain locked');
+          if (!susdDeploy.includes('DEPLOYMENT_APPROVED = true')) throw new Error('Explicitly approved SUSD deployment gate must be open on this release-preparation PR');
+          if (!susdBootstrap.includes('BOOTSTRAP_APPROVED = true')) throw new Error('Explicitly approved SUSD bootstrap gate must be open on this release-preparation PR');
+          if (!page.includes('const DEPLOYMENT_LOCKED = true')) throw new Error('Mobile deployer must remain locked until explicit release approval');
+          if (!script.includes('SOBYA DEX: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive DEX release-gate revert reason');
+          if (!susdDeploy.includes('SUSD: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive SUSD deployment-gate revert reason');
+          if (!susdBootstrap.includes('SUSD_BOOTSTRAP: RELEASE_GATE_LOCKED')) throw new Error('Keep a defensive SUSD bootstrap-gate revert reason');
+          for (const marker of ['eth_requestAccounts', 'createPair', 'bootstrapIssue', 'addLiquidity', 'getTransactionReceipt']) {
+            if (!susdPage.includes(marker)) throw new Error('SUSD wallet interface is missing required flow: ' + marker);
+          }
+          for (const name of ['SUSD', 'SOBYMarketOracle', 'SOBYCompositeValuation', 'SOBYVault']) {
+            if (!exporter.includes('"' + name + '"')) throw new Error('SUSD browser artifact export is missing ' + name);
+          }
+          if (susdPage.includes('DEPLOYMENT_LOCKED = true')) throw new Error('SUSD wallet deployment interface must not be hard-locked after explicit approval');
+          console.log('Original DEX and mobile deployer remain locked; approved SUSD wallet deployment and bootstrap flows are present.');
           NODE
       - name: Export and validate mobile deployment artifacts
         run: node contracts/script/export-dex-artifacts.mjs
@@ -78,14 +93,23 @@ jobs:
           echo "SOBYA EVM chain ID: $CHAIN_ID"
           echo "Latest block: $BLOCK_NUMBER"
           echo "RPC gas price (wei): $GAS_PRICE"
+      - name: Run SUSD read-only mainnet preflight for the configured admin wallet
+        env:
+          SOBYA_RPC: https://sobya-evm-rpc.nodesafe-dapp.xyz
+          SUSD_ADMIN_ADDRESS: ${{ secrets.SUSD_ADMIN_ADDRESS }}
+        run: bash contracts/script/susd-preflight.sh
       - name: Simulate deployment and contract wiring on disposable SOBYA mainnet fork
         working-directory: contracts
         env:
           SOBYA_EVM_RPC_URL: https://sobya-evm-rpc.nodesafe-dapp.xyz
         run: |
-          forge test --fork-url "$SOBYA_EVM_RPC_URL" --match-path test/SobyaMainnetFork.t.sol -vvv
-      - name: Confirm production deployment is enabled for owner-controlled deployment
+          forge test --fork-url "$SOBYA_EVM_RPC_URL" --match-path test/SobyaMainnetFork.t.sol -vvvv
+      - name: Verify approved SUSD release gates while keeping unrelated deployers locked
         run: |
-          grep -F 'DEPLOYMENT_APPROVED = true' contracts/script/DeploySobyaDex.s.sol
-          grep -F 'const DEPLOYMENT_LOCKED = false' dex/deploy/index.html
-          grep -F 'SOBYA DEX: AUDIT_GATE_LOCKED' contracts/script/DeploySobyaDex.s.sol
+          grep -F 'DEPLOYMENT_APPROVED = false' contracts/script/DeploySobyaDex.s.sol
+          grep -F 'const DEPLOYMENT_LOCKED = true' dex/deploy/index.html
+          grep -F 'SOBYA DEX: RELEASE_GATE_LOCKED' contracts/script/DeploySobyaDex.s.sol
+          grep -F 'DEPLOYMENT_APPROVED = true' contracts/script/DeploySUSD.s.sol
+          grep -F 'SUSD: RELEASE_GATE_LOCKED' contracts/script/DeploySUSD.s.sol
+          grep -F 'BOOTSTRAP_APPROVED = true' contracts/script/BootstrapSUSD.s.sol
+          grep -F 'SUSD_BOOTSTRAP: RELEASE_GATE_LOCKED' contracts/script/BootstrapSUSD.s.sol
