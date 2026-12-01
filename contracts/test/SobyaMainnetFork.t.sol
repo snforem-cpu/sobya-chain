@@ -157,8 +157,8 @@ contract SOBYMainnetForkEconomicTest {
         vault.bootstrapIssue(1_000_000 ether, 10_000 ether, address(this));
 
         // Bootstrap collateral and LP inventory are separate, non-overlapping buckets.
-        require(wrapped.transfer(pairAddress, 100_000 ether), "POOL_WSOBY_TRANSFER_FAILED");
-        require(susd.transfer(pairAddress, 100_000 ether), "POOL_SUSD_TRANSFER_FAILED");
+        require(wrapped.transfer(pairAddress, 10_000 ether), "POOL_WSOBY_TRANSFER_FAILED");
+        require(susd.transfer(pairAddress, 10_000 ether), "POOL_SUSD_TRANSFER_FAILED");
         pair.mint(address(this));
         oracle.update(pairAddress);
         vm.warp(block.timestamp + 30 minutes);
