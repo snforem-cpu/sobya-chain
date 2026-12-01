@@ -102,7 +102,7 @@ Owner-led smoke test, beginning with tiny amounts:
 
 # SUSD mainnet release preparation (selected configuration)
 
-This section prepares the SUSD deployment against the **existing verified SOBYA DEX contracts**. It does not deploy anything, unlock the release gates, or authorize a broadcast. The owner signs all transactions locally.
+This section prepares the SUSD deployment against the **existing SOBYA DEX contracts**. The SUSD deployment and one-time bootstrap gates are open on this owner-approved Draft PR; no transaction is authorized or broadcast automatically. The owner signs each transaction locally.
 
 ## Existing SOBYA DEX addresses
 
