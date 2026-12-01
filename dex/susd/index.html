@@ -110,6 +110,7 @@ async function validateExistingDex(){
  const [of,rf,rw]=await Promise.all([oracle.factory(),router.factory(),router.wrappedSoby()]);
  if(of.toLowerCase()!==ADDR.factory.toLowerCase()||rf.toLowerCase()!==ADDR.factory.toLowerCase()||rw.toLowerCase()!==ADDR.wsoby.toLowerCase())throw Error("Existing Oracle/Router constructor links do not match the configured Factory/WSOBY.");
 }
+async function assertFreshAction(label){const old=store.txs?.[label];if(!old)return;const r=await provider.getTransactionReceipt(old);if(!r)throw Error(label+" already has a saved transaction hash ("+old+") with no receipt yet. Inspect it before retrying.");if(Number(r.status)!==1)throw Error(label+" previously failed on-chain ("+old+"). Review that receipt before deciding whether to retry.");throw Error(label+" already has a successful receipt ("+old+"). Refresh wallet state; this operation will not be sent twice.");}
 async function submit(label,tx){
  if(!tx?.hash)throw Error(label+": wallet did not return a transaction hash.");
  store.txs[label]=tx.hash;save();$("gas").textContent=label+" submitted · "+tx.hash+" · waiting for confirmation in SOBYA Mainnet.";
@@ -122,6 +123,7 @@ async function submit(label,tx){
 }
 async function deployContract(name,args,label){
  const existing=store.addresses[name];if(existing){const code=await provider.getCode(existing);if(code!=="0x")return existing;throw Error(name+" address is saved but has no code. Inspect its transaction before retrying.")}
+ const previous=store.txs?.[label];if(previous){const receipt=await provider.getTransactionReceipt(previous);if(!receipt)throw Error(name+" deployment already has a pending transaction: "+previous+". Inspect it before retrying.");if(Number(receipt.status)!==1)throw Error(name+" previous deployment failed: "+previous+". Review the receipt before retrying.");if(!receipt.contractAddress)throw Error(name+" previous deployment receipt has no contract address: "+previous);store.addresses[name]=receipt.contractAddress;save();const code=await provider.getCode(receipt.contractAddress);if(code==="0x")throw Error(name+" receipt succeeded but bytecode is not visible yet. Do not redeploy.");return receipt.contractAddress;}
  const a=bundle.contracts[name],factory=new ethers.ContractFactory(a.abi,a.bytecode,signer);
  $("gas").textContent="Estimating "+name+" deployment. MetaMask will show the final gas and fee.";
  const contract=await factory.deploy(...args);
@@ -142,6 +144,7 @@ async function runCore(){
   const factory=new ethers.Contract(ADDR.factory,bundle.contracts.SobyaV2Factory.abi,signer);
   let pair=await factory.getPair(ADDR.wsoby,susd);
   if(pair===ethers.ZeroAddress){
+   await assertFreshAction("Create WSOBY/SUSD pair");
    const tx=await factory.createPair(ADDR.wsoby,susd);await submit("Create WSOBY/SUSD pair",tx);
    pair=await factory.getPair(ADDR.wsoby,susd);
   }
@@ -166,10 +169,10 @@ async function runBootstrap(){
   const vault=new ethers.Contract(store.addresses.SOBYVault,bundle.contracts.SOBYVault.abi,signer);
   if(await vault.bootstrapUsed())throw Error("Vault reports bootstrapUsed=true. This one-time issuance has already been consumed.");
   if((await provider.getBalance(account))<AMOUNTS.collateral)throw Error("Wallet native SOBY balance is below 7,000,000 SOBY plus gas.");
-  if((await wsoby.balanceOf(account))<AMOUNTS.collateral){const tx=await wsoby.deposit({value:AMOUNTS.collateral});await submit("Wrap 7M SOBY collateral",tx)}
-  if((await wsoby.allowance(account,store.addresses.SOBYVault))<AMOUNTS.collateral){const tx=await wsoby.approve(store.addresses.SOBYVault,AMOUNTS.collateral);await submit("Approve 7M WSOBY collateral",tx)}
+  if((await wsoby.balanceOf(account))<AMOUNTS.collateral){await assertFreshAction("Wrap 7M SOBY collateral");const tx=await wsoby.deposit({value:AMOUNTS.collateral});await submit("Wrap 7M SOBY collateral",tx)}
+  if((await wsoby.allowance(account,store.addresses.SOBYVault))<AMOUNTS.collateral){await assertFreshAction("Approve 7M WSOBY collateral");const tx=await wsoby.approve(store.addresses.SOBYVault,AMOUNTS.collateral);await submit("Approve 7M WSOBY collateral",tx)}
   if(!(await vault.bootstrapUsed())){
-   const tx=await vault.bootstrapIssue(AMOUNTS.collateral,AMOUNTS.mint,account);await submit("Issue 70K SUSD bootstrap",tx)
+   await assertFreshAction("Issue 70K SUSD bootstrap");const tx=await vault.bootstrapIssue(AMOUNTS.collateral,AMOUNTS.mint,account);await submit("Issue 70K SUSD bootstrap",tx)
   }
   if((await susd.balanceOf(account))<AMOUNTS.poolSusd)throw Error("Bootstrap completed, but wallet SUSD balance is below the 70,000 required for pool seed.");
   store.steps.bootstrap=true;save();say("bootstrapStatus","Bootstrap confirmed: 7,000,000 WSOBY collateral and 70,000 SUSD debt/issuance recorded.");
@@ -187,10 +190,10 @@ async function runSeed(){
   const pairContract=new ethers.Contract(pair,["function getReserves() view returns(uint112,uint112,uint32)"],provider);
   const reserves=await pairContract.getReserves();if(reserves[0]!==0n||reserves[1]!==0n)throw Error("Pool is not empty. Refusing to add the bootstrap seed twice.");
   if((await provider.getBalance(account))<AMOUNTS.poolWsoby)throw Error("Wallet native SOBY balance is below 700,000 SOBY plus gas.");
-  if((await wsoby.balanceOf(account))<AMOUNTS.poolWsoby){const tx=await wsoby.deposit({value:AMOUNTS.poolWsoby});await submit("Wrap 700K SOBY pool seed",tx)}
-  if((await wsoby.allowance(account,ADDR.router))<AMOUNTS.poolWsoby){const tx=await wsoby.approve(ADDR.router,AMOUNTS.poolWsoby);await submit("Approve 700K WSOBY for Router",tx)}
-  if((await susd.allowance(account,ADDR.router))<AMOUNTS.poolSusd){const tx=await susd.approve(ADDR.router,AMOUNTS.poolSusd);await submit("Approve 70K SUSD for Router",tx)}
-  const tx=await router.addLiquidity(ADDR.wsoby,store.addresses.SUSD,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,account,Math.floor(Date.now()/1000)+900);
+  if((await wsoby.balanceOf(account))<AMOUNTS.poolWsoby){await assertFreshAction("Wrap 700K SOBY pool seed");const tx=await wsoby.deposit({value:AMOUNTS.poolWsoby});await submit("Wrap 700K SOBY pool seed",tx)}
+  if((await wsoby.allowance(account,ADDR.router))<AMOUNTS.poolWsoby){await assertFreshAction("Approve 700K WSOBY for Router");const tx=await wsoby.approve(ADDR.router,AMOUNTS.poolWsoby);await submit("Approve 700K WSOBY for Router",tx)}
+  if((await susd.allowance(account,ADDR.router))<AMOUNTS.poolSusd){await assertFreshAction("Approve 70K SUSD for Router");const tx=await susd.approve(ADDR.router,AMOUNTS.poolSusd);await submit("Approve 70K SUSD for Router",tx)}
+  await assertFreshAction("Add initial WSOBY/SUSD liquidity");const tx=await router.addLiquidity(ADDR.wsoby,store.addresses.SUSD,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,account,Math.floor(Date.now()/1000)+900);
   const receipt=await submit("Add initial WSOBY/SUSD liquidity",tx);
   const after=await pairContract.getReserves();if(after[0]===0n||after[1]===0n)throw Error("Liquidity transaction succeeded but pair reserves are not visible yet. Inspect the receipt; do not repeat.");
   store.steps.seed=true;save();say("seedStatus","Liquidity transaction confirmed in block "+receipt.blockNumber+". Pair reserves are non-zero; inspect the pair and LP receipt on the explorer.");
