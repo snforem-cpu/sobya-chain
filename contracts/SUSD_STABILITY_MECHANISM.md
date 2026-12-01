@@ -89,3 +89,30 @@ The proposed technical bootstrap target is **up to 100,000 SUSD**, backed by **1
 
 The separate 1,000,000 SOBY/WSOBY pool allocation plus the bootstrap SUSD inventory is only a proposed seed ratio. It does not establish a fair price or USD peg. Minimum reserve thresholds, price impact, TWAP manipulation cost, LP ownership/withdrawal controls, and liquidator sourcing must be evaluated before any seed transaction. Public borrowing and swaps remain locked until those checks pass.
 
+## 10. Initial-pool depth review and TWAP manipulation boundary
+
+The proposed seed of 1,000,000 SOBY and 100,000 SUSD establishes an initial pool ratio only. It is not a fair-value input, not a USD price, and not evidence of safe borrowing capacity.
+
+A constant-product spot-impact regression was added for the proposed seed using the existing router's 0.30% fee model. In that simplified model:
+- A 2,500 SUSD one-sided swap (2.5% of the SUSD reserve) moves the immediate SUSD-per-SOBY spot ratio by at least 5%.
+- A 1,000 SUSD swap (1% of the SUSD reserve) moves the immediate spot ratio by more than 2%.
+
+These are deterministic spot-price calculations, **not** a full TWAP manipulation-cost simulation. They omit block-by-block observation timing, arbitrage competition, gas, external venues, LP withdrawals, and attacker financing. They nevertheless show that the proposed seed is thin relative to even modest SUSD-side trades.
+
+The 30-minute minimum TWAP does not by itself make this pool manipulation-resistant: the permissionless oracle records cumulative pool prices, while the consumer checks only the TWAP age and configured raw reserve floors. A sustained distorted pool price can still influence the TWAP. Reserve floors are necessary circuit breakers, not a security proof.
+
+**Phase-one activation rule:** do not enable borrowing based only on the proposed 1,000,000 / 100,000 seed or one successful 30-minute observation. Before activation, require a separate, reproducible fork/stress test that:
+1. simulates a same-block spot move and sustained manipulation across the full observation window;
+2. tests the smallest attacker trade that breaches the vault's borrowing/LTV decision threshold, with and without arbitrage;
+3. tests LP withdrawal, reserve-floor crossing, stale observations, and observation rollover;
+4. records price deviation, attacker capital temporarily required, fees, and recovery time; and
+5. demonstrates that the configured reserve floors and global debt cap keep worst-case bad debt within a separately approved loss budget.
+
+Do not invent a minimum reserve amount from the 10M SOBY allocation alone. Set `SUSD_MIN_WSOBY_RESERVE` and `SUSD_MIN_SUSD_RESERVE` only after the actual token decimals, initial pair balances, and the above stress results are reviewed.
+
+## 11. Debt ceiling and bootstrap cap are not interchangeable
+
+The current vault derives `bootstrapDebtCap = globalDebtCap / 100`. Therefore, a 100,000 SUSD bootstrap implies a global debt ceiling of at least 10,000,000 SUSD. That would leave up to 9,900,000 SUSD of additional theoretical borrowing capacity after the bootstrap, which is not justified by a 1,000,000 SOBY / 100,000 SUSD seed.
+
+**Do not set the global debt cap to 10,000,000 SUSD merely to permit the 100,000 SUSD bootstrap.** This coupling must be removed or the bootstrap target reduced. Preferred engineering direction: make the one-time bootstrap cap an explicit, independently bounded constructor/deployment parameter, with invariant `0 < bootstrapDebtCap <= globalDebtCap`, and calibrate the global debt cap independently from demonstrated market depth and loss tolerance. Until that separation and calibration are implemented and tested, the 100,000 SUSD bootstrap target is not approved for execution.
+
