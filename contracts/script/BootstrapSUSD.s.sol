@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+interface VmSUSDBootstrap {
+    function startBroadcast() external;
+    function stopBroadcast() external;
+    function envAddress(string calldata name) external returns (address);
+    function envUint(string calldata name) external returns (uint256);
+}
+
+interface IWSOBYBootstrap {
+    function deposit() external payable;
+    function approve(address spender, uint256 amount) external returns (bool);
+}
+
+interface ISOBYVaultBootstrap {
+    function admin() external view returns (address);
+    function bootstrapDebtCap() external view returns (uint256);
+    function bootstrapUsed() external view returns (bool);
+    function bootstrapIssue(uint256 collateralAmount, uint256 susdAmount, address recipient) external;
+}
+
+/// @notice Wraps native SOBY and performs the vault's single capped bootstrap issuance.
+/// @dev Run only after DeploySUSD.s.sol has been reviewed and deployed. The recipient should
+///      normally be the wallet that will seed the first pool. This script does not add liquidity.
+contract BootstrapSUSD {
+    VmSUSDBootstrap private constant vm =
+        VmSUSDBootstrap(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    function run() external {
+        require(block.chainid == 357812033857, "SUSD_BOOTSTRAP: WRONG_CHAIN_ID");
+        address wsobyAddress = vm.envAddress("WSOBY_ADDRESS");
+        address vaultAddress = vm.envAddress("SUSD_VAULT_ADDRESS");
+        address adminAddress = vm.envAddress("SUSD_ADMIN_ADDRESS");
+        address recipient = vm.envAddress("SUSD_BOOTSTRAP_RECIPIENT");
+        uint256 collateralAmount = vm.envUint("SUSD_BOOTSTRAP_WSOBY_AMOUNT");
+        uint256 susdAmount = vm.envUint("SUSD_BOOTSTRAP_MINT_AMOUNT");
+
+        require(wsobyAddress.code.length > 0 && vaultAddress.code.length > 0, "SUSD_BOOTSTRAP: BAD_CONTRACT");
+        require(recipient != address(0), "SUSD_BOOTSTRAP: ZERO_RECIPIENT");
+        require(collateralAmount > 0 && susdAmount > 0, "SUSD_BOOTSTRAP: ZERO_AMOUNT");
+        require(collateralAmount / 10 >= susdAmount, "SUSD_BOOTSTRAP: COLLATERAL_RATIO");
+        ISOBYVaultBootstrap vault = ISOBYVaultBootstrap(vaultAddress);
+        require(vault.admin() == adminAddress, "SUSD_BOOTSTRAP: ADMIN_MISMATCH");
+        require(vault.bootstrapDebtCap() >= susdAmount, "SUSD_BOOTSTRAP: ABOVE_CAP");
+        require(!vault.bootstrapUsed(), "SUSD_BOOTSTRAP: ALREADY_USED");
+
+        vm.startBroadcast();
+        IWSOBYBootstrap wsoby = IWSOBYBootstrap(wsobyAddress);
+        wsoby.deposit{value: collateralAmount}();
+        require(wsoby.approve(vaultAddress, collateralAmount), "SUSD_BOOTSTRAP: APPROVAL_FAILED");
+        vault.bootstrapIssue(collateralAmount, susdAmount, recipient);
+        vm.stopBroadcast();
+    }
+}
