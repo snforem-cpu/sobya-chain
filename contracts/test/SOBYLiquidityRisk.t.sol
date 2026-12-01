@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-/// @notice Arithmetic regression for the proposed 1,000,000 SOBY / 100,000 SUSD seed.
+/// @notice Arithmetic regression for the proposed 700,000 SOBY / 70,000 SUSD seed.
 /// @dev This is a constant-product spot-impact calculation, NOT a TWAP attack simulation,
 ///      economic security proof, or assertion that the pool has USD-denominated depth.
 contract SOBYLiquidityRiskTest {
     uint256 private constant WAD = 1e18;
 
     function testProposedSeedHasLowSpotDepthAgainstSUSDInflow() public pure {
-        uint256 reserveSoby = 1_000_000 * WAD;
-        uint256 reserveSusd = 100_000 * WAD;
+        uint256 reserveSoby = 700_000 * WAD;
+        uint256 reserveSusd = 70_000 * WAD;
         uint256 susdIn = 2_500 * WAD;
 
         // Match the existing SOBYA V2 0.30% swap fee (997 / 1000).
