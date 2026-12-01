@@ -57,6 +57,26 @@ contract MarketStressLiquidator {
     }
 }
 
+contract MarketStressBorrower {
+    MarketStressToken private collateral;
+    SOBYVault private vault;
+
+    constructor(MarketStressToken collateral_, SOBYVault vault_) {
+        collateral = collateral_;
+        vault = vault_;
+    }
+
+    function open(uint256 collateralAmount, uint256 debtAmount) external {
+        collateral.approve(address(vault), collateralAmount);
+        vault.deposit(collateralAmount);
+        vault.borrow(debtAmount);
+    }
+
+    function withdraw(uint256 amount) external {
+        vault.withdraw(amount);
+    }
+}
+
 /// @notice Bounded vault-level stress regression: market valuation changes feed LTV and liquidation.
 contract SOBYVaultMarketStressTest {
     MarketStressToken private collateral;
@@ -125,6 +145,29 @@ contract SOBYVaultMarketStressTest {
         require(vault.totalDebt() == 8 ether, "REPAYMENT_BLOCKED_DURING_ORACLE_FAILURE");
         (uint256 lockedCollateral, uint256 remainingDebt) = vault.positions(address(this));
         require(lockedCollateral == 100 ether && remainingDebt == 8 ether, "OUTAGE_ACCOUNTING_MISMATCH");
+    }
+
+    function testBadDebtFreezesWithdrawalsFromOtherDebtBearingPositions() public {
+        vault.deposit(100 ether);
+        vault.borrow(20 ether);
+
+        MarketStressBorrower other = new MarketStressBorrower(collateral, vault);
+        collateral.mint(address(other), 100 ether);
+        other.open(100 ether, 10 ether);
+
+        // Collapse the market valuation so the first position exhausts its
+        // collateral during liquidation and leaves a recorded residual deficit.
+        market.set(0.00001 ether, true);
+        MarketStressLiquidator liquidator = new MarketStressLiquidator();
+        susd.mint(address(liquidator), 1 ether);
+        liquidator.liquidate(susd, vault, address(this), 1 ether);
+        require(vault.totalBadDebt() > 0, "BAD_DEBT_NOT_RECORDED");
+
+        (bool withdrawOk,) = address(other).call(
+            abi.encodeWithSelector(other.withdraw.selector, 1 ether)
+        );
+        require(!withdrawOk, "WITHDRAW_ALLOWED_DURING_BAD_DEBT");
+        require(vault.totalDebt() > 0, "DEBT_ACCOUNTING_LOST");
     }
 
     function liquidateSelf(uint256 amount) external {
