@@ -30,6 +30,32 @@ contract MockVaultToken {
     }
 }
 
+contract MockFeeOnTransferVaultToken {
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    function decimals() external pure returns (uint8) { return 18; }
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+    function transfer(address to, uint256 amount) external returns (bool) {
+        require(balanceOf[msg.sender] >= amount, "BALANCE");
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        require(allowance[from][msg.sender] >= amount, "ALLOWANCE");
+        allowance[from][msg.sender] -= amount;
+        require(balanceOf[from] >= amount, "BALANCE");
+        balanceOf[from] -= amount;
+        uint256 received = amount - amount / 100;
+        balanceOf[to] += received;
+        return true;
+    }
+}
+
 contract MockVaultSUSD is MockVaultToken {
     function burnFrom(address account, uint256 amount) external {
         require(balanceOf[account] >= amount, "BURN_BALANCE");
@@ -137,6 +163,25 @@ contract SOBYVaultTest {
         );
         collateral.mint(address(this), 100 ether);
         collateral.approve(address(vault), type(uint256).max);
+    }
+
+    function testDepositRejectsFeeOnTransferCollateralWithoutAccountingPhantomCollateral() public {
+        MockFeeOnTransferVaultToken feeToken = new MockFeeOnTransferVaultToken();
+        MockVaultSUSD testSUSD = new MockVaultSUSD();
+        MockSOBYValuation testValuation = new MockSOBYValuation();
+        SOBYVault testVault = new SOBYVault(
+            address(feeToken), address(testSUSD), address(testValuation),
+            1_000, 30_000, 500, 1_000_000 ether
+        );
+        feeToken.mint(address(this), 10 ether);
+        feeToken.approve(address(testVault), 10 ether);
+        (bool ok,) = address(testVault).call(
+            abi.encodeWithSelector(testVault.deposit.selector, 10 ether)
+        );
+        require(!ok, "FEE_ON_TRANSFER_COLLATERAL_ACCEPTED");
+        (uint256 recordedCollateral,) = testVault.positions(address(this));
+        require(recordedCollateral == 0, "PHANTOM_COLLATERAL_RECORDED");
+        require(feeToken.balanceOf(address(testVault)) == 0, "FAILED_DEPOSIT_LEFT_COLLATERAL");
     }
 
     function testConstructorRejectsSUSDWithNon18Decimals() public {
