@@ -70,3 +70,22 @@ No contract deployment, one-time vault binding, or public borrowing activation i
 - The deploy script deliberately leaves `DEPLOYMENT_APPROVED = false`. It requires `SUSD_WSOBY_ADDRESS`, `SUSD_FACTORY_ADDRESS`, `SUSD_TWAP_ORACLE_ADDRESS`, `SUSD_ROUTER_ADDRESS`, `SUSD_GLOBAL_DEBT_CAP`, `SUSD_MIN_WSOBY_RESERVE`, and `SUSD_MIN_SUSD_RESERVE` from the local Foundry environment. Reserve thresholds are raw 18-decimal token units and must be selected from a reviewed liquidity plan.
 - `script/BootstrapSUSD.s.sol` is a separate operator action. It wraps native SOBY into WSOBY, approves the vault, and invokes the one-time bootstrap for a chosen recipient. It requires `WSOBY_ADDRESS`, `SUSD_VAULT_ADDRESS`, `SUSD_ADMIN_ADDRESS`, `SUSD_BOOTSTRAP_RECIPIENT`, `SUSD_BOOTSTRAP_WSOBY_AMOUNT`, and `SUSD_BOOTSTRAP_MINT_AMOUNT`. The Foundry broadcast signer is explicitly set to the configured admin address.
 - Neither script adds liquidity, opens public borrowing, or changes the DEX frontend lock. Do not enable either release path until contract review, exact addresses, reserve thresholds, and a separate operational approval are complete.
+
+## 9. Approved phase-one SOBY allocation (planning baseline; not a transfer)
+
+The phase-one planning budget is **10,000,000 SOBY**, subject to the owner confirming that these tokens are actually available and can be segregated from existing obligations. This is an allocation plan only; it does not authorize a transfer, mint, deployment, liquidity addition, or activation.
+
+| Bucket | SOBY | Handling |
+|---|---:|---|
+| Vault collateral budget | 7,000,000 | Segregated for vault backing. The proposed bootstrap position uses 1,000,000 WSOBY from this bucket; the remaining 6,000,000 is not automatically deposited or made available for borrowing. |
+| Initial DEX liquidity | 1,000,000 | Separate WSOBY/SOBY-side pool inventory. It must not be counted as vault collateral. |
+| Safety reserve | 1,000,000 | Kept outside the vault and LP; unavailable for routine issuance or liquidity operations. |
+| Expansion reserve | 1,000,000 | Untouched until a later risk review and separate approval. |
+| **Total** | **10,000,000** | No bucket may be double-counted. |
+
+The proposed technical bootstrap target is **up to 100,000 SUSD**, backed by **1,000,000 WSOBY** in a one-time vault position under the existing 10:1 raw-unit bootstrap constraint. This is not a $1 valuation, redemption promise, or evidence that the market can absorb that amount.
+
+**Important code constraint:** `bootstrapDebtCap = globalDebtCap / 100`. Therefore, a 100,000 SUSD bootstrap would require `globalDebtCap >= 10,000,000 SUSD`. Do not raise the global debt cap to reach this target without separate risk calibration. If the reviewed debt cap is lower, reduce the bootstrap issuance accordingly (and reduce its paired pool SUSD inventory); do not bypass the cap.
+
+The separate 1,000,000 SOBY/WSOBY pool allocation plus the bootstrap SUSD inventory is only a proposed seed ratio. It does not establish a fair price or USD peg. Minimum reserve thresholds, price impact, TWAP manipulation cost, LP ownership/withdrawal controls, and liquidator sourcing must be evaluated before any seed transaction. Public borrowing and swaps remain locked until those checks pass.
+
