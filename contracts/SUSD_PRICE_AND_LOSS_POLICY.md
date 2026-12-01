@@ -25,6 +25,10 @@ If the SOBY/SUSD pool has not been seeded with real two-sided liquidity, or is t
 
 A fixed $1 assumption, a hard-coded SOBY/SUSD ratio, or an admin-entered price must not be described as a market price. This refactor removes the independent USD feed dependency; it does not solve a zero-liquidity bootstrap by itself.
 
+### Bootstrap-specific collateral floor
+
+The one-time bootstrap requires at least 100 WSOBY per SUSD by raw 18-decimal token units. This is a launch guard, not a price oracle or a universal safety guarantee. It was selected against the proposed 1,000,000 SOBY / 70,000 SUSD initial pool: 7,000,000 WSOBY escrowed against 70,000 SUSD debt would begin at 700% collateralization at that pool ratio, above the 300% liquidation threshold. The previous 10:1 floor would begin at only 70% and could be immediately liquidatable. Any change to initial pool reserves or bootstrap amounts requires recalculating this position using the actual market ratio before release.
+
 ## 3. Risk controls
 
 - Borrowing is limited by the configured LTV and global debt cap.
