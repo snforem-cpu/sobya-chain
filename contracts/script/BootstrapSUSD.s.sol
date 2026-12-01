@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 interface VmSUSDBootstrap {
-    function startBroadcast() external;
+    function startBroadcast(address signer) external;
     function stopBroadcast() external;
     function envAddress(string calldata name) external returns (address);
     function envUint(string calldata name) external returns (uint256);
@@ -45,7 +45,7 @@ contract BootstrapSUSD {
         require(vault.bootstrapDebtCap() >= susdAmount, "SUSD_BOOTSTRAP: ABOVE_CAP");
         require(!vault.bootstrapUsed(), "SUSD_BOOTSTRAP: ALREADY_USED");
 
-        vm.startBroadcast();
+        vm.startBroadcast(adminAddress);
         IWSOBYBootstrap wsoby = IWSOBYBootstrap(wsobyAddress);
         wsoby.deposit{value: collateralAmount}();
         require(wsoby.approve(vaultAddress, collateralAmount), "SUSD_BOOTSTRAP: APPROVAL_FAILED");
