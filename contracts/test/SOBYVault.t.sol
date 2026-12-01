@@ -589,7 +589,7 @@ contract SOBYVaultTest {
         );
         require(!lowCollateral, "UNDERCOLLATERALIZED_BOOTSTRAP_ALLOWED");
         SOBYVaultVaultBootstrapCaller caller = new SOBYVaultVaultBootstrapCaller();
-        (bool nonAdmin,) = caller.callBootstrap(vault, 10 ether, 1 ether, address(this));
+        bool nonAdmin = caller.callBootstrap(vault, 10 ether, 1 ether, address(this));
         require(!nonAdmin, "NON_ADMIN_BOOTSTRAP_ALLOWED");
         require(!vault.bootstrapUsed(), "FAILED_BOOTSTRAP_CONSUMED_ONE_TIME_LOCK");
     }
