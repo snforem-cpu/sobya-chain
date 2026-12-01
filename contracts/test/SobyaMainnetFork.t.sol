@@ -150,7 +150,8 @@ contract SOBYMainnetForkEconomicTest {
         oracle.update(pairAddress);
         vm.warp(block.timestamp + 30 minutes);
         oracle.update(pairAddress);
-        (initialPrice, bool initialValid) = valuation.collateralPriceSUSDWad();
+        bool initialValid;
+        (initialPrice, initialValid) = valuation.collateralPriceSUSDWad();
         require(initialValid && initialPrice > 0.99 ether && initialPrice < 1.01 ether,
             "FORK_INITIAL_TWAP_INVALID");
     }
