@@ -95,7 +95,7 @@ contract SOBYVaultMarketStressTest {
         (uint256 value, uint256 debt, uint256 ratio, bool oracleValid) =
             vault.positionHealth(address(this));
         require(oracleValid && value == 59 ether && debt == 20 ether, "MARKET_HEALTH_VALUE_MISMATCH");
-        require(ratio == 2_950, "MARKET_HEALTH_RATIO_MISMATCH");
+        require(ratio == 29_500, "MARKET_HEALTH_RATIO_MISMATCH");
 
         MarketStressLiquidator liquidator = new MarketStressLiquidator();
         susd.mint(address(liquidator), 2 ether);
