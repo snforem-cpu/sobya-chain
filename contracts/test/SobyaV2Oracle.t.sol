@@ -195,6 +195,8 @@ contract SobyaV2OracleTest {
         pair.sync();
         oracle.update(address(pair));
         vm.warp(block.timestamp + 30 minutes);
+        // Roll the checkpoint so consult selects the post-restoration 30-minute interval.
+        oracle.update(address(pair));
         (uint256 recoveredPrice, uint32 recoveredElapsed) = market.sobyInSUSD();
         require(recoveredPrice > 0, "MARKET_DID_NOT_RECOVER");
         require(recoveredElapsed == 30 minutes, "RECOVERY_WINDOW_NOT_FRESH");
