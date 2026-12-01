@@ -159,7 +159,8 @@ contract SOBYVaultTest {
             1_000,  // 10% maximum LTV
             30_000, // 300% liquidation ratio
             500,    // 5% liquidation incentive
-            1_000_000 ether
+            1_000_000 ether, // global debt ceiling
+            100_000 ether   // independently bounded one-time bootstrap cap
         );
         collateral.mint(address(this), 100 ether);
         collateral.approve(address(vault), type(uint256).max);
@@ -171,7 +172,7 @@ contract SOBYVaultTest {
         MockSOBYValuation testValuation = new MockSOBYValuation();
         SOBYVault testVault = new SOBYVault(
             address(feeToken), address(testSUSD), address(testValuation),
-            1_000, 30_000, 500, 1_000_000 ether
+            1_000, 30_000, 500, 1_000_000 ether, 100_000 ether
         );
         feeToken.mint(address(this), 10 ether);
         feeToken.approve(address(testVault), 10 ether);
@@ -198,7 +199,39 @@ contract SOBYVaultTest {
     }
 
     function deployVaultWithSUSD(address collateral_, address susd_, address valuation_) external {
-        new SOBYVault(collateral_, susd_, valuation_, 1_000, 30_000, 500, 1_000_000 ether);
+        new SOBYVault(collateral_, susd_, valuation_, 1_000, 30_000, 500, 1_000_000 ether, 100_000 ether);
+    }
+
+    function testBootstrapCapIsIndependentOfGlobalDebtCeiling() public view {
+        require(vault.globalDebtCap() == 1_000_000 ether, "GLOBAL_CAP_CHANGED");
+        require(vault.bootstrapDebtCap() == 100_000 ether, "BOOTSTRAP_CAP_NOT_EXPLICIT");
+    }
+
+    function testConstructorRejectsBootstrapCapAboveGlobalDebtCeiling() public {
+        (bool ok,) = address(this).call(
+            abi.encodeWithSelector(
+                this.deployVaultWithBootstrapCap.selector,
+                address(collateral),
+                address(susd),
+                address(valuation),
+                1_000_000 ether,
+                1_000_001 ether
+            )
+        );
+        require(!ok, "BOOTSTRAP_CAP_ABOVE_GLOBAL_ACCEPTED");
+    }
+
+    function deployVaultWithBootstrapCap(
+        address collateral_,
+        address susd_,
+        address valuation_,
+        uint256 globalCap_,
+        uint256 bootstrapCap_
+    ) external {
+        new SOBYVault(
+            collateral_, susd_, valuation_,
+            1_000, 30_000, 500, globalCap_, bootstrapCap_
+        );
     }
 
     function testDepositBorrowRepayAndWithdraw() public {
