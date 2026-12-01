@@ -45,7 +45,7 @@
 <section class="panel">
 <strong>Recover and inspect a transaction</strong>
 <p class="muted">Enter any transaction hash from this wallet. This read-only check retrieves the transaction, receipt, status, sender, recipient, contract address (if deployment), gas used, and block number. It never sends a transaction.</p>
-<input id="txHash" placeholder="0x transaction hash" spellcheck="false" autocomplete="off">
+<input id="txHash" value="0x386b0463e4f823260496f0f3808b017b3244de964e97c2ec1f258776cdba363d" placeholder="0x transaction hash" spellcheck="false" autocomplete="off">
 <button class="btn secondary" id="recover">Inspect transaction</button>
 <div class="status" id="recoverStatus">No transaction checked yet.</div>
 <div id="recoverDetails"></div>
@@ -68,7 +68,8 @@ const say=(id,msg)=>$(id).textContent=msg;
 const short=e=>e?.shortMessage||e?.reason||e?.message||String(e);
 const fmt=x=>ethers.formatEther(x)+" SOBY";
 async function sha256(s){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s.toLowerCase()));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function key(){return "sobya.susd.walletflow."+CHAIN+"."+account.toLowerCase()}
+function keyFor(address){return "sobya.susd.walletflow."+CHAIN+"."+address.toLowerCase()}
+function key(){return keyFor(account)}
 function loadStore(){try{store=JSON.parse(localStorage.getItem(key())||"{}")}catch(_){store={}}store.addresses||={};store.txs||={};store.steps||={}}
 function save(){localStorage.setItem(key(),JSON.stringify(store));renderRecords()}
 function renderRecords(){const rows=[];for(const [n,a] of Object.entries(store.addresses||{}))rows.push(n+": "+a);for(const [n,h] of Object.entries(store.txs||{}))rows.push(n+" tx: "+h);$("records").textContent=rows.length?rows.join("\n"):"No deployments recorded yet."}
@@ -201,18 +202,64 @@ async function runSeed(){
  finally{busy=false;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
 }
 async function recover(){
- const hash=$("txHash").value.trim();$("recoverDetails").replaceChildren();say("recoverStatus","Read-only lookup in progress…");
- if(!ready){say("recoverStatus","Connect MetaMask to SOBYA Mainnet first.");return}
+ const hash=$("txHash").value.trim();$("recoverDetails").replaceChildren();say("recoverStatus","Read-only lookup in progress. No transaction will be sent.");
  if(!/^0x[a-fA-F0-9]{64}$/.test(hash)){say("recoverStatus","Enter a valid 32-byte transaction hash.");return}
+ let readProvider=provider;
  try{
-  const [tx,receipt]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)]);
-  if(!tx&&!receipt)throw Error("Transaction not found by the connected SOBYA RPC.");
-  if(tx){row($("recoverDetails"),"Transaction sender",tx.from);row($("recoverDetails"),"Transaction target",tx.to||"Contract creation");row($("recoverDetails"),"Nonce / value",tx.nonce+" / "+ethers.formatEther(tx.value)+" SOBY");row($("recoverDetails"),"Input selector",tx.data?.slice(0,10)||"Unavailable");}
-  if(receipt){row($("recoverDetails"),"Receipt status",Number(receipt.status)===1?"SUCCESS":"FAILED");row($("recoverDetails"),"Block / gas used",receipt.blockNumber+" / "+receipt.gasUsed.toString());row($("recoverDetails"),"Contract created",receipt.contractAddress||"No contract creation in this transaction");row($("recoverDetails"),"Effective gas price",receipt.gasPrice?ethers.formatUnits(receipt.gasPrice,"gwei")+" gwei":"Unavailable");}
-  else row($("recoverDetails"),"Confirmation","Pending / not yet mined");
+  // Recovery is deliberately independent of deployment preflight and local session state.
+  // Prefer the connected wallet provider; fall back to the configured public SOBYA RPC.
+  if(!readProvider){
+   if(typeof ethers==="undefined")throw Error("The ethers library did not load. Reload the page and try again.");
+   readProvider=new ethers.JsonRpcProvider(RPC,{chainId:CHAIN,name:"SOBYA"});
+  }
+  const [tx,receipt]=await Promise.all([readProvider.getTransaction(hash),readProvider.getTransactionReceipt(hash)]);
+  if(!tx&&!receipt)throw Error("Transaction not found by the connected wallet provider or configured SOBYA RPC.");
+  const sender=(tx&&tx.from)||(receipt&&receipt.from)||"Unavailable";
+  if(account&&sender!=="Unavailable"&&sender.toLowerCase()!==account.toLowerCase())throw Error("This transaction belongs to a different wallet. Connect the original deployer wallet.");
+  if(tx){
+   row($("recoverDetails"),"Transaction sender",tx.from);
+   row($("recoverDetails"),"Transaction target",tx.to||"Contract creation");
+   row($("recoverDetails"),"Nonce / value",tx.nonce+" / "+ethers.formatEther(tx.value)+" SOBY");
+   row($("recoverDetails"),"Gas limit",tx.gasLimit?.toString()||"Unavailable");
+   row($("recoverDetails"),"Input byte length",tx.data?Math.max(0,(tx.data.length-2)/2)+" bytes":"Unavailable");
+  }
+  if(receipt){
+   row($("recoverDetails"),"Receipt status",Number(receipt.status)===1?"SUCCESS":"FAILED");
+   row($("recoverDetails"),"Block / transaction index",receipt.blockNumber+" / "+receipt.index);
+   row($("recoverDetails"),"Gas used",receipt.gasUsed.toString());
+   row($("recoverDetails"),"Effective gas price",receipt.gasPrice?ethers.formatUnits(receipt.gasPrice,"gwei")+" gwei":"Unavailable");
+   row($("recoverDetails"),"Contract created",receipt.contractAddress||"No contract creation in this transaction");
+  }else row($("recoverDetails"),"Confirmation","Transaction exists but receipt is not available yet.");
   row($("recoverDetails"),"Transaction hash",hash);
-  say("recoverStatus",receipt?(Number(receipt.status)===1?"Transaction confirmed successfully.":"Transaction was mined and failed."):"Transaction exists but has no receipt yet.");
- }catch(e){say("recoverStatus","Read-only lookup failed: "+short(e))}
+  if(!receipt){say("recoverStatus","Transaction found, but no mined receipt is available yet. Keep this hash and do not redeploy.");return}
+  if(Number(receipt.status)!==1){say("recoverStatus","Transaction was mined and failed. No contract address was recorded; inspect the failure before taking another action.");return}
+  if(!receipt.contractAddress){say("recoverStatus","Transaction succeeded but did not create a contract. It cannot be used as the SUSD deployment record.");return}
+  const created=receipt.contractAddress;
+  let code="";try{code=await readProvider.getCode(created)}catch(e){row($("recoverDetails"),"Runtime bytecode check","RPC read failed: "+short(e))}
+  row($("recoverDetails"),"Runtime bytecode",code&&code!=="0x"?"Present · "+Math.max(0,(code.length-2)/2)+" bytes":code==="0x"?"Not visible from this RPC":"Not verified");
+  let detected="Contract creation";
+  const init=(tx?.data||"").toLowerCase();
+  const susdBytecode=bundle?.contracts?.SUSD?.bytecode?.toLowerCase();
+  if(susdBytecode&&init.startsWith(susdBytecode))detected="SUSD";
+  row($("recoverDetails"),"Detected artifact",detected);
+  // Store the confirmed SUSD deployment under the sender's wallet key so Stage 1
+  // can resume after reconnecting, without sending the SUSD creation transaction again.
+  if(detected==="SUSD"&&sender!=="Unavailable"){
+   const storageKey=keyFor(sender);let recoveredStore={};
+   try{recoveredStore=JSON.parse(localStorage.getItem(storageKey)||"{}")}catch(_){}
+   recoveredStore.addresses=recoveredStore.addresses||{};
+   recoveredStore.txs=recoveredStore.txs||{};
+   recoveredStore.steps=recoveredStore.steps||{};
+   recoveredStore.addresses.SUSD=created;
+   recoveredStore.txs["Deploy SUSD"]=hash;
+   localStorage.setItem(storageKey,JSON.stringify(recoveredStore));
+   if(account&&account.toLowerCase()===sender.toLowerCase()){store=recoveredStore;renderRecords()}
+   row($("recoverDetails"),"Recovery record","SUSD address and deployment hash saved for this wallet. Stage 1 can resume from the next operation.");
+  }else if(detected==="Contract creation"){
+   row($("recoverDetails"),"Recovery record","Contract creation confirmed, but bytecode did not match the published SUSD artifact. No SUSD stage record was saved.");
+  }
+  say("recoverStatus",detected==="SUSD"?"SUSD deployment recovered successfully. Its address is saved; reconnect the same wallet and resume Stage 1.":"Contract creation receipt recovered. Verify its artifact identity before continuing.");
+ }catch(e){say("recoverStatus","Read-only recovery failed: "+short(e)+". No transaction was sent and no deployment was repeated.")}
 }
 $("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);
 (async()=>{try{await loadBuild();say("connectStatus","Verified SUSD artifacts loaded. Connect MetaMask to continue.")}catch(e){say("connectStatus","Build unavailable: "+short(e)+". Deployment remains disabled.")}})();
