@@ -23,6 +23,8 @@ interface ISeedSUSD {
 
 interface ISeedVault {
     function admin() external view returns (address);
+    function totalDebt() external view returns (uint256);
+    function bootstrapUsed() external view returns (bool);
     function susd() external view returns (address);
     function collateralToken() external view returns (address);
 }
@@ -65,6 +67,7 @@ contract SeedSUSDPool {
         uint256 susdAmount = vm.envUint("SUSD_POOL_SUSD_AMOUNT");
 
         require(admin != address(0), "SUSD_SEED: ZERO_ADMIN");
+        require(admin.balance >= wsobyAmount, "SUSD_SEED: INSUFFICIENT_NATIVE_SOBY");
         require(wsobyAmount == 700_000 ether && susdAmount == 70_000 ether,
             "SUSD_SEED: UNEXPECTED_SEED_AMOUNTS");
         require(wsobyAddress.code.length > 0 && susdAddress.code.length > 0 &&
@@ -73,6 +76,8 @@ contract SeedSUSDPool {
         require(ISeedWSOBY(wsobyAddress).decimals() == 18 &&
             ISeedSUSD(susdAddress).decimals() == 18, "SUSD_SEED: TOKEN_DECIMALS");
         require(ISeedVault(vaultAddress).admin() == admin, "SUSD_SEED: VAULT_ADMIN_MISMATCH");
+        require(ISeedVault(vaultAddress).bootstrapUsed(), "SUSD_SEED: BOOTSTRAP_NOT_DONE");
+        require(ISeedVault(vaultAddress).totalDebt() == susdAmount, "SUSD_SEED: UNEXPECTED_BOOTSTRAP_DEBT");
         require(ISeedVault(vaultAddress).susd() == susdAddress, "SUSD_SEED: VAULT_SUSD_MISMATCH");
         require(ISeedVault(vaultAddress).collateralToken() == wsobyAddress,
             "SUSD_SEED: VAULT_COLLATERAL_MISMATCH");
@@ -90,8 +95,6 @@ contract SeedSUSDPool {
         require(reserve0 == 0 && reserve1 == 0, "SUSD_SEED: POOL_NOT_EMPTY");
         require(ISeedSUSD(susdAddress).balanceOf(admin) >= susdAmount,
             "SUSD_SEED: INSUFFICIENT_SUSD");
-        require(ISeedWSOBY(wsobyAddress).balanceOf(admin) == 0 ||
-            true, "SUSD_SEED: UNUSED"); // Native SOBY is wrapped below; existing WSOBY is not required.
 
         vm.startBroadcast(admin);
         ISeedWSOBY wsoby = ISeedWSOBY(wsobyAddress);
