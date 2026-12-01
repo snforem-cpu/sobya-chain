@@ -4,6 +4,9 @@ pragma solidity ^0.8.24;
 import "../src/SUSD.sol";
 
 contract MockVaultForSUSD {
+    address public immutable susd;
+
+    constructor(address susd_) { susd = susd_; }
     function mint(SUSD token, address to, uint256 amount) external {
         token.mint(to, amount);
     }
@@ -26,7 +29,7 @@ contract SUSDTest {
 
     function setUp() public {
         token = new SUSD();
-        vault = new MockVaultForSUSD();
+        vault = new MockVaultForSUSD(address(token));
         transferHelper = new MockVaultTransferHelper();
         token.configureVault(address(vault));
     }
@@ -49,7 +52,7 @@ contract SUSDTest {
     }
 
     function testVaultCannotBeReplaced() public {
-        MockVaultForSUSD second = new MockVaultForSUSD();
+        MockVaultForSUSD second = new MockVaultForSUSD(address(token));
         (bool ok,) = address(token).call(
             abi.encodeWithSelector(token.configureVault.selector, address(second))
         );
