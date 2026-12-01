@@ -6,11 +6,11 @@ interface ISOBYCompositeMarket {
 }
 
 /// @title SOBYA Relative Market Valuation
-/// @notice Values WSOBY collateral directly in SUSD using the SOBY/SUSD TWAP.
-/// @dev This removes the dependency on an external SUSD/USD feed for collateralized
-///      debt accounting. It does NOT establish that SUSD is worth USD 1, create a peg,
-///      or provide redemption/liquidity. The market pair must have real depth; thin,
-///      stale, manipulated, or unavailable TWAP observations fail closed.
+/// @notice Values WSOBY collateral in SOBY's SUSD-denominated unit of account using the SOBY/SUSD TWAP.
+/// @dev SOBYA defines one SUSD as one dollar for internal debt/accounting denomination;
+///      the pool discovers SOBY's changing value in SUSD. This relative quote does not
+///      independently verify SUSD's external USD market price or create dollar redemption.
+///      Thin, stale, manipulated, or unavailable TWAP observations fail closed.
 contract SOBYCompositeValuation {
     uint32 public constant MIN_MARKET_TWAP = 30 minutes;
     uint32 public constant MAX_MARKET_TWAP = 2 hours;
