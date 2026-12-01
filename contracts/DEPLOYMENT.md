@@ -97,3 +97,98 @@ Owner-led smoke test, beginning with tiny amounts:
 - The AMM supports ordinary ERC-20 token pairs; it does not create or guarantee genuine USDT.
 - A successful read-only RPC preflight or local Foundry test is not proof of live contract correctness.
 - Never disclose a seed phrase/private key or upload it to GitHub Actions. The owner signs deployment locally.
+
+---
+
+# SUSD mainnet release preparation (selected configuration)
+
+This section prepares the SUSD deployment against the **existing verified SOBYA DEX contracts**. It does not deploy anything, unlock the release gates, or authorize a broadcast. The owner signs all transactions locally.
+
+## Existing SOBYA DEX addresses
+
+These are the addresses currently published in `dex/config.json` (`deploymentStatus: verified`). The SUSD deployment script performs on-chain code and relationship checks before its first broadcast; still independently re-read these values from the live chain immediately before release.
+
+| Contract | Address |
+|---|---|
+| WSOBY | `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c` |
+| Factory | `0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e` |
+| TWAP Oracle | `0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4` |
+| Router | `0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D` |
+
+## Selected immutable launch parameters
+
+| Setting | Value |
+|---|---:|
+| Global debt cap | 100,000 SUSD |
+| One-time bootstrap cap | 100,000 SUSD |
+| Initial bootstrap issuance | 70,000 SUSD |
+| Bootstrap collateral locked | 7,000,000 WSOBY |
+| Initial pool seed (separate from collateral) | 700,000 WSOBY + 70,000 SUSD |
+| SOBY held outside the pool as liquidity reserve | 300,000 SOBY |
+| Oracle minimum WSOBY reserve | 350,000 WSOBY |
+| Oracle minimum SUSD reserve | 35,000 SUSD |
+| Maximum LTV | 10% |
+| Liquidation ratio | 300% |
+| Liquidation bonus | 5% |
+| TWAP observation window | 30 minutes to 2 hours |
+
+All token amounts use 18 decimals. The proposed bootstrap position starts at 10% LTV / 1,000% collateralization only if the initial pool ratio is 0.1 SUSD per SOBY. This is a market-relative valuation, not a USD price or a dollar peg.
+
+## Local environment values (do not commit a populated .env)
+
+Create a local, untracked `contracts/.env.susd.local` file or export these values in your private shell. Do not add private keys, seed phrases, keystore passwords, or RPC credentials to this file. The deployer/admin address must be the same owner-controlled wallet for both scripts. Set the bootstrap recipient to the wallet that will hold the bootstrap SUSD and provide the separate pool seed; do not guess or copy an address from simulation output.
+
+```sh
+export SOBYA_RPC='https://sobya-evm-rpc.nodesafe-dapp.xyz'
+export SUSD_WSOBY_ADDRESS='0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c'
+export SUSD_FACTORY_ADDRESS='0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e'
+export SUSD_TWAP_ORACLE_ADDRESS='0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4'
+export SUSD_ROUTER_ADDRESS='0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D'
+export SUSD_GLOBAL_DEBT_CAP='100000000000000000000000'
+export SUSD_BOOTSTRAP_DEBT_CAP='100000000000000000000000'
+export SUSD_MIN_WSOBY_RESERVE='350000000000000000000000'
+export SUSD_MIN_SUSD_RESERVE='35000000000000000000000'
+
+# Set these only after selecting and independently verifying the intended wallet addresses:
+export SUSD_ADMIN_ADDRESS='<OWNER_ADDRESS>'
+export SUSD_BOOTSTRAP_RECIPIENT='<POOL_AND_BOOTSTRAP_RECIPIENT_ADDRESS>'
+export WSOBY_ADDRESS="$SUSD_WSOBY_ADDRESS"
+export SUSD_VAULT_ADDRESS='<VAULT_ADDRESS_FROM_CONFIRMED_DEPLOYMENT_RECEIPT>'
+export SUSD_BOOTSTRAP_WSOBY_AMOUNT='7000000000000000000000000'
+export SUSD_BOOTSTRAP_MINT_AMOUNT='70000000000000000000000'
+```
+
+**Important funding arithmetic:** bootstrap wraps and locks 7,000,000 native SOBY as WSOBY. The pool seed requires a further 700,000 WSOBY (or native SOBY to wrap separately) plus the 70,000 SUSD minted to the recipient. Therefore plan for at least **7,700,000 SOBY in total**, plus deployment gas and a safety margin, if the same wallet funds both collateral and pool. The additional 300,000 SOBY reserve remains outside the pool. Do not count the locked 7m collateral as pool liquidity.
+
+## Read-only preflight before any release
+
+From the `contracts` directory, verify chain and wallet:
+
+```sh
+cast chain-id --rpc-url "$SOBYA_RPC"
+cast block-number --rpc-url "$SOBYA_RPC"
+cast balance "$SUSD_ADMIN_ADDRESS" --rpc-url "$SOBYA_RPC"
+cast code "$SUSD_WSOBY_ADDRESS" --rpc-url "$SOBYA_RPC"
+cast call "$SUSD_WSOBY_ADDRESS" 'decimals()(uint8)' --rpc-url "$SOBYA_RPC"
+cast call "$SUSD_TWAP_ORACLE_ADDRESS" 'factory()(address)' --rpc-url "$SOBYA_RPC"
+cast call "$SUSD_FACTORY_ADDRESS" 'getPair(address,address)(address)' "$SUSD_WSOBY_ADDRESS" '<SUSD_ADDRESS_AFTER_DEPLOYMENT>' --rpc-url "$SOBYA_RPC"
+```
+
+The chain ID must be `357812033857`; WSOBY decimals must be 18; TWAP `factory()` must equal the configured Factory; and Router `factory()` / `wrappedSoby()` must equal the configured Factory / WSOBY. The last `getPair` read is only applicable after SUSD has been deployed. Stop on any mismatch, missing bytecode, insufficient funds, or unexpected wallet address.
+
+## Transaction order and hard stops
+
+1. **Deploy core only after a separate release review.** `DeploySUSD.s.sol` deploys SUSD, creates/reuses the SUSD pair, deploys the market oracle, valuation and vault, then binds the vault once. It does not issue SUSD or seed liquidity. Record all confirmed addresses from successful mainnet receipts.
+2. **Verify deployment receipts and immutable parameters.** Confirm SUSD/vault/oracle/valuation/pair addresses, `SUSD.vault()`, vault admin, token pair identity, global/bootstrap caps, reserve thresholds, LTV, liquidation ratio, and bonus. Do not use predicted/simulation addresses as deployed addresses.
+3. **Bootstrap only after confirming the deployed vault.** `BootstrapSUSD.s.sol` wraps 7m native SOBY, approves the vault, locks the WSOBY and issues 70k SUSD to the configured recipient. It is one-time and irreversible in the normal flow. Confirm the recipient, admin, balances, and exact amounts before any approval.
+4. **Seed the pool as a separate owner action.** Add exactly 700k WSOBY + 70k SUSD to the newly created pair through the verified Router, with explicit minimum amounts and deadline. This is not performed by either current SUSD script. Confirm reserves are in the intended ratio and above the 350k/35k oracle floors.
+5. **Wait for a valid TWAP.** Do not enable borrowing immediately after adding liquidity. Wait for at least the configured 30-minute minimum observation window, then verify a fresh, valid TWAP and reserve floors. Check small swaps and price impact before enabling any public borrowing.
+
+## Release locks and current state
+
+- `DEPLOYMENT_APPROVED` in `DeploySUSD.s.sol` is currently `false`.
+- `BOOTSTRAP_APPROVED` in `BootstrapSUSD.s.sol` is currently `false`.
+- Keep both gates locked until the owner separately approves the exact transaction sequence and wallet addresses. Do not set either gate to true merely to make a simulation pass.
+- No SUSD deployment, vault binding, bootstrap issuance, or SUSD pool seed is claimed to have occurred.
+- The selected reserve floors are depth guards, not proof against manipulation. The SUSD/SOBY TWAP is not a SUSD/USD feed, peg, or redemption promise.
+- If the final available balances cannot fund the 7m collateral plus 700k separate pool side and gas, stop and resize the launch profile through a new risk review; do not silently borrow from the safety or expansion reserves.
