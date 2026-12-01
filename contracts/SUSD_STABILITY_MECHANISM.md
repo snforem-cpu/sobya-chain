@@ -155,3 +155,15 @@ A further bounded regression, `testMultiIntervalManipulationAndReverseArbitrageA
 The tests passed as part of the 119-test Foundry run on the current PR head. These are deterministic local simulations using test tokens and a shallow synthetic pool. They do **not** estimate the attacker's net cost after arbitrage, prove manipulation resistance on a live market, model external venues or MEV, or establish a safe production LTV/debt cap. A fork-based multi-block adversarial campaign with measured capital, arbitrage response, liquidity-provider behavior, and explicit loss-budget assertions remains a release blocker.
 
 The bootstrap-cap source comment was also corrected: the immutable bootstrap cap is independently configured and bounded by the global debt ceiling; it is no longer described as 1% of that ceiling.
+
+
+## 14. Adversarial multi-interval campaign (synthetic-pool regression)
+
+`SOBYMarketAdversarialCampaign.t.sol` adds two end-to-end adversarial sequences against the real local V2 pair, cumulative TWAP oracle, market adapter, composite valuation, and vault:
+
+- `testThirtyAndSixtyMinuteAttackThenArbitrageRecovery` measures the attacker's 5,000 WSOBY gross input, SUSD received from the reserve shock, a reverse-flow arbitrage trade spending one third of that SUSD, WSOBY bought back, and remaining net WSOBY exposure. It samples the valuation after the 30-minute and 60-minute stages and checks that the market TWAP records the sustained distortion rather than instantly reverting to parity.
+- `testSustainedReserveCollapseCanCreateBadDebtAndFreezeBorrowing` opens a 20 SUSD debt against 100 WSOBY, sells 20,000 WSOBY into the 1,000/2,000 synthetic pool, waits for a full post-shock 30-minute TWAP interval, then liquidates only up to the collateral-supported amount. It asserts that residual debt is recorded as bad debt and that subsequent borrowing is rejected while the deficit remains.
+
+**Interpretation limits:** gross input is temporary attacker capital committed, not net economic loss. Net WSOBY exposure and residual SUSD inventory are local token cash-flow measurements only. The reverse swap is a deterministic counter-trade, not a profit-maximizing arbitrageur. The tests exclude gas, financing costs, MEV, external venues, block-by-block competition, LP incentives/withdrawal strategies, and real-world liquidity replenishment. The pool uses test tokens and is not a fork of the live SOBYA market. No dollar-denominated attacker cost, production loss budget, safe reserve floor, LTV, or debt ceiling can be inferred from these regressions.
+
+A successful run is a regression check, not an audit or proof of solvency. Production activation remains blocked until fork-based calibration with actual pool depth, independent review, and an explicitly approved maximum loss budget. The SOBY/SUSD TWAP still does not establish SUSD/USD or a $1 redemption promise.
