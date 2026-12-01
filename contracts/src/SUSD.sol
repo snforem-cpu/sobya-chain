@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+interface ISUSDVaultBinding {
+    function susd() external view returns (address);
+}
+
 /// @title SOBYA USD (SUSD)
 /// @notice Non-rebasing 18-decimal token. Only its one-time configured vault may mint or burn.
 /// @dev This token does not itself guarantee a USD peg or redemption for dollars.
@@ -37,6 +41,7 @@ contract SUSD {
     function configureVault(address vault_) external onlyAdmin {
         require(vault == address(0), "SUSD: VAULT_ALREADY_CONFIGURED");
         require(vault_ != address(0) && vault_.code.length > 0, "SUSD: INVALID_VAULT");
+        require(ISUSDVaultBinding(vault_).susd() == address(this), "SUSD: VAULT_TOKEN_MISMATCH");
         vault = vault_;
         emit VaultConfigured(vault_);
     }
