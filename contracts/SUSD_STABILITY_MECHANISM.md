@@ -85,9 +85,9 @@ The phase-one planning budget is **10,000,000 SOBY**, subject to the owner confi
 
 The proposed technical bootstrap target is **up to 100,000 SUSD**, backed by **1,000,000 WSOBY** in a one-time vault position under the existing 10:1 raw-unit bootstrap constraint. This is not a $1 valuation, redemption promise, or evidence that the market can absorb that amount.
 
-**Important code constraint:** `bootstrapDebtCap = globalDebtCap / 100`. Therefore, a 100,000 SUSD bootstrap would require `globalDebtCap >= 10,000,000 SUSD`. Do not raise the global debt cap to reach this target without separate risk calibration. If the reviewed debt cap is lower, reduce the bootstrap issuance accordingly (and reduce its paired pool SUSD inventory); do not bypass the cap.
+**Bootstrap cap is now independent:** the vault constructor accepts `bootstrapDebtCap` as a separate immutable value and enforces `0 < bootstrapDebtCap <= globalDebtCap`. A 100,000 SUSD bootstrap therefore does not mechanically require a 10,000,000 SUSD global debt ceiling. This separation is a configuration improvement, not evidence that either amount is safe; the bootstrap amount must still be bounded by demonstrated market depth and an approved loss budget.
 
-The separate 1,000,000 SOBY/WSOBY pool allocation plus the bootstrap SUSD inventory is only a proposed seed ratio. It does not establish a fair price or USD peg. Minimum reserve thresholds, price impact, TWAP manipulation cost, LP ownership/withdrawal controls, and liquidator sourcing must be evaluated before any seed transaction. Public borrowing and swaps remain locked until those checks pass.
+The separate 1,000,000 SOBY/WSOBY pool allocation plus bootstrap SUSD inventory is only a proposed seed ratio. It does not establish a fair price or USD peg. Minimum reserve thresholds, price impact, TWAP manipulation cost, LP ownership/withdrawal controls, and liquidator sourcing must be evaluated before any seed transaction. Public borrowing and swaps remain locked until those checks pass.
 
 ## 10. Initial-pool depth review and TWAP manipulation boundary
 
@@ -116,3 +116,15 @@ The previous vault implementation derived `bootstrapDebtCap = globalDebtCap / 10
 
 **Do not set the global debt cap to 10,000,000 SUSD merely to permit the 100,000 SUSD bootstrap.** The code now separates the one-time bootstrap cap as an explicit constructor/deployment parameter with invariant `0 < bootstrapDebtCap <= globalDebtCap`. The new constructor and deployment wiring require dedicated CI validation. The global debt ceiling remains unset for production until calibrated from demonstrated market depth and loss tolerance. The 100,000 SUSD bootstrap target is still not approved for execution.
 
+## 12. TWAP and liquidity-withdrawal stress regressions
+
+The Foundry suite now exercises the actual `SobyaV2Pair`, `SobyaV2Oracle`, and `SOBYMarketOracle` contracts together:
+
+- A reserve-ratio change is applied after the first 15 minutes of a 30-minute observation window. The resulting TWAP moves materially toward the manipulated spot ratio, demonstrating that a sustained reserve distortion contributes to the average; the 30-minute minimum alone is not a manipulation defense.
+- The test removes the pool's available LP position through the pair's real `transfer` + `burn` path. The market oracle rejects valuation while reserves are below the configured floors.
+- After both sides are re-seeded, the test rolls the oracle checkpoint and requires a fresh 30-minute observation interval before valuation is accepted again.
+- Existing regressions continue to cover stale observations, minimum-window enforcement, cumulative-price behavior, timestamp wrap, and historical TWAP readability after reserves reach zero.
+
+The current regression run passed **114 Foundry tests, 0 failed, 0 skipped**. These tests establish contract behavior for the modeled scenarios only. They do **not** quantify the cheapest attacker capital, simulate a competitive arbitrageur, prove safety under repeated block-by-block manipulation, establish a safe reserve floor, or prove that SUSD is worth USD 1.
+
+**Still required before activation:** a fork-based economic campaign with adversarial trades across multiple blocks, arbitrage enabled and disabled, repeated LP withdrawals/re-additions, observation rollover, price-recovery timing, and a quantified maximum bad-debt/loss budget. No production reserve thresholds or borrowing cap should be approved until that campaign is reviewed.
