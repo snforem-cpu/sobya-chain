@@ -42,3 +42,25 @@ Source-only and review-only. No contract has been deployed, no SUSD vault bindin
 - Foundry broadcasts each deployment operation as a separate transaction. Save every transaction hash and receipt. If a run stops after any successful transaction, do not rerun the script blindly: first reconcile all deployed addresses and the SUSD vault-binding state on-chain. A retry that creates a fresh SUSD token can leave orphaned contracts or create an unintended second pair.
 
 - Neither script adds liquidity, opens public borrowing, or changes the DEX frontend lock. Do not enable either release path until contract review, exact addresses, reserve thresholds, and a separate operational approval are complete.
+
+## Selected conservative launch configuration (engineering decision)
+
+The following values are the selected initial configuration for the proposed first pool. They are deployment inputs, not values silently applied by this source tree; the deployment release gate remains locked.
+
+| Parameter | Selected value | Rationale |
+|---|---:|---|
+| Global debt cap | 100,000 SUSD | Hard system-wide ceiling; immutable at deployment. |
+| Bootstrap debt cap | 100,000 SUSD | Separate one-time ceiling, equal to but never above the global cap. |
+| Initial bootstrap issuance | 70,000 SUSD | Initial inventory only; do not mint the full cap. |
+| Bootstrap collateral | 7,000,000 WSOBY | At the proposed initial pool ratio, starts at 1,000% collateralization and 10% LTV. |
+| Initial pool seed | 700,000 WSOBY + 70,000 SUSD | Initial proposed two-sided market inventory; separate from escrowed collateral. |
+| Uncommitted SOBY liquidity reserve | 300,000 SOBY | Held outside the initial pool; not counted as active depth. |
+| Oracle minimum WSOBY reserve | 350,000 WSOBY | 50% of the proposed initial WSOBY-side seed; below this the TWAP consumer fails closed. |
+| Oracle minimum SUSD reserve | 35,000 SUSD | 50% of the proposed initial SUSD-side seed; below this the TWAP consumer fails closed. |
+| Maximum LTV / liquidation ratio / bonus | 10% / 300% / 5% | Conservative initial risk parameters already wired into the deployment script. |
+
+All token quantities above assume 18 decimals. The reserve thresholds are minimum raw reserves on each side, not a guarantee against manipulation. The 30-minute to 2-hour TWAP remains mandatory. A reserve withdrawal or market movement that invalidates the TWAP or drops either reserve below its threshold must stop new borrowing and debt-backed withdrawals. Reassess the thresholds against observed depth and volume before any later expansion; do not lower them merely to keep borrowing open.
+
+At the proposed initial ratio of 0.1 SUSD per SOBY, 7,000,000 WSOBY is valued at 700,000 SUSD and 70,000 SUSD debt is 10% LTV / 1,000% collateralization. This is a relative pool ratio, not a USD valuation or peg. The 100,000 SUSD global cap leaves at most 30,000 SUSD of theoretical headroom after bootstrap, but the vault's 10% LTV still independently limits borrowing; no additional debt is automatically available without sufficient collateral value.
+
+The deployment environment must therefore be populated with these exact initial values: `SUSD_GLOBAL_DEBT_CAP=100000e18`, `SUSD_BOOTSTRAP_DEBT_CAP=100000e18`, `SUSD_MIN_WSOBY_RESERVE=350000e18`, and `SUSD_MIN_SUSD_RESERVE=35000e18`. The bootstrap script's initial amounts are `7000000e18` WSOBY and `70000e18` SUSD. Verify actual available balances and the final pair state before broadcasting. No deployment, mint, pool seed, or mainnet transaction is authorized by documenting these values.
