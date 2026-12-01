@@ -197,6 +197,10 @@ contract SOBYVault {
         uint256 remaining = p.collateral - amount;
 
         if (p.debt > 0) {
+            // A system-wide deficit freezes risk-increasing exits from every debt-bearing
+            // position until the recorded bad debt is repaid. This prevents healthy
+            // borrowers from withdrawing collateral while the vault is impaired.
+            require(totalBadDebt == 0, "SOBY_VAULT: BAD_DEBT_OUTSTANDING");
             require(!paused, "SOBY_VAULT: PAUSED");
             (uint256 priceWad, bool valid) = valuation.collateralPriceSUSDWad();
             require(valid && priceWad > 0, "SOBY_VAULT: ORACLE_INVALID");
