@@ -30,6 +30,9 @@ interface ISOBYMarketValuation {
 contract SOBYVault {
     uint256 public constant WAD = 1e18;
     uint256 public constant BPS = 10_000;
+    // Bootstrap positions must start above the 300% liquidation threshold
+    // under the planned 1,000,000 WSOBY / 70,000 SUSD seed ratio.
+    uint256 public constant MIN_BOOTSTRAP_WSOBY_PER_SUSD = 100;
 
     ISOBYVaultERC20 public immutable collateralToken;
     ISOBYVaultSUSD public immutable susd;
@@ -51,7 +54,7 @@ contract SOBYVault {
     mapping(address => Position) public positions;
     uint256 public totalDebt;
     // One-time bootstrap issuance has its own immutable cap, independently bounded by
-    // the global debt ceiling. The raw 10:1 collateral quantity guard is not a valuation
+    // the global debt ceiling. The raw 100:1 collateral quantity guard is not a valuation
     // or USD peg; later debt-backed withdrawals and liquidations still require valid TWAP.
     uint256 public immutable bootstrapDebtCap;
     bool public bootstrapUsed;
@@ -129,7 +132,7 @@ contract SOBYVault {
     }
 
     /// @notice One-time, tightly capped bootstrap issuance to create the first SUSD-side pool inventory.
-    /// @dev Admin-only, at least 10 WSOBY per SUSD by raw 18-decimal token units, and capped by
+    /// @dev Admin-only, at least 100 WSOBY per SUSD by raw 18-decimal token units, and capped by
     ///      the independent immutable bootstrapDebtCap (which cannot exceed globalDebtCap).
     ///      This ratio is an explicit launch constraint, NOT a market/USD price.
     ///      Collateral and debt are booked to recipient; debt-backed withdrawal and liquidation
@@ -145,7 +148,7 @@ contract SOBYVault {
         require(recipient != address(0), "SOBY_VAULT: ZERO_RECIPIENT");
         require(collateralAmount > 0 && susdAmount > 0, "SOBY_VAULT: ZERO_AMOUNT");
         require(susdAmount <= bootstrapDebtCap, "SOBY_VAULT: BOOTSTRAP_CAP");
-        require(collateralAmount / 10 >= susdAmount, "SOBY_VAULT: BOOTSTRAP_COLLATERAL_TOO_LOW");
+        require(collateralAmount / MIN_BOOTSTRAP_WSOBY_PER_SUSD >= susdAmount, "SOBY_VAULT: BOOTSTRAP_COLLATERAL_TOO_LOW");
 
         // Set before external token calls; a revert rolls this state change back atomically.
         bootstrapUsed = true;
