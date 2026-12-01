@@ -140,7 +140,7 @@ contract SOBYMainnetForkEconomicTest {
         pair = IForkPair(pairAddress);
 
         SOBYMarketOracle market = new SOBYMarketOracle(
-            pairAddress, TWAP_ADDRESS, WSOBY_ADDRESS, address(susd), 10_000 ether, 10_000 ether
+            pairAddress, TWAP_ADDRESS, WSOBY_ADDRESS, address(susd), 1_000 ether, 1_000 ether
         );
         valuation = new SOBYCompositeValuation(address(market));
         vault = new SOBYVault(
