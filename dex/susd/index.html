@@ -208,11 +208,19 @@ async function recover(){
  try{
   // Recovery is deliberately independent of deployment preflight and local session state.
   // Prefer the connected wallet provider; fall back to the configured public SOBYA RPC.
-  if(!readProvider){
-   if(typeof ethers==="undefined")throw Error("The ethers library did not load. Reload the page and try again.");
+  if(typeof ethers==="undefined")throw Error("The ethers library did not load. Reload the page and try again.");
+  if(!readProvider&&walletProvider)readProvider=new ethers.BrowserProvider(walletProvider);
+  if(!readProvider)readProvider=new ethers.JsonRpcProvider(RPC,{chainId:CHAIN,name:"SOBYA"});
+  let tx,receipt;
+  try{
+   [tx,receipt]=await Promise.all([readProvider.getTransaction(hash),readProvider.getTransactionReceipt(hash)]);
+  }catch(firstReadError){
+   if(readProvider instanceof ethers.JsonRpcProvider)throw firstReadError;
+   // MetaMask's provider may be connected to another network or temporarily unavailable.
+   // Retry the same read-only lookup against the configured public SOBYA RPC.
    readProvider=new ethers.JsonRpcProvider(RPC,{chainId:CHAIN,name:"SOBYA"});
+   [tx,receipt]=await Promise.all([readProvider.getTransaction(hash),readProvider.getTransactionReceipt(hash)]);
   }
-  const [tx,receipt]=await Promise.all([readProvider.getTransaction(hash),readProvider.getTransactionReceipt(hash)]);
   if(!tx&&!receipt)throw Error("Transaction not found by the connected wallet provider or configured SOBYA RPC.");
   const sender=(tx&&tx.from)||(receipt&&receipt.from)||"Unavailable";
   if(account&&sender!=="Unavailable"&&sender.toLowerCase()!==account.toLowerCase())throw Error("This transaction belongs to a different wallet. Connect the original deployer wallet.");
