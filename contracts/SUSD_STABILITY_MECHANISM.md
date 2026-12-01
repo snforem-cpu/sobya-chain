@@ -173,7 +173,7 @@ A successful run is a regression check, not an audit or proof of solvency. Produ
 
 `SOBYMainnetForkEconomicTest` now exercises the SUSD risk path against the **already deployed SOBYA WSOBY, Factory, and cumulative TWAP Oracle addresses** on the disposable mainnet fork used by CI. It verifies their on-chain bytecode and the Oracle-to-Factory link, then creates a fresh SUSD token, its pair in the deployed Factory, the market adapter, valuation, and vault only inside the fork.
 
-The scenario uses explicit, non-overlapping test allocations: 1,000,000 WSOBY escrowed as bootstrap collateral, 100,000 WSOBY plus 100,000 SUSD in the ephemeral pair, 1,000 WSOBY for a separate borrower, and 700,000 WSOBY as the attacker's gross sell input. Fork native SOBY is funded with Foundry's `vm.deal`; this is test-only balance injection, not evidence of owner-held or available production capital.
+The scenario uses explicit, non-overlapping test allocations: 1,000,000 WSOBY escrowed as bootstrap collateral, 10,000 WSOBY plus 10,000 SUSD in the ephemeral pair, 1,000 WSOBY for a separate borrower, and 700,000 WSOBY as the attacker's gross sell input. Fork native SOBY is funded with Foundry's `vm.deal`; this is test-only balance injection, not evidence of owner-held or available production capital.
 
 After a fresh 30-minute baseline TWAP, the borrower opens 100 SUSD debt at the 10% LTV ceiling. The attacker sells 700,000 WSOBY into the pair, then performs a reverse-flow counter-trade spending one tenth of the SUSD proceeds. The test emits a `ForkAttackMetrics` event recording gross WSOBY sold, SUSD output, WSOBY bought back, net WSOBY exposure, SUSD retained after liquidation, initial/stressed TWAP prices, and recorded bad debt. After another 30-minute TWAP interval it verifies the market price has moved below one tenth of its baseline, liquidates the stressed borrower using actual SUSD held by the test liquidator, checks residual bad-debt accounting, and confirms new borrowing is frozen.
 
@@ -182,19 +182,20 @@ After a fresh 30-minute baseline TWAP, the borrower opens 100 SUSD debt at the 1
 No production parameters, deployed contracts, balances, or release gates are changed by this test. No transaction is broadcast to SOBYA Mainnet. The SOBY/SUSD TWAP remains incapable of establishing SUSD/USD or a dollar redemption promise.
 
 
-### Observed disposable-fork trace (CI head `2c19e5b35c7f89b9d882d31ec984aba94ca403bc`)
+### Observed disposable-fork trace (CI head `a78e25096e07b16772e234d375f2b085c5b83f2e`, run `46672478067`)
 
-The `ForkAttackMetrics` event emitted by the passing fork test recorded:
+The `ForkAttackMetrics` event emitted by the passing fork test recorded the following values. The current test code seeds the ephemeral pair with **10,000 WSOBY + 10,000 SUSD** (not 100,000 on each side), then sells 700,000 WSOBY into it:
 
-| Metric | Fork trace |
+| Metric | Latest fork trace |
 |---|---:|
+| Initial pair reserves | 10,000 WSOBY + 10,000 SUSD |
 | Gross WSOBY sold | 700,000 |
-| SUSD received from attack | 87,467.101140 |
-| WSOBY bought back in counter-trade | 328,248.008042 |
-| Net WSOBY exposure after counter-trade | 371,751.991958 |
-| SUSD retained after liquidation | 78,677.431390 |
+| SUSD received from attack | 9,858.737110 |
+| WSOBY bought back in counter-trade | 620,782.309715 |
+| Net WSOBY exposure after counter-trade | 79,217.690285 |
+| SUSD retained after liquidation | 8,860.831442 |
 | Initial TWAP | 1.000000 SUSD/WSOBY |
-| Stressed TWAP | 0.045107 SUSD/WSOBY |
-| Recorded residual bad debt | 57.040363 SUSD |
+| Stressed TWAP | 0.012633555 SUSD/WSOBY |
+| Recorded residual bad debt | 87.968043 SUSD |
 
-These are observed balances/ratios in the disposable fork scenario only. The 700,000 WSOBY was injected with `vm.deal`, so it is not evidence that a real attacker or SOBYA owner has this capital. Net WSOBY exposure is not a USD-denominated loss, and the SUSD output/retained balance is not a dollar valuation. The scenario does not establish the cheapest manipulation strategy or the real-world cost to sustain a price distortion.
+This trace shows that the modeled shock drove the TWAP down by about **98.74%** and left about **87.97 SUSD** of the borrower's initial 100 SUSD debt recorded as bad debt. The test passes because it verifies that the oracle captures the shock, liquidation records the residual deficit, and borrowing freezes; it does **not** pass because the system resisted the shock or kept losses below an approved budget. The 700,000 WSOBY was injected with `vm.deal`, the reverse trade is deterministic, and the pair is ephemeral fork state. These figures are not a live-market attack-cost estimate, USD-denominated loss, or evidence of available production capital. The trace also does not establish the cheapest attack, a safe reserve floor, or a production loss budget.
