@@ -129,8 +129,9 @@ contract SOBYVault {
     }
 
     /// @notice One-time, tightly capped bootstrap issuance to create the first SUSD-side pool inventory.
-    /// @dev Admin-only, at least 10 WSOBY per SUSD by raw 18-decimal token units, and capped at
-    ///      1% of globalDebtCap. This ratio is an explicit launch constraint, NOT a market/USD price.
+    /// @dev Admin-only, at least 10 WSOBY per SUSD by raw 18-decimal token units, and capped by
+    ///      the independent immutable bootstrapDebtCap (which cannot exceed globalDebtCap).
+    ///      This ratio is an explicit launch constraint, NOT a market/USD price.
     ///      Collateral and debt are booked to recipient; debt-backed withdrawal and liquidation
     ///      remain blocked until the real SOBY/SUSD TWAP becomes valid.
     function bootstrapIssue(
