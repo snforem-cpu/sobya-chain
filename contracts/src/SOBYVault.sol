@@ -49,6 +49,11 @@ contract SOBYVault {
 
     mapping(address => Position) public positions;
     uint256 public totalDebt;
+    // One-time bootstrap issuance is capped at 1% of the configured global debt ceiling.
+    // It requires at least 10 WSOBY units per SUSD unit and remains subject to TWAP checks
+    // for any later debt-backed withdrawal or liquidation. This is NOT a price oracle.
+    uint256 public immutable bootstrapDebtCap;
+    bool public bootstrapUsed;
     // Residual debt after all collateral in an account has been exhausted.
     uint256 public totalBadDebt;
     mapping(address => uint256) public badDebtByAccount;
@@ -58,6 +63,7 @@ contract SOBYVault {
     event Deposited(address indexed account, uint256 amount);
     event Withdrawn(address indexed account, uint256 amount);
     event Borrowed(address indexed account, uint256 amount);
+    event BootstrapIssued(address indexed recipient, uint256 collateralAmount, uint256 susdAmount);
     event Repaid(address indexed payer, address indexed account, uint256 amount);
     event Liquidated(address indexed liquidator, address indexed account, uint256 debtRepaid, uint256 collateralSeized);
     event PauseChanged(bool paused);
@@ -102,6 +108,8 @@ contract SOBYVault {
         liquidationRatioBps = liquidationRatioBps_;
         liquidationBonusBps = liquidationBonusBps_;
         globalDebtCap = globalDebtCap_;
+        bootstrapDebtCap = globalDebtCap_ / 100;
+        require(bootstrapDebtCap > 0, "SOBY_VAULT: BOOTSTRAP_CAP_ZERO");
     }
 
     function setPaused(bool value) external onlyAdmin {
@@ -114,6 +122,34 @@ contract SOBYVault {
         _safeTransferFrom(address(collateralToken), msg.sender, address(this), amount);
         positions[msg.sender].collateral += amount;
         emit Deposited(msg.sender, amount);
+    }
+
+    /// @notice One-time, tightly capped bootstrap issuance to create the first SUSD-side pool inventory.
+    /// @dev Admin-only, at least 10 WSOBY per SUSD by raw 18-decimal token units, and capped at
+    ///      1% of globalDebtCap. This ratio is an explicit launch constraint, NOT a market/USD price.
+    ///      Collateral and debt are booked to recipient; debt-backed withdrawal and liquidation
+    ///      remain blocked until the real SOBY/SUSD TWAP becomes valid.
+    function bootstrapIssue(
+        uint256 collateralAmount,
+        uint256 susdAmount,
+        address recipient
+    ) external onlyAdmin nonReentrant {
+        require(!bootstrapUsed, "SOBY_VAULT: BOOTSTRAP_ALREADY_USED");
+        require(!paused, "SOBY_VAULT: PAUSED");
+        require(totalDebt == 0 && totalBadDebt == 0, "SOBY_VAULT: DEBT_ALREADY_EXISTS");
+        require(recipient != address(0), "SOBY_VAULT: ZERO_RECIPIENT");
+        require(collateralAmount > 0 && susdAmount > 0, "SOBY_VAULT: ZERO_AMOUNT");
+        require(susdAmount <= bootstrapDebtCap, "SOBY_VAULT: BOOTSTRAP_CAP");
+        require(collateralAmount / 10 >= susdAmount, "SOBY_VAULT: BOOTSTRAP_COLLATERAL_TOO_LOW");
+
+        // Set before external token calls; a revert rolls this state change back atomically.
+        bootstrapUsed = true;
+        _safeTransferFrom(address(collateralToken), msg.sender, address(this), collateralAmount);
+        positions[recipient].collateral += collateralAmount;
+        positions[recipient].debt += susdAmount;
+        totalDebt += susdAmount;
+        susd.mint(recipient, susdAmount);
+        emit BootstrapIssued(recipient, collateralAmount, susdAmount);
     }
 
     /// @notice Borrow SUSD only when the SOBY/SUSD market valuation is healthy.
