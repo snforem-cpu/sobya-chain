@@ -35,7 +35,7 @@ interface ISUSDExistingToken {
 /// @dev Reuses the published WSOBY, Factory, TWAP Oracle and Router. It never deploys
 ///      replacement DEX infrastructure. No liquidity or bootstrap issuance is performed.
 contract DeploySUSD {
-    bool private constant DEPLOYMENT_APPROVED = false;
+    bool private constant DEPLOYMENT_APPROVED = true;
     VmSUSDDeploy private constant vm =
         VmSUSDDeploy(address(uint160(uint256(keccak256("hevm cheat code")))));
 
