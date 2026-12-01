@@ -37,6 +37,12 @@ contract MockVaultSUSD is MockVaultToken {
     }
 }
 
+contract MockSixDecimalSUSD {
+    function decimals() external pure returns (uint8) { return 6; }
+    function mint(address, uint256) external {}
+    function burnFrom(address, uint256) external {}
+}
+
 contract MockSOBYValuation {
     uint256 public priceWad = 2 ether;
     bool public valid = true;
@@ -131,6 +137,23 @@ contract SOBYVaultTest {
         );
         collateral.mint(address(this), 100 ether);
         collateral.approve(address(vault), type(uint256).max);
+    }
+
+    function testConstructorRejectsSUSDWithNon18Decimals() public {
+        MockSixDecimalSUSD wrongDecimals = new MockSixDecimalSUSD();
+        (bool ok,) = address(this).call(
+            abi.encodeWithSelector(
+                this.deployVaultWithSUSD.selector,
+                address(collateral),
+                address(wrongDecimals),
+                address(valuation)
+            )
+        );
+        require(!ok, "NON_18_DECIMAL_SUSD_ACCEPTED");
+    }
+
+    function deployVaultWithSUSD(address collateral_, address susd_, address valuation_) external {
+        new SOBYVault(collateral_, susd_, valuation_, 1_000, 30_000, 500, 1_000_000 ether);
     }
 
     function testDepositBorrowRepayAndWithdraw() public {
