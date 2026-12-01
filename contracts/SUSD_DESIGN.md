@@ -13,13 +13,15 @@
 - `SUSD.sol`: ERC-20-compatible token with one-time vault binding; only the configured vault can mint or burn.
 - `SOBYMarketOracle.sol`: reads the SOBYA V2 TWAP for the configured SOBY/SUSD pair, checks minimum reserves on both sides, and reports SUSD per SOBY normalized to 18 decimals.
 - `SOBYCompositeValuation.sol`: validates the SOBY/SUSD TWAP duration and exposes it as the relative collateral and liquidation price. It no longer requires an external SUSD/USD reference.
-- `SOBYVault.sol`: implements WSOBY collateral accounting, capped SUSD borrowing, repayment, collateral withdrawal, and SUSD-funded liquidation. Liquidation transfers WSOBY to the liquidator; it does not execute a market sale.
+- `SOBYVault.sol`: implements WSOBY collateral accounting, one-time capped bootstrap issuance for initial pool inventory, capped TWAP-gated borrowing, repayment, collateral withdrawal, and SUSD-funded liquidation. Liquidation transfers WSOBY to the liquidator; it does not execute a market sale.
 
 ## Critical boundary
 
 The refactor removes the independent SUSD/USD feed from vault LTV accounting. Both collateral value and debt are expressed in SUSD units, so the vault can enforce a relative collateral ratio without converting either side into dollars.
 
 This does **not** establish the dollar value of SUSD. The current adapter still requires a real, sufficiently deep SOBY/SUSD TWAP. If no two-sided pool exists, or its reserves are too small, the observation is stale, or the market is manipulable, borrowing and debt-backed withdrawals fail closed. Repayment remains available. Liquidation also requires a valid TWAP and a liquidator with actual SUSD.
+
+A one-time admin-only bootstrap can issue a small, debt-accounted SUSD amount against escrowed WSOBY before the pool exists (maximum 1% of the global debt cap, at least 10 WSOBY units per SUSD unit). This token-unit ratio is not a valuation or peg. The bootstrap collateral remains locked against withdrawal until a valid market TWAP exists.
 
 A zero-liquidity pool cannot produce a reliable market price. This refactor removes one external dependency but does not create the first pool, market depth, SUSD buyers, liquidators, or dollar redemption capacity. A hard-coded $1 or fixed exchange ratio must not be represented as a market price.
 
