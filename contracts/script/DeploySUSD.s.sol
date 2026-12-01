@@ -104,6 +104,11 @@ contract DeploySUSD {
         address router = vm.envAddress("SUSD_ROUTER_ADDRESS");
         uint256 globalDebtCap = vm.envUint("SUSD_GLOBAL_DEBT_CAP");
         uint256 bootstrapDebtCap = vm.envUint("SUSD_BOOTSTRAP_DEBT_CAP");
+        // Validate immutable debt-cap relationships before the first broadcast.
+        // Foundry scripts broadcast each deployment transaction separately; catching
+        // a bad cap here avoids leaving partially deployed/orphaned SUSD infrastructure.
+        require(bootstrapDebtCap > 0, "SUSD: BOOTSTRAP_CAP_ZERO");
+        require(bootstrapDebtCap <= globalDebtCap, "SUSD: BOOTSTRAP_CAP_EXCEEDS_GLOBAL");
         uint256 minWSOBYReserve = vm.envUint("SUSD_MIN_WSOBY_RESERVE");
         uint256 minSUSDReserve = vm.envUint("SUSD_MIN_SUSD_RESERVE");
 
