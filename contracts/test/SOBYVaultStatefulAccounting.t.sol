@@ -113,7 +113,7 @@ contract SOBYVaultStatefulAccountingTest {
         valuation = new StatefulMockValuation();
         vault = new SOBYVault(
             address(collateral), address(susd), address(valuation),
-            1_000, 30_000, 500, 1_000_000 ether
+            1_000, 30_000, 500, 1_000_000 ether, 100_000 ether
         );
         accountA = new StatefulVaultActor();
         accountB = new StatefulVaultActor();
