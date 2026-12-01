@@ -43,6 +43,7 @@ contract BootstrapSUSD {
 
         require(wsobyAddress.code.length > 0 && vaultAddress.code.length > 0, "SUSD_BOOTSTRAP: BAD_CONTRACT");
         require(adminAddress != address(0), "SUSD_BOOTSTRAP: ZERO_ADMIN");
+        require(adminAddress.balance >= collateralAmount, "SUSD_BOOTSTRAP: INSUFFICIENT_NATIVE_SOBY");
         require(recipient != address(0), "SUSD_BOOTSTRAP: ZERO_RECIPIENT");
         require(IWSOBYBootstrap(wsobyAddress).decimals() == 18, "SUSD_BOOTSTRAP: WSOBY_DECIMALS");
         require(collateralAmount > 0 && susdAmount > 0, "SUSD_BOOTSTRAP: ZERO_AMOUNT");
