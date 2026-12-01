@@ -163,8 +163,9 @@ contract SobyaV2OracleTest {
         require(elapsed == 30 minutes, "MANIPULATION_WINDOW");
         // The first 15 minutes were at 1:1; the next 15 minutes accrued at 91/110.
         // A sustained reserve distortion therefore moves the 30-minute average materially.
-        require(averagePrice < (2 ** 112) * 95 / 100, "SUSTAINED_MOVE_NOT_REFLECTED");
-        require(averagePrice > (2 ** 112) * 90 / 100, "TWAP_MOVE_OUT_OF_EXPECTED_RANGE");
+        uint256 q112 = uint256(1) << 112;
+        require(averagePrice < q112 * 95 / 100, "SUSTAINED_MOVE_NOT_REFLECTED");
+        require(averagePrice > q112 * 90 / 100, "TWAP_MOVE_OUT_OF_EXPECTED_RANGE");
     }
 
     /// @dev Confirms that current reserve floors stop valuation after LP-side depth collapses,
