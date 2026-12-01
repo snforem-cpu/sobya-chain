@@ -115,6 +115,63 @@ contract SOBYMarketAdversarialCampaignTest {
         require(twapAt30 > 0, "TWAP_30_ZERO");
     }
 
+    event AttackCostMetrics(
+        uint256 initialWsobyReserve,
+        uint256 initialSusdReserve,
+        uint256 wsobyCommitted,
+        uint256 susdReceived,
+        uint256 spotPriceAfterShock,
+        uint256 twapPriceAfterThirtyMinutes
+    );
+
+    function testLpWithdrawalBelowReserveFloorDisablesCollateralValuation() public {
+        vm.warp(block.timestamp + 30 minutes);
+        oracle.update(address(pair));
+        (uint256 beforePrice, bool beforeValid) = valuation.collateralPriceSUSDWad();
+        require(beforeValid && beforePrice > 0, "BASE_TWAP_INVALID");
+
+        // Remove 99.9% of LP tokens. The historical TWAP exists, but current
+        // reserves fall below the immutable market-oracle depth floors.
+        uint256 lpBalance = pair.balanceOf(address(this));
+        pair.transfer(address(pair), lpBalance * 999 / 1_000);
+        pair.burn(address(this));
+
+        (bool priceCallOk,) = address(market).staticcall(
+            abi.encodeWithSelector(market.sobyInSUSD.selector)
+        );
+        require(!priceCallOk, "VALUATION_ALLOWED_AFTER_LP_WITHDRAWAL");
+        (uint256 afterPrice, bool afterValid) = valuation.collateralPriceSUSDWad();
+        require(!afterValid && afterPrice == 0, "VAULT_ORACLE_DID_NOT_FAIL_CLOSED");
+    }
+
+    function testMeasuredShockCostAndThirtyMinuteTwapCapture() public {
+        vm.warp(block.timestamp + 30 minutes);
+        oracle.update(address(pair));
+        (uint256 baseline, bool baselineValid) = valuation.collateralPriceSUSDWad();
+        require(baselineValid, "BASELINE_INVALID");
+
+        (uint112 r0, uint112 r1,) = pair.getReserves();
+        uint256 initialWsoby = pair.token0() == address(wsoby) ? uint256(r0) : uint256(r1);
+        uint256 initialSusd = pair.token0() == address(susd) ? uint256(r0) : uint256(r1);
+
+        uint256 wsobyBefore = wsoby.balanceOf(address(this));
+        uint256 susdBefore = susd.balanceOf(address(this));
+        _swapExactIn(address(wsoby), 5_000 ether);
+        uint256 wsobyCommitted = wsobyBefore - wsoby.balanceOf(address(this));
+        uint256 susdReceived = susd.balanceOf(address(this)) - susdBefore;
+        uint256 spotAfterShock = _spotSUSDPerWSOBY();
+
+        vm.warp(block.timestamp + 30 minutes);
+        oracle.update(address(pair));
+        (uint256 shockedTwap, bool shockedValid) = valuation.collateralPriceSUSDWad();
+        require(shockedValid && shockedTwap < baseline / 10, "THIRTY_MINUTE_SHOCK_NOT_CAPTURED");
+        emit AttackCostMetrics(
+            initialWsoby, initialSusd, wsobyCommitted, susdReceived, spotAfterShock, shockedTwap
+        );
+        require(wsobyCommitted == 5_000 ether, "ATTACK_INPUT_NOT_MEASURED");
+        require(susdReceived > 0 && spotAfterShock < baseline / 10, "ATTACK_OUTPUT_NOT_MEASURED");
+    }
+
     function testSustainedReserveCollapseCanCreateBadDebtAndFreezeBorrowing() public {
         vm.warp(block.timestamp + 30 minutes);
         oracle.update(address(pair));
