@@ -168,6 +168,42 @@ contract SobyaV2OracleTest {
         require(averagePrice > q112 * 90 / 100, "TWAP_MOVE_OUT_OF_EXPECTED_RANGE");
     }
 
+    /// @dev Models a multi-interval reserve shock followed by reverse-flow arbitrage.
+    ///      This checks TWAP response to a bounded sequence; it is not a proof of real-world attack cost.
+    function testMultiIntervalManipulationAndReverseArbitrageAreReflectedInTwap() public {
+        address token0 = pair.token0();
+        OracleMockToken input0 = token0 == address(tokenA) ? tokenA : tokenB;
+        OracleMockToken input1 = token0 == address(tokenA) ? tokenB : tokenA;
+
+        oracle.update(address(pair));
+
+        // First 10 minutes accrue at parity.
+        vm.warp(block.timestamp + 10 minutes);
+
+        // Distort token1/token0 from 1.0 toward 0.7 using the real pair swap path.
+        input0.transfer(address(pair), 20 ether);
+        pair.swap(0, 16 ether, address(this));
+
+        // Second 10 minutes accrue at the distorted reserve ratio.
+        vm.warp(block.timestamp + 10 minutes);
+
+        // Model a reverse arbitrage flow that partially restores the ratio.
+        input1.transfer(address(pair), 16 ether);
+        pair.swap(12 ether, 0, address(this));
+
+        // Third 10 minutes accrue after partial recovery.
+        vm.warp(block.timestamp + 10 minutes);
+
+        (uint256 averagePrice, uint32 elapsed) =
+            oracle.consultPriceX112(address(pair), token0);
+        uint256 q112 = uint256(1) << 112;
+        require(elapsed == 30 minutes, "MULTI_INTERVAL_WINDOW");
+        // The average must reflect both the distorted interval and subsequent recovery:
+        // it is below parity, but above the first manipulated spot ratio (~0.7).
+        require(averagePrice < q112 * 90 / 100, "TWAP_IGNORED_MANIPULATION");
+        require(averagePrice > q112 * 85 / 100, "ARBITRAGE_RECOVERY_NOT_REFLECTED");
+    }
+
     /// @dev Confirms that current reserve floors stop valuation after LP-side depth collapses,
     ///      and that a fresh observation window is required after depth is restored.
     function testMarketOracleFailsClosedBelowReserveFloorAndRecoversAfterFreshWindow() public {
