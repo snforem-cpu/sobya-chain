@@ -103,6 +103,7 @@ contract DeploySUSD {
         address twapOracle = vm.envAddress("SUSD_TWAP_ORACLE_ADDRESS");
         address router = vm.envAddress("SUSD_ROUTER_ADDRESS");
         uint256 globalDebtCap = vm.envUint("SUSD_GLOBAL_DEBT_CAP");
+        uint256 bootstrapDebtCap = vm.envUint("SUSD_BOOTSTRAP_DEBT_CAP");
         uint256 minWSOBYReserve = vm.envUint("SUSD_MIN_WSOBY_RESERVE");
         uint256 minSUSDReserve = vm.envUint("SUSD_MIN_SUSD_RESERVE");
 
@@ -141,7 +142,8 @@ contract DeploySUSD {
             1_000,
             30_000,
             500,
-            globalDebtCap
+            globalDebtCap,
+            bootstrapDebtCap
         ));
 
         // One-time binding: only after the vault has been fully constructed.
