@@ -103,6 +103,18 @@ contract SOBYMainnetForkEconomicTest {
     uint256 private grossWsobySold;
     uint256 private susdAttackOutput;
     uint256 private wsobyBoughtBack;
+    uint256 private stressedPrice;
+
+    event ForkAttackMetrics(
+        uint256 grossWsobySold,
+        uint256 susdAttackOutput,
+        uint256 wsobyBoughtBack,
+        uint256 netWsobyExposure,
+        uint256 susdRetainedAfterLiquidation,
+        uint256 initialTwapPrice,
+        uint256 stressedTwapPrice,
+        uint256 recordedBadDebt
+    );
 
     function testForkRealDexInfrastructureSUSDShockArbitrageAndBadDebt() external {
         if (block.chainid != 357812033857) return;
@@ -188,8 +200,9 @@ contract SOBYMainnetForkEconomicTest {
         // immediately after the attack; let the full minimum period elapse first.
         vm.warp(block.timestamp + 30 minutes);
         oracle.update(address(pair));
-        (uint256 stressedTwap, bool stressedValid) = valuation.liquidationPriceSUSDWad();
-        require(stressedValid && stressedTwap < initialPrice / 10,
+        bool stressedValid;
+        (stressedPrice, stressedValid) = valuation.liquidationPriceSUSDWad();
+        require(stressedValid && stressedPrice < initialPrice / 10,
             "FORK_TWAP_DID_NOT_CAPTURE_SHOCK");
     }
 
@@ -202,8 +215,15 @@ contract SOBYMainnetForkEconomicTest {
             abi.encodeWithSelector(vault.borrow.selector, 1 wei)
         );
         require(!borrowOk, "FORK_BORROW_NOT_FROZEN");
-        require(grossWsobySold - wsobyBoughtBack > 0, "FORK_NET_WSOBY_NOT_MEASURED");
-        require(susd.balanceOf(address(this)) > 0, "FORK_NET_SUSD_NOT_MEASURED");
+        uint256 netWsobyExposure = grossWsobySold - wsobyBoughtBack;
+        uint256 susdRetained = susd.balanceOf(address(this));
+        uint256 badDebt = vault.totalBadDebt();
+        require(netWsobyExposure > 0, "FORK_NET_WSOBY_NOT_MEASURED");
+        require(susdRetained > 0, "FORK_NET_SUSD_NOT_MEASURED");
+        emit ForkAttackMetrics(
+            grossWsobySold, susdAttackOutput, wsobyBoughtBack, netWsobyExposure,
+            susdRetained, initialPrice, stressedPrice, badDebt
+        );
     }
 
     function _forkSwapExactIn(address tokenIn, uint256 amountIn) private {
