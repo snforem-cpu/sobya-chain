@@ -7,7 +7,7 @@ import "../src/SOBYMarketOracle.sol";
 import "../src/SOBYCompositeValuation.sol";
 
 interface VmSUSDDeploy {
-    function startBroadcast() external;
+    function startBroadcast(address signer) external;
     function stopBroadcast() external;
     function envUint(string calldata name) external returns (uint256);
     function envAddress(string calldata name) external returns (address);
@@ -98,6 +98,8 @@ contract DeploySUSD {
         require(DEPLOYMENT_APPROVED, "SUSD: RELEASE_GATE_LOCKED");
         require(block.chainid == 357812033857, "SUSD: WRONG_CHAIN_ID");
 
+        address adminAddress = vm.envAddress("SUSD_ADMIN_ADDRESS");
+        require(adminAddress != address(0), "SUSD: ZERO_ADMIN");
         address wsoby = vm.envAddress("SUSD_WSOBY_ADDRESS");
         address factory = vm.envAddress("SUSD_FACTORY_ADDRESS");
         address twapOracle = vm.envAddress("SUSD_TWAP_ORACLE_ADDRESS");
@@ -117,7 +119,7 @@ contract DeploySUSD {
             globalDebtCap, minWSOBYReserve, minSUSDReserve
         );
 
-        vm.startBroadcast();
+        vm.startBroadcast(adminAddress);
         DeploymentAddresses memory d;
         d.wsoby = wsoby;
         d.factory = factory;
