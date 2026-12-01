@@ -15,7 +15,20 @@ This enables development of a SOBY-backed credit system without an initial dolla
 5. Repayment burns SUSD and remains available during oracle outages and pause.
 6. No uncollateralized minting, rebasing, or automatic supply expansion/contraction is used.
 
-## 3. Market-based adjustment (not a peg controller)
+## 3. One-time bootstrap before the first pool
+
+The vault includes a restricted `bootstrapIssue` path to break the initial circular dependency (no pool means no TWAP, while no SUSD means no first pool):
+
+- Only the vault admin can call it, exactly once, before any debt exists.
+- It escrows real WSOBY from the admin and books both collateral and debt to the named recipient.
+- The bootstrap debt is capped at 1% of the global debt ceiling.
+- It requires at least 10 raw 18-decimal WSOBY units for each SUSD unit issued. This is a token-quantity launch guard only; it is not a valuation, an oracle, a dollar peg, or proof of solvency.
+- The issued SUSD can be used as initial pool inventory. The bootstrap collateral cannot be withdrawn against debt until a valid market TWAP exists; thereafter ordinary LTV checks apply. Liquidation likewise still requires a valid TWAP and actual SUSD from a liquidator.
+- The bootstrap is not repeatable and cannot be used for public borrowing. The admin must choose the amount and recipient carefully; the initial pool ratio is still a market-launch choice and can be manipulated if liquidity is thin.
+
+This is a deliberately small, one-shot technical bootstrap, not a mechanism that creates external value or guarantees $1.
+
+## 4. Market-based adjustment (not a peg controller)
 
 - If SUSD trades below a user's debt unit, borrowers or third parties may choose to buy SUSD and repay debt, reducing outstanding supply.
 - If SUSD trades above its debt unit, additional SUSD can be borrowed only against real WSOBY collateral and within risk limits.
@@ -23,7 +36,7 @@ This enables development of a SOBY-backed credit system without an initial dolla
 
 The protocol does not conduct unfunded buybacks or claim that a market ratio is a dollar reference.
 
-## 4. Market oracle and zero-liquidity boundary
+## 5. Market oracle and zero-liquidity boundary
 
 The valuation adapter requires a valid SOBY/SUSD TWAP observed for at least 30 minutes and no more than 2 hours. The underlying market oracle checks pair identity and minimum reserves.
 
@@ -31,7 +44,7 @@ The valuation adapter requires a valid SOBY/SUSD TWAP observed for at least 30 m
 
 This is an important remaining bootstrap constraint: removing the external USD feed does not manufacture the initial SOBY/SUSD market or its two-sided liquidity. A fixed $1 or hard-coded exchange ratio is not an acceptable substitute for a real market observation.
 
-## 5. Liquidation and loss containment
+## 6. Liquidation and loss containment
 
 - Liquidation settles SUSD debt against WSOBY using the validated SOBY/SUSD TWAP.
 - The liquidator must transfer actual SUSD and receives only collateral corresponding to the amount repaid.
@@ -41,11 +54,11 @@ This is an important remaining bootstrap constraint: removing the external USD f
 
 This is loss containment, not a funded backstop.
 
-## 6. Risk parameters
+## 7. Risk parameters
 
 The existing 10% LTV, 300% liquidation ratio, 5% bonus, global debt cap, reserve-depth thresholds, and TWAP windows are test starting points only. They must not be treated as production-calibrated values. Stress testing must include rapid SOBY declines, thin liquidity, liquidity withdrawal, oracle outage/recovery, partial liquidations, dust, and no-bidder conditions.
 
-## 7. What SUSD does and does not promise
+## 8. What SUSD does and does not promise
 
 SUSD is intended to be useful as an internal SOBYA credit/payment unit. The current design does not prove or guarantee that one SUSD equals one US dollar, can be redeemed for one dollar, or can always be sold. A genuine dollar peg requires independent dollar price discovery and an enforceable, funded redemption or arbitrage mechanism.
 
