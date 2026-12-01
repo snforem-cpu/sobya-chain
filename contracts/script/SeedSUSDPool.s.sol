@@ -80,7 +80,11 @@ contract SeedSUSDPool {
             p.wsobyAmount, p.susdAmount, p.admin, block.timestamp + 15 minutes
         );
         (uint112 r0, uint112 r1,) = ISeedPair(p.pair).getReserves();
-        require(r0 > 0 && r1 > 0, "SUSD_SEED: RESERVES_NOT_UPDATED");
+        address t0 = ISeedPair(p.pair).token0();
+        uint256 wsobyReserve = t0 == p.wsoby ? uint256(r0) : uint256(r1);
+        uint256 susdReserve = t0 == p.susd ? uint256(r0) : uint256(r1);
+        require(wsobyReserve >= 350_000 ether, "SUSD_SEED: WSOBY_RESERVE_BELOW_FLOOR");
+        require(susdReserve >= 35_000 ether, "SUSD_SEED: SUSD_RESERVE_BELOW_FLOOR");
         vm.stopBroadcast();
     }
 
