@@ -142,3 +142,16 @@ A further bounded regression, `testMultiIntervalManipulationAndReverseArbitrageA
 - Separately makes the valuation unavailable and verifies borrowing and liquidation fail closed while repayment remains available.
 
 **Scope limitation:** this is a vault integration regression with a deterministic valuation adapter. It proves how the vault reacts when a validated market price changes; it does not prove that a live TWAP will move by these amounts, estimate manipulation capital, model competing arbitrageurs, or establish a safe production LTV/liquidation ratio. Those require fork-based, multi-actor market simulations and measured pool depth. No production risk parameter is approved by this test.
+
+
+## 13. Vault decisions wired to the live TWAP path (bounded integration tests)
+
+`SOBYMarketVaultIntegration.t.sol` now exercises the actual in-repository V2 pair, cumulative-price oracle, market adapter, composite valuation, and vault together rather than replacing the valuation with a programmable mock:
+
+- A 1,000 WSOBY / 2,000 SUSD test pool is observed for the full 30-minute minimum window. The initial market valuation is checked near 2 SUSD per WSOBY, and a 100 WSOBY collateral position can borrow 20 SUSD at the configured 10% LTV.
+- A real pair swap then changes reserves. After the next observation window, the market TWAP is consumed by the vault and an additional borrow is rejected without changing debt or minting SUSD.
+- A separate sequence opens the same 20 SUSD debt, moves the pool price down, waits for the oracle window, confirms the position crosses the configured 300% liquidation threshold, and executes a partial liquidation against the TWAP-derived valuation. Debt and collateral balances are asserted after settlement.
+
+The tests passed as part of the 119-test Foundry run on the current PR head. These are deterministic local simulations using test tokens and a shallow synthetic pool. They do **not** estimate the attacker's net cost after arbitrage, prove manipulation resistance on a live market, model external venues or MEV, or establish a safe production LTV/debt cap. A fork-based multi-block adversarial campaign with measured capital, arbitrage response, liquidity-provider behavior, and explicit loss-budget assertions remains a release blocker.
+
+The bootstrap-cap source comment was also corrected: the immutable bootstrap cap is independently configured and bounded by the global debt ceiling; it is no longer described as 1% of that ceiling.
