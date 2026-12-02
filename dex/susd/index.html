@@ -107,7 +107,7 @@ async function connect(){
     }
   }
   ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
-  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!!store.steps.bootstrap;$("seed").disabled=!!store.steps.seed;
+  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!store.steps.bootstrap||!!store.steps.seed;
   say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
   say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":(store.steps.core?"Stage 1 verified complete. Stage 2 is ready for its on-chain preflight. Existing WSOBY will be used first; no wrapping is needed if the balance is sufficient.":"Stage 1 is not yet verified for this connected wallet. No transaction can be sent."));
   say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":"Waiting for Stage 2.");
