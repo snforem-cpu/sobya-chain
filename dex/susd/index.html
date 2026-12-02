@@ -385,7 +385,7 @@ async function runBootstrap(){
   store.steps.bootstrap=true;save();say("bootstrapStatus","Bootstrap confirmed: 7,000,000 WSOBY collateral and 70,000 SUSD debt/issuance recorded.");
   $("seed").disabled=false;
  }catch(e){say("bootstrapStatus","Stopped: "+short(e)+". Completed transaction hashes are saved. Inspect pending hashes before retrying.")}
- finally{busy=false;$("bootstrap").disabled=!ready||!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+ finally{busy=false;$("bootstrap").disabled=!ready||!store.steps.core||!!store.steps.bootstrap;$("checkSeed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed;$("seed").disabled=true;seedPreflightPassed=false}
 }
 async function runSeed(){
  if(!ready||busy||!store.steps.bootstrap||!seedPreflightPassed)return;busy=true;$("seed").disabled=true;
@@ -463,7 +463,7 @@ async function recover(){
       }
      }catch(_){}
     }
-    if(recovered){say("recoverStatus","Bootstrap issuance confirmed from the successful SOBYVault receipt and BootstrapIssued event. Completion saved; it will not be submitted again.");say("bootstrapStatus","Bootstrap recovered as complete from transaction receipt.");$("bootstrap").disabled=true;$("seed").disabled=false;row($("recoverDetails"),"Recovery record","70,000 SUSD issuance and 7,000,000 WSOBY collateral confirmed from event logs.");return}
+    if(recovered){say("recoverStatus","Bootstrap issuance confirmed from the successful SOBYVault receipt and BootstrapIssued event. Completion saved; it will not be submitted again.");say("bootstrapStatus","Bootstrap recovered as complete from transaction receipt.");$("bootstrap").disabled=true;$("checkSeed").disabled=false;$("seed").disabled=true;row($("recoverDetails"),"Recovery record","70,000 SUSD issuance and 7,000,000 WSOBY collateral confirmed from event logs.");return}
    }
    say("recoverStatus","Transaction succeeded but did not create a contract. This is a contract interaction, not a deployment. Inspect its receipt logs and on-chain state; do not resend it.");return
   }
