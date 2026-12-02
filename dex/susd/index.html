@@ -94,9 +94,21 @@ async function connect(){
   const bal=await provider.getBalance(account);$("balance").textContent=fmt(bal);
   loadStore();renderRecords();
   await validateExistingDex();
+  // Rebuild Stage 1 completion from the already-saved deployment records and live chain state.
+  // This prevents a local step flag loss from locking the one-time bootstrap after successful deployment.
+  const coreNames=["SUSD","Pair","SOBYMarketOracle","SOBYCompositeValuation","SOBYVault"];
+  const coreAddresses=coreNames.map(n=>store.addresses[n]);
+  if(!store.steps.core && coreAddresses.every(a=>/^0x[a-fA-F0-9]{40}$/.test(a||""))){
+    const code=await Promise.all(coreAddresses.map(a=>provider.getCode(a)));
+    const susdCheck=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,provider);
+    const boundVault=await susdCheck.vault();
+    if(code.every(c=>c!=="0x") && boundVault.toLowerCase()===store.addresses.SOBYVault.toLowerCase()){
+      store.steps.core=true;save();
+    }
+  }
   ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
-  $("deployCore").disabled=false;$("bootstrap").disabled=!!store.steps.bootstrap;$("seed").disabled=!!store.steps.seed;
-  say("coreStatus",store.steps.core?"SUSD infrastructure deployment recorded.":"Ready for Stage 1.");
+  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!!store.steps.bootstrap;$("seed").disabled=!!store.steps.seed;
+  say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
   say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":"Waiting for Stage 1.");
   say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":"Waiting for Stage 2.");
  }catch(e){ready=false;say("connectStatus","Connection/preflight failed: "+short(e)+". No transaction was sent.");}
@@ -169,8 +181,11 @@ async function runBootstrap(){
   const susd=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,signer);
   const vault=new ethers.Contract(store.addresses.SOBYVault,bundle.contracts.SOBYVault.abi,signer);
   if(await vault.bootstrapUsed())throw Error("Vault reports bootstrapUsed=true. This one-time issuance has already been consumed.");
-  if((await provider.getBalance(account))<AMOUNTS.collateral)throw Error("Wallet native SOBY balance is below 7,000,000 SOBY plus gas.");
-  if((await wsoby.balanceOf(account))<AMOUNTS.collateral){await assertFreshAction("Wrap 7M SOBY collateral");const tx=await wsoby.deposit({value:AMOUNTS.collateral});await submit("Wrap 7M SOBY collateral",tx)}
+  // Check wrapped collateral first. Native SOBY is needed only if another wrap is actually required.
+  if((await wsoby.balanceOf(account))<AMOUNTS.collateral){
+   if((await provider.getBalance(account))<AMOUNTS.collateral)throw Error("WSOBY balance is below 7,000,000 and native SOBY is insufficient to wrap the remaining collateral.");
+   await assertFreshAction("Wrap 7M SOBY collateral");const tx=await wsoby.deposit({value:AMOUNTS.collateral});await submit("Wrap 7M SOBY collateral",tx)
+  }
   if((await wsoby.allowance(account,store.addresses.SOBYVault))<AMOUNTS.collateral){await assertFreshAction("Approve 7M WSOBY collateral");const tx=await wsoby.approve(store.addresses.SOBYVault,AMOUNTS.collateral);await submit("Approve 7M WSOBY collateral",tx)}
   if(!(await vault.bootstrapUsed())){
    await assertFreshAction("Issue 70K SUSD bootstrap");const tx=await vault.bootstrapIssue(AMOUNTS.collateral,AMOUNTS.mint,account);await submit("Issue 70K SUSD bootstrap",tx)
