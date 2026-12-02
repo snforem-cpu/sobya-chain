@@ -56,6 +56,7 @@
 <section class="panel">
 <strong class="step">Stage 3 · Seed SOBY/SUSD liquidity</strong>
 <p class="muted">Uses up to 700,000 native SOBY to obtain the separate 700,000 WSOBY pool contribution (only the shortfall is wrapped), then adds exactly 700,000 WSOBY + 70,000 SUSD to the verified empty pair with zero slippage tolerance. This sets an initial pool ratio of 10 WSOBY per 1 SUSD; it does not independently prove or guarantee a $1 market price for SUSD. The 7,000,000 WSOBY held by the vault is not used by this step.</p>
+<button class="btn secondary" id="checkSeed" disabled>Check Stage 3 readiness (read only)</button>
 <button class="btn" id="seed" disabled>Add initial 700K / 70K liquidity</button>
 <div class="status" id="seedStatus">Complete Stage 2 first.</div>
 </section>
@@ -79,7 +80,7 @@ const CHAIN=357812033857, CHAIN_HEX="0x534f425941", RPC="https://sobya-evm-rpc.n
 const ADDR={wsoby:"0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c",factory:"0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e",twap:"0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4",router:"0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D"};
 const AMOUNTS={collateral:7000000n*10n**18n,mint:70000n*10n**18n,poolWsoby:700000n*10n**18n,poolSusd:70000n*10n**18n,globalCap:100000n*10n**18n,bootstrapCap:100000n*10n**18n,minWsoby:350000n*10n**18n,minSusd:35000n*10n**18n};
 const $=id=>document.getElementById(id);
-let walletProvider,provider,signer,account,bundle,ready=false,busy=false,evmClient=null,store={};
+let walletProvider,provider,signer,account,bundle,ready=false,busy=false,seedPreflightPassed=false,evmClient=null,store={};
 const names=["SUSD","SOBYMarketOracle","SOBYCompositeValuation","SOBYVault"];
 const say=(id,msg)=>$(id).textContent=msg;
 const short=e=>e?.shortMessage||e?.reason||e?.message||String(e);
@@ -127,10 +128,11 @@ async function connect(){
   }
   ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
   await refreshAudit();
-  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!store.steps.bootstrap||!!store.steps.seed;
+  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("checkSeed").disabled=!store.steps.bootstrap||!!store.steps.seed;$("seed").disabled=true;seedPreflightPassed=false;
   say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
   say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":(store.steps.core?"Stage 1 verified complete. Stage 2 is ready for its on-chain preflight. Existing WSOBY will be used first; no wrapping is needed if the balance is sufficient.":"Stage 1 is not yet verified for this connected wallet. No transaction can be sent."));
-  say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":(store.steps.bootstrap?"Bootstrap verified on-chain. Stage 3 is available; run the read-only preflight before any wallet approval.":"Bootstrap has not yet been reconciled from on-chain state."));
+  $("checkSeed").disabled=!store.steps.bootstrap||!!store.steps.seed;
+  say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":(store.steps.bootstrap?"Bootstrap verified on-chain. Run the separate read-only readiness check before any wallet approval.":"Bootstrap has not yet been reconciled from on-chain state."));
  }catch(e){ready=false;say("connectStatus","Connection/preflight failed: "+short(e)+". No transaction was sent.");}
  finally{$("connect").disabled=false}
 }
@@ -294,6 +296,18 @@ async function preflightSeed(){
  const shortfall=wsobyBalance>=AMOUNTS.poolWsoby?0n:AMOUNTS.poolWsoby-wsobyBalance;
  return "Read-only preflight passed: Bootstrap, vault collateral, SUSD balance/supply, factory pair, token order and empty LP pool all verified. "+(shortfall>0n?"The next step will wrap "+ethers.formatUnits(shortfall,18)+" native SOBY. ":"No wrapping is needed. ")+"No transaction has been sent.";
 }
+async function checkSeedReadiness(){
+ if(!ready||busy||!store.steps.bootstrap||store.steps.seed)return;
+ const button=$("checkSeed");button.disabled=true;$("seed").disabled=true;seedPreflightPassed=false;
+ try{
+  const message=await preflightSeed();
+  seedPreflightPassed=true;
+  say("seedStatus",message+" Readiness passed. The liquidity button is now enabled; no transaction has been sent.");
+  $("seed").disabled=false;
+ }catch(e){
+  say("seedStatus","Read-only preflight blocked Stage 3: "+short(e)+". No approval or transaction was sent.");
+ }finally{button.disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+}
 async function assertFreshAction(label){const old=store.txs?.[label];if(!old)return;const r=await provider.getTransactionReceipt(old);if(!r)throw Error(label+" already has a saved transaction hash ("+old+") with no receipt yet. Inspect it before retrying.");if(Number(r.status)!==1)throw Error(label+" previously failed on-chain ("+old+"). Review that receipt before deciding whether to retry.");throw Error(label+" already has a successful receipt ("+old+"). Refresh wallet state; this operation will not be sent twice.");}
 async function submit(label,tx){
  if(!tx?.hash)throw Error(label+": wallet did not return a transaction hash.");
@@ -374,7 +388,7 @@ async function runBootstrap(){
  finally{busy=false;$("bootstrap").disabled=!ready||!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
 }
 async function runSeed(){
- if(!ready||busy||!store.steps.bootstrap)return;busy=true;$("seed").disabled=true;
+ if(!ready||busy||!store.steps.bootstrap||!seedPreflightPassed)return;busy=true;$("seed").disabled=true;
  try{
   const preflightMessage=await preflightSeed();
   say("seedStatus",preflightMessage);
@@ -391,7 +405,7 @@ async function runSeed(){
   const after=await pairContract.getReserves();if(after[0]===0n||after[1]===0n)throw Error("Liquidity transaction succeeded but pair reserves are not visible yet. Inspect the receipt; do not repeat.");
   store.steps.seed=true;save();say("seedStatus","Liquidity transaction confirmed in block "+receipt.blockNumber+". Pair reserves are non-zero; inspect the pair and LP receipt on the explorer.");
  }catch(e){say("seedStatus","Preflight or execution stopped: "+short(e)+". No further transaction will be sent. Review saved hashes and on-chain balances before retrying.")}
- finally{busy=false;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
+ finally{busy=false;seedPreflightPassed=false;$("checkSeed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed;$("seed").disabled=true}
 }
 async function recover(){
  const hash=$("txHash").value.trim();$("recoverDetails").replaceChildren();say("recoverStatus","Read-only lookup in progress. No transaction will be sent.");
@@ -480,7 +494,7 @@ async function recover(){
   say("recoverStatus",detected==="SUSD"?"SUSD deployment recovered successfully. Its address is saved; reconnect the same wallet and resume Stage 1.":"Contract creation receipt recovered. Verify its artifact identity before continuing.");
  }catch(e){say("recoverStatus","Read-only recovery failed: "+short(e)+". No transaction was sent and no deployment was repeated.")}
 }
-$("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);$("refreshAudit").addEventListener("click",refreshAudit);
+$("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("checkSeed").addEventListener("click",checkSeedReadiness);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);$("refreshAudit").addEventListener("click",refreshAudit);
 (async()=>{try{await loadBuild();say("connectStatus","Verified SUSD artifacts loaded. Connect MetaMask to continue.")}catch(e){say("connectStatus","Build unavailable: "+short(e)+". Deployment remains disabled.")}})();
 (async()=>{try{const m=await import("https://esm.sh/@metamask/connect-evm@2.1.1?bundle");evmClient=await m.createEVMClient({dapp:{name:"SOBYA USD",url:location.href,iconUrl:new URL("../../assets/logo/sobya-coin-128.png",location.href).href},api:{supportedNetworks:{[CHAIN_HEX]:RPC}},analytics:{enabled:false}})}catch(e){console.warn("MetaMask Connect init failed; injected provider fallback remains available.",e)}})();
 if(window.ethereum?.on){window.ethereum.on("chainChanged",()=>location.reload());window.ethereum.on("accountsChanged",()=>location.reload())}
