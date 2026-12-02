@@ -11,7 +11,7 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 .hero{padding:34px 0 20px}.tag{color:var(--cyan);font-size:10px;font-weight:850;letter-spacing:.18em;text-transform:uppercase}h1{margin:12px 0 8px;font-size:clamp(32px,7vw,46px);line-height:1.08;letter-spacing:-.055em}h1 span{color:var(--cyan)}.intro{max-width:560px;margin:0;color:var(--muted);font-size:14px}.network{margin:18px 0 20px;padding:13px 15px;border:1px solid #2b506c;border-radius:13px;background:#0b2036;color:#c9d8e9;font-size:13px}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:22px 0 12px;padding:6px;border:1px solid #ffffff12;border-radius:16px;background:#08182a}.tab{min-width:0;padding:11px 7px;background:transparent;border-color:transparent;color:var(--muted);font-size:13px}.tab.active{border-color:#3d8297;background:#12334a;color:var(--cyan)}
 .panel{margin:12px 0;padding:clamp(18px,4vw,25px);border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,#102541f2,#0a1a2df2);box-shadow:0 18px 50px #0002}.panel h2{margin:6px 0 4px;font-size:21px;letter-spacing:-.025em}.field{display:block;min-width:0;margin:15px 0}.field span{display:block;margin-bottom:7px;color:var(--muted);font-size:12px;font-weight:650}.field input,.field select{width:100%;min-height:48px;padding:12px 13px;border:1px solid #294765;border-radius:11px;outline:none;background:#07182b;color:var(--text);font-size:14px}.field input:focus,.field select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #65e5ed18}.field input[readonly]{color:#c0d2e5;background:#0a1b2d}
-.row{display:flex;gap:12px;align-items:flex-end}.row>*{flex:1;min-width:0}.muted{color:var(--muted);font-size:12px}.status{margin:14px 0;padding:13px 14px;border:1px solid #294765;border-radius:12px;background:#081a2d;color:#c5d6e8;font-size:13px;overflow-wrap:anywhere}.warn{color:var(--gold)}.hidden{display:none!important}hr{border:0;border-top:1px solid var(--line);margin:24px 0}.foot{margin:26px 0 0;padding-top:18px;border-top:1px solid #ffffff18;color:var(--muted);font-size:11px;text-align:center}.link{color:var(--cyan);text-decoration:none}.link:hover{text-decoration:underline}
+.row{display:flex;gap:12px;align-items:flex-end}.row>*{flex:1;min-width:0}.muted{color:var(--muted);font-size:12px}.status{margin:14px 0;padding:13px 14px;border:1px solid #294765;border-radius:12px;background:#081a2d;color:#c5d6e8;font-size:13px;overflow-wrap:anywhere}.liquidity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.liquidity-stat{min-width:0;padding:12px;border:1px solid #294765;border-radius:12px;background:#081a2d}.liquidity-stat small{display:block;color:var(--muted);font-size:11px}.liquidity-stat strong{display:block;margin-top:4px;overflow-wrap:anywhere;font-size:14px}.liquidity-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.liquidity-actions .btn{min-height:38px;padding:7px 12px}.warn{color:var(--gold)}.hidden{display:none!important}hr{border:0;border-top:1px solid var(--line);margin:24px 0}.foot{margin:26px 0 0;padding-top:18px;border-top:1px solid #ffffff18;color:var(--muted);font-size:11px;text-align:center}.link{color:var(--cyan);text-decoration:none}.link:hover{text-decoration:underline}
 @media(max-width:520px){.wrap{width:min(100% - 22px,760px);padding-top:12px}.top{padding-bottom:14px}.btn{padding:10px 11px}.tabs{gap:3px;padding:4px}.tab{font-size:11px;padding:10px 3px}.row{gap:8px}.panel{border-radius:16px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
@@ -30,9 +30,24 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <p class="muted">You must enter verified token contract addresses and a minimum output. Never trust a token symbol alone.</p>
 </section>
 <section class="panel hidden" id="pool">
+<div class="tag">MY LIQUIDITY</div>
+<h2>WSOBY / SUSD position</h2>
+<p class="muted">Read-only on-chain position for the connected wallet. No transaction is sent by this check.</p>
+<div class="liquidity-grid">
+ <div class="liquidity-stat"><small>Pair contract</small><strong id="myPair">Not checked</strong></div>
+ <div class="liquidity-stat"><small>Wallet LP balance</small><strong id="myLp">—</strong></div>
+ <div class="liquidity-stat"><small>WSOBY reserve</small><strong id="myReserveA">—</strong></div>
+ <div class="liquidity-stat"><small>SUSD reserve</small><strong id="myReserveB">—</strong></div>
+ <div class="liquidity-stat"><small>LP total supply</small><strong id="myTotalLp">—</strong></div>
+ <div class="liquidity-stat"><small>Pool ownership</small><strong id="myShare">—</strong></div>
+ <div class="liquidity-stat"><small>Estimated WSOBY claim</small><strong id="myClaimA">—</strong></div>
+ <div class="liquidity-stat"><small>Estimated SUSD claim</small><strong id="myClaimB">—</strong></div>
+</div>
+<div class="liquidity-actions"><button class="btn" id="refreshMyLiquidity" type="button">Refresh position</button><span class="muted" id="myLiquidityStatus">Connect wallet to read your position.</span></div>
+<hr>
 <div class="tag">CREATE A POOL</div>
 <label class="field"><span>Token A address (use WSOBY for a native SOBY pair)</span><input id="tokenA" value="0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c" placeholder="0x…"></label>
-<label class="field"><span>Token B address</span><input id="tokenB" placeholder="0x…"></label>
+<label class="field"><span>Token B address</span><input id="tokenB" value="0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363" placeholder="0x…"></label>
 <div class="row"><label class="field"><span>Amount A</span><input id="liqA" type="number" min="0" step="any"></label><label class="field"><span>Amount B</span><input id="liqB" type="number" min="0" step="any"></label></div>
 <button class="btn primary" id="poolBtn" disabled>Create pool / add liquidity</button>
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
@@ -61,7 +76,7 @@ const say=m=>$('status').textContent=m;
 const erc20=['function decimals() view returns(uint8)','function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'];
 const routerAbi=['function swapExactTokensForTokens(uint256,uint256,address[],address,uint256) returns(uint256[])','function getAmountsOut(uint256,address[]) view returns(uint256[])','function addLiquidity(address,address,uint256,uint256,uint256,uint256,address,uint256) returns(uint256,uint256,uint256)','function removeLiquidity(address,address,uint256,uint256,uint256,address,uint256) returns(uint256,uint256)'];
 const factoryAbi=['function getPair(address,address) view returns(address)','function createPair(address,address) returns(address)'];
-const pairAbi=['function balanceOf(address) view returns(uint256)','function approve(address,uint256) returns(bool)','function decimals() view returns(uint8)'];
+const pairAbi=['function balanceOf(address) view returns(uint256)','function approve(address,uint256) returns(bool)','function decimals() view returns(uint8)','function token0() view returns(address)','function token1() view returns(address)','function getReserves() view returns(uint112,uint112,uint32)','function totalSupply() view returns(uint256)'];
 const wrappedAbi=['function deposit() payable','function withdraw(uint256)','function decimals() view returns(uint8)'];
 const CHAIN_ID_HEX='0x534f425941';
 async function initWalletConnector(){
@@ -119,6 +134,7 @@ async function connect(){
   $('swapBtn').disabled=!trading;
   for(const id of ['poolBtn','removeBtn','wrapBtn','unwrapBtn'])$(id).disabled=!liquidity;
   say(trading?'Wallet connected. Swaps are enabled.':liquidity?'Wallet connected. Pool creation and liquidity are enabled; swaps remain locked until the initial pool passes live tests.':'Wallet connected, but DEX transactions are disabled pending verification.');
+  if(liquidity)await refreshMyLiquidity();
  }catch(e){console.error('Wallet connection failed:',e);say(e.shortMessage||e.message||String(e))}
  finally{button.disabled=false}
 }
@@ -127,6 +143,50 @@ async function approve(token,spender,amount){const c=new ethers.Contract(token,e
 async function refreshQuote(){try{if(!config||!valid(config.router)||!valid($('fromToken').value.trim())||!valid($('toToken').value.trim())||!$('amountIn').value){$('minOut').value='';$('quoteInfo').textContent='Enter valid token addresses and an amount to calculate a live pool quote.';return}const da=await tokenDecimals($('fromToken').value.trim());const db=await tokenDecimals($('toToken').value.trim());const amount=ethers.parseUnits($('amountIn').value,da);const r=new ethers.Contract(config.router,routerAbi,provider||new ethers.JsonRpcProvider(config.rpcUrl));const path=[$('fromToken').value.trim(),$('toToken').value.trim()];const amounts=await r.getAmountsOut(amount,path);const slip=Number($('slippage').value);if(!Number.isFinite(slip)||slip<0.1||slip>5)throw Error('Slippage must be between 0.1% and 5%.');const minimum=amounts[1]*(10000n-BigInt(Math.round(slip*100)))/10000n;$('minOut').value=ethers.formatUnits(minimum,db);$('quoteInfo').textContent='Estimated output: '+ethers.formatUnits(amounts[1],db)+' · Route: direct pool · Fee: 0.30% per pool';}catch(e){$('minOut').value='';$('quoteInfo').textContent='Quote unavailable: '+(e.shortMessage||e.message||String(e));}}
 for(const id of ['fromToken','toToken','amountIn','slippage'])$(id).addEventListener('change',refreshQuote);
 $('connect').onclick=connect;
+$('refreshMyLiquidity').onclick=refreshMyLiquidity;
+document.querySelector('[data-tab="pool"]').addEventListener('click',()=>{if(signer)refreshMyLiquidity()});
+async function refreshMyLiquidity(){
+ const status=$('myLiquidityStatus');
+ const ids=['myPair','myLp','myReserveA','myReserveB','myTotalLp','myShare','myClaimA','myClaimB'];
+ if(!config||!provider||!signer){status.textContent='Connect your wallet on SOBYA Mainnet first.';return}
+ try{
+  status.textContent='Reading pair and LP position from SOBYA…';
+  const tokenA=config.wrappedSoby;
+  const tokenB='0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363';
+  const factory=new ethers.Contract(config.factory,factoryAbi,provider);
+  const pairAddress=await factory.getPair(tokenA,tokenB);
+  if(pairAddress===ethers.ZeroAddress){
+   $('myPair').textContent='Pair not found';
+   for(const id of ids.slice(1))$(id).textContent='—';
+   status.textContent='Factory returned no WSOBY/SUSD pair.';
+   return;
+  }
+  const pair=new ethers.Contract(pairAddress,pairAbi,provider);
+  const wallet=await signer.getAddress();
+  const [t0,t1,reserves,totalSupply,lpBalance,decA,decB,lpDecimals]=await Promise.all([
+   pair.token0(),pair.token1(),pair.getReserves(),pair.totalSupply(),pair.balanceOf(wallet),
+   tokenDecimals(tokenA),tokenDecimals(tokenB),pair.decimals()
+  ]);
+  const isA0=t0.toLowerCase()===tokenA.toLowerCase();
+  const reserveA=isA0?reserves[0]:reserves[1];
+  const reserveB=isA0?reserves[1]:reserves[0];
+  const pct=totalSupply>0n?Number(lpBalance*100000000n/totalSupply)/1000000:0;
+  const claimA=totalSupply>0n?reserveA*lpBalance/totalSupply:0n;
+  const claimB=totalSupply>0n?reserveB*lpBalance/totalSupply:0n;
+  $('myPair').textContent=pairAddress;
+  $('myLp').textContent=ethers.formatUnits(lpBalance,lpDecimals);
+  $('myReserveA').textContent=ethers.formatUnits(reserveA,decA)+' WSOBY';
+  $('myReserveB').textContent=ethers.formatUnits(reserveB,decB)+' SUSD';
+  $('myTotalLp').textContent=ethers.formatUnits(totalSupply,lpDecimals);
+  $('myShare').textContent=pct.toFixed(6)+'%';
+  $('myClaimA').textContent=ethers.formatUnits(claimA,decA)+' WSOBY';
+  $('myClaimB').textContent=ethers.formatUnits(claimB,decB)+' SUSD';
+  $('tokenA').value=tokenA;$('tokenB').value=tokenB;
+  status.textContent='On-chain read complete. Estimated claims are proportional to your LP balance; actual withdrawal amounts may vary with pool reserves.';
+ }catch(e){
+  status.textContent='Could not read position: '+(e.shortMessage||e.message||String(e));
+ }
+}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['swap','pool','wrap'].forEach(x=>$(x).classList.toggle('hidden',x!==b.dataset.tab))});
 $('swapBtn').onclick=async()=>{try{const a=$('fromToken').value.trim(),b=$('toToken').value.trim();const da=await tokenDecimals(a),db=await tokenDecimals(b);const amount=ethers.parseUnits($('amountIn').value,da);if(amount<=0n)throw Error('Amount must be greater than zero.');if(a.toLowerCase()===b.toLowerCase())throw Error('Choose two different tokens.');await refreshQuote();const min=ethers.parseUnits($('minOut').value,db);if(min<=0n)throw Error('No valid quote; check that a liquid pool exists.');await approve(a,config.router,amount);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.swapExactTokensForTokens(amount,min,[a,b],await signer.getAddress(),Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();say('Swap confirmed: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
 $('poolBtn').onclick=async()=>{try{const a=$('tokenA').value.trim(),b=$('tokenB').value.trim();if(!valid(a)||!valid(b)||a.toLowerCase()===b.toLowerCase())throw Error('Enter two different valid token addresses.');const [da,db]=await Promise.all([tokenDecimals(a),tokenDecimals(b)]);const aa=ethers.parseUnits($('liqA').value,da),bb=ethers.parseUnits($('liqB').value,db);if(aa<=0n||bb<=0n)throw Error('Liquidity amounts must be greater than zero.');const f=new ethers.Contract(config.factory,factoryAbi,signer);let pair=await f.getPair(a,b);if(pair===ethers.ZeroAddress){const create=await f.createPair(a,b);say('Creating pool: '+create.hash);await create.wait();pair=await f.getPair(a,b)}await approve(a,config.router,aa);await approve(b,config.router,bb);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.addLiquidity(a,b,aa,bb,aa*98n/100n,bb*98n/100n,await signer.getAddress(),Math.floor(Date.now()/1000)+600);say('Adding liquidity to '+pair+': '+tx.hash);await tx.wait();say('Liquidity added. Pair: '+pair)}catch(e){say(e.shortMessage||e.message||String(e))}};
