@@ -44,9 +44,18 @@ async function getTransaction(hash) {
     row("Gas price", tx.gasPrice ? formatSoby(tx.gasPrice) : "—"),
     row("Nonce", toDecimal(tx.nonce)),
     row("Transaction index", receipt?.transactionIndex ? toDecimal(receipt.transactionIndex) : "—"),
-    row("Input data", tx.input && tx.input !== "0x" ? shortHash(tx.input, 26, 18) : "0x (no input data)")
+    row("Input data", '<div class="input-data-wrap"><textarea id="txInputData" readonly spellcheck="false" aria-label="Full transaction input data">' + escapeHtml(tx.input && tx.input !== "0x" ? tx.input : "0x (no input data)") + '</textarea><button id="copyTxInput" class="quiet" type="button">Copy full input</button></div>', { mono:false, html:true })
   ].join("");
   showResult("Transaction details", '<div class="detail-grid">' + details + '</div>');
+  const copyButton = $("copyTxInput");
+  if (copyButton) copyButton.addEventListener("click", async () => {
+    const field = $("txInputData");
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(field.value);
+      else { field.focus(); field.select(); if (!document.execCommand("copy")) throw new Error("Copy unavailable"); }
+      copyButton.textContent = "Copied";
+    } catch { field.focus(); field.select(); copyButton.textContent = "Select text and copy"; }
+  });
 }
 async function getBlock(number) {
   const block = await rpc.request("eth_getBlockByNumber", ["0x" + BigInt(number).toString(16), true]);
