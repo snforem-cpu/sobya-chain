@@ -32,7 +32,7 @@
 </section>
 <section class="panel">
 <strong class="step">Stage 2 · Bootstrap issuance</strong>
-<p class="muted">Wraps 7,000,000 native SOBY into WSOBY, approves the vault, and issues 70,000 SUSD to the connected wallet against that collateral. This is a one-time operation and cannot be repeated.</p>
+<p class="muted" id="bootstrapInstructions">Uses the existing 7,000,000 WSOBY balance as collateral when available, approves the vault if needed, and issues 70,000 SUSD once. It wraps native SOBY only if the WSOBY balance is below the required collateral amount. This is a one-time operation and cannot be repeated.</p>
 <button class="btn" id="bootstrap" disabled>Start 7M SOBY / 70K SUSD bootstrap</button>
 <div class="status" id="bootstrapStatus">Complete Stage 1 first.</div>
 </section>
@@ -107,9 +107,9 @@ async function connect(){
     }
   }
   ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
-  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!!store.steps.bootstrap;$("seed").disabled=!!store.steps.seed;
+  $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!store.steps.bootstrap||!!store.steps.seed;
   say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
-  say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":"Waiting for Stage 1.");
+  say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":(store.steps.core?"Stage 1 verified complete. Stage 2 is ready for its on-chain preflight. Existing WSOBY will be used first; no wrapping is needed if the balance is sufficient.":"Stage 1 is not yet verified for this connected wallet. No transaction can be sent."));
   say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":"Waiting for Stage 2.");
  }catch(e){ready=false;say("connectStatus","Connection/preflight failed: "+short(e)+". No transaction was sent.");}
  finally{$("connect").disabled=false}
