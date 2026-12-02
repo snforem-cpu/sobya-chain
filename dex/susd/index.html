@@ -36,6 +36,23 @@
 <button class="btn" id="bootstrap" disabled>Start 7M SOBY / 70K SUSD bootstrap</button>
 <div class="status" id="bootstrapStatus">Complete Stage 1 first.</div>
 </section>
+<section class="panel" id="chainAudit">
+<strong class="step">Live on-chain verification · Read only</strong>
+<p class="muted">Reads SOBYA Mainnet directly. This panel never requests a wallet signature and never sends a transaction.</p>
+<div class="item"><div class="label">Bootstrap one-time flag</div><div class="value" id="auditBootstrap">Not checked</div></div>
+<div class="item"><div class="label">Wallet WSOBY balance</div><div class="value" id="auditWalletWsoby">—</div></div>
+<div class="item"><div class="label">Wallet SUSD balance</div><div class="value" id="auditWalletSusd">—</div></div>
+<div class="item"><div class="label">Vault collateral recorded for wallet</div><div class="value" id="auditCollateral">—</div></div>
+<div class="item"><div class="label">Vault debt recorded for wallet</div><div class="value" id="auditDebt">—</div></div>
+<div class="item"><div class="label">WSOBY held by vault</div><div class="value" id="auditVaultWsoby">—</div></div>
+<div class="item"><div class="label">SUSD total supply</div><div class="value" id="auditSupply">—</div></div>
+<div class="item"><div class="label">Pair token order</div><div class="value" id="auditPairOrder">—</div></div>
+<div class="item"><div class="label">Pair reserves</div><div class="value" id="auditReserves">—</div></div>
+<div class="item"><div class="label">LP total supply / wallet LP balance</div><div class="value" id="auditLp">—</div></div>
+<div class="item"><div class="label">Last successful read</div><div class="value" id="auditUpdated">Not checked</div></div>
+<button class="btn secondary" id="refreshAudit" type="button">Refresh on-chain verification</button>
+<div class="status" id="auditStatus">Connect the wallet, then refresh to inspect the saved SUSD contracts and pair. Read-only; no approval or transaction.</div>
+</section>
 <section class="panel">
 <strong class="step">Stage 3 · Seed SOBY/SUSD liquidity</strong>
 <p class="muted">Wraps another 700,000 SOBY and adds exactly 700,000 WSOBY + 70,000 SUSD to the new pair, with zero slippage tolerance. The remaining 300,000 SOBY stays outside the pool as the separate reserve.</p>
@@ -124,6 +141,84 @@ async function validateExistingDex(){
  const router=new ethers.Contract(ADDR.router,bundle.contracts.SobyaV2Router.abi,provider);
  const [of,rf,rw]=await Promise.all([oracle.factory(),router.factory(),router.wrappedSoby()]);
  if(of.toLowerCase()!==ADDR.factory.toLowerCase()||rf.toLowerCase()!==ADDR.factory.toLowerCase()||rw.toLowerCase()!==ADDR.wsoby.toLowerCase())throw Error("Existing Oracle/Router constructor links do not match the configured Factory/WSOBY.");
+}
+const AUDIT_PAIR_ABI=[
+ "function token0() view returns(address)",
+ "function token1() view returns(address)",
+ "function getReserves() view returns(uint112 reserve0,uint112 reserve1,uint32 blockTimestampLast)",
+ "function totalSupply() view returns(uint256)",
+ "function balanceOf(address) view returns(uint256)"
+];
+const auditProvider=()=>new ethers.JsonRpcProvider(RPC,{chainId:CHAIN,name:"SOBYA"});
+function auditSet(id,value){const el=$(id);if(el)el.textContent=value}
+async function refreshAudit(){
+ const button=$("refreshAudit");if(button)button.disabled=true;
+ auditSet("auditStatus","Reading contract state directly from SOBYA Mainnet. No transaction will be sent.");
+ try{
+  if(!bundle)throw Error("Verified contract artifacts have not loaded yet.");
+  const p=auditProvider();
+  const wallet=account||"";
+  const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,p);
+  const wsobyCode=await p.getCode(ADDR.wsoby);
+  if(wsobyCode==="0x")throw Error("Configured WSOBY contract has no bytecode on SOBYA Mainnet.");
+  auditSet("auditWalletWsoby",wallet?ethers.formatUnits(await wsoby.balanceOf(wallet),18)+" WSOBY":"Connect wallet to read its balance");
+  const vaultAddress=store?.addresses?.SOBYVault;
+  const susdAddress=store?.addresses?.SUSD;
+  const pairAddress=store?.addresses?.Pair;
+  if(!vaultAddress||!susdAddress){
+   auditSet("auditStatus","Wallet-specific SUSD contract addresses are not available in this browser yet. Connect the wallet that deployed Stage 1; no chain state has been assumed.");
+   return;
+  }
+  const [vaultCode,susdCode]=await Promise.all([p.getCode(vaultAddress),p.getCode(susdAddress)]);
+  if(vaultCode==="0x"||susdCode==="0x")throw Error("Saved Vault or SUSD address has no contract bytecode on SOBYA Mainnet.");
+  const vault=new ethers.Contract(vaultAddress,bundle.contracts.SOBYVault.abi,p);
+  const susd=new ethers.Contract(susdAddress,bundle.contracts.SUSD.abi,p);
+  const [used,supply,decimals,vaultWsoby]=await Promise.all([
+   vault.bootstrapUsed(),susd.totalSupply(),susd.decimals(),wsoby.balanceOf(vaultAddress)
+  ]);
+  auditSet("auditBootstrap",used?"TRUE · one-time bootstrap consumed":"FALSE · bootstrap flag not consumed");
+  auditSet("auditSupply",ethers.formatUnits(supply,decimals)+" SUSD");
+  auditSet("auditVaultWsoby",ethers.formatUnits(vaultWsoby,18)+" WSOBY");
+  if(wallet){
+   const [position,susdBalance]=await Promise.all([vault.positions(wallet),susd.balanceOf(wallet)]);
+   const collateral=BigInt(position.collateral??position[0]),debt=BigInt(position.debt??position[1]);
+   auditSet("auditWalletSusd",ethers.formatUnits(susdBalance,decimals)+" SUSD");
+   auditSet("auditCollateral",ethers.formatUnits(collateral,18)+" WSOBY");
+   auditSet("auditDebt",ethers.formatUnits(debt,decimals)+" SUSD");
+  }else{
+   auditSet("auditWalletSusd","Connect wallet to read");
+   auditSet("auditCollateral","Connect wallet to read");
+   auditSet("auditDebt","Connect wallet to read");
+  }
+  if(pairAddress){
+   const pairCode=await p.getCode(pairAddress);
+   if(pairCode==="0x")throw Error("Saved WSOBY/SUSD pair address has no bytecode on SOBYA Mainnet.");
+   const pair=new ethers.Contract(pairAddress,AUDIT_PAIR_ABI,p);
+   const [token0,token1,reserves,lpSupply,lpBalance]=await Promise.all([
+    pair.token0(),pair.token1(),pair.getReserves(),pair.totalSupply(),wallet?pair.balanceOf(wallet):Promise.resolve(null)
+   ]);
+   const is0Wsoby=token0.toLowerCase()===ADDR.wsoby.toLowerCase();
+   const is1Wsoby=token1.toLowerCase()===ADDR.wsoby.toLowerCase();
+   const is0Susd=token0.toLowerCase()===susdAddress.toLowerCase();
+   const is1Susd=token1.toLowerCase()===susdAddress.toLowerCase();
+   auditSet("auditPairOrder","token0: "+token0+" · token1: "+token1);
+   if(is0Wsoby&&is1Susd)auditSet("auditReserves",ethers.formatUnits(reserves[0],18)+" WSOBY · "+ethers.formatUnits(reserves[1],decimals)+" SUSD");
+   else if(is1Wsoby&&is0Susd)auditSet("auditReserves",ethers.formatUnits(reserves[1],18)+" WSOBY · "+ethers.formatUnits(reserves[0],decimals)+" SUSD");
+   else auditSet("auditReserves","WARNING · pair tokens do not match the configured WSOBY and SUSD addresses");
+   auditSet("auditLp",ethers.formatUnits(lpSupply,18)+" LP total · "+(lpBalance===null?"connect wallet for LP balance":ethers.formatUnits(lpBalance,18)+" LP wallet balance"));
+  }else{
+   auditSet("auditPairOrder","Pair address not saved for this wallet");
+   auditSet("auditReserves","Not available");
+   auditSet("auditLp","Not available");
+  }
+  auditSet("auditUpdated",new Date().toLocaleString());
+  const expected=BigInt(7000000)*10n**18n, expectedDebt=BigInt(70000)*10n**18n;
+  const status=used&&wallet&&BigInt((await vault.positions(wallet)).collateral??(await vault.positions(wallet))[0])>=expected
+    ?"On-chain reads completed. Bootstrap flag is consumed; confirm the displayed wallet collateral, debt, SUSD balance, and pair reserves before seeding."
+    :"On-chain reads completed. Review the values above; bootstrap completion is not inferred from the website's local status.";
+  auditSet("auditStatus",status);
+ }catch(e){auditSet("auditStatus","Read failed: "+short(e)+". Values are not treated as verified; no transaction was sent.");}
+ finally{if(button)button.disabled=false;}
 }
 async function syncBootstrapFromChain(){
  const vaultAddress=store.addresses?.SOBYVault;
@@ -341,7 +436,7 @@ async function recover(){
   say("recoverStatus",detected==="SUSD"?"SUSD deployment recovered successfully. Its address is saved; reconnect the same wallet and resume Stage 1.":"Contract creation receipt recovered. Verify its artifact identity before continuing.");
  }catch(e){say("recoverStatus","Read-only recovery failed: "+short(e)+". No transaction was sent and no deployment was repeated.")}
 }
-$("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);
+$("connect").addEventListener("click",connect);$("deployCore").addEventListener("click",runCore);$("bootstrap").addEventListener("click",runBootstrap);$("seed").addEventListener("click",runSeed);$("recover").addEventListener("click",recover);$("refreshAudit").addEventListener("click",refreshAudit);
 (async()=>{try{await loadBuild();say("connectStatus","Verified SUSD artifacts loaded. Connect MetaMask to continue.")}catch(e){say("connectStatus","Build unavailable: "+short(e)+". Deployment remains disabled.")}})();
 (async()=>{try{const m=await import("https://esm.sh/@metamask/connect-evm@2.1.1?bundle");evmClient=await m.createEVMClient({dapp:{name:"SOBYA USD",url:location.href,iconUrl:new URL("../../assets/logo/sobya-coin-128.png",location.href).href},api:{supportedNetworks:{[CHAIN_HEX]:RPC}},analytics:{enabled:false}})}catch(e){console.warn("MetaMask Connect init failed; injected provider fallback remains available.",e)}})();
 if(window.ethereum?.on){window.ethereum.on("chainChanged",()=>location.reload());window.ethereum.on("accountsChanged",()=>location.reload())}
