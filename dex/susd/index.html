@@ -55,7 +55,7 @@
 </section>
 <section class="panel">
 <strong class="step">Stage 3 · Seed SOBY/SUSD liquidity</strong>
-<p class="muted">Wraps another 700,000 SOBY and adds exactly 700,000 WSOBY + 70,000 SUSD to the new pair, with zero slippage tolerance. The remaining 300,000 SOBY stays outside the pool as the separate reserve.</p>
+<p class="muted">Uses up to 700,000 native SOBY to obtain the separate 700,000 WSOBY pool contribution (only the shortfall is wrapped), then adds exactly 700,000 WSOBY + 70,000 SUSD to the verified empty pair with zero slippage tolerance. This sets an initial pool ratio of 10 WSOBY per 1 SUSD; it does not independently prove or guarantee a $1 market price for SUSD. The 7,000,000 WSOBY held by the vault is not used by this step.</p>
 <button class="btn" id="seed" disabled>Add initial 700K / 70K liquidity</button>
 <div class="status" id="seedStatus">Complete Stage 2 first.</div>
 </section>
@@ -130,7 +130,7 @@ async function connect(){
   $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!store.steps.bootstrap||!!store.steps.seed;
   say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
   say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":(store.steps.core?"Stage 1 verified complete. Stage 2 is ready for its on-chain preflight. Existing WSOBY will be used first; no wrapping is needed if the balance is sufficient.":"Stage 1 is not yet verified for this connected wallet. No transaction can be sent."));
-  say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":"Waiting for Stage 2.");
+  say("seedStatus",store.steps.seed?"Initial liquidity seed recorded as complete.":(store.steps.bootstrap?"Bootstrap verified on-chain. Stage 3 is available; run the read-only preflight before any wallet approval.":"Bootstrap has not yet been reconciled from on-chain state."));
  }catch(e){ready=false;say("connectStatus","Connection/preflight failed: "+short(e)+". No transaction was sent.");}
  finally{$("connect").disabled=false}
 }
@@ -265,6 +265,35 @@ async function syncBootstrapFromChain(){
  }
  return false;
 }
+async function preflightSeed(){
+ const pairAddress=store.addresses?.Pair,susdAddress=store.addresses?.SUSD,vaultAddress=store.addresses?.SOBYVault;
+ if(!pairAddress||!susdAddress||!vaultAddress)throw Error("Saved SUSD, Vault, or Pair address is missing for this wallet.");
+ const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,provider);
+ const susd=new ethers.Contract(susdAddress,bundle.contracts.SUSD.abi,provider);
+ const vault=new ethers.Contract(vaultAddress,bundle.contracts.SOBYVault.abi,provider);
+ const factory=new ethers.Contract(ADDR.factory,bundle.contracts.SobyaV2Factory.abi,provider);
+ const pairAbi=["function token0() view returns(address)","function token1() view returns(address)","function getReserves() view returns(uint112,uint112,uint32)","function totalSupply() view returns(uint256)"];
+ const pair=new ethers.Contract(pairAddress,pairAbi,provider);
+ const [wsobyCode,susdCode,vaultCode,pairCode,used,position,susdBalance,susdSupply,susdDecimals,vaultCollateral,factoryPair,token0,token1,reserves,lpSupply,wsobyBalance,nativeBalance]=await Promise.all([
+  provider.getCode(ADDR.wsoby),provider.getCode(susdAddress),provider.getCode(vaultAddress),provider.getCode(pairAddress),
+  vault.bootstrapUsed(),vault.positions(account),susd.balanceOf(account),susd.totalSupply(),susd.decimals(),
+  wsoby.balanceOf(vaultAddress),factory.getPair(ADDR.wsoby,susdAddress),pair.token0(),pair.token1(),pair.getReserves(),pair.totalSupply(),
+  wsoby.balanceOf(account),provider.getBalance(account)
+ ]);
+ if([wsobyCode,susdCode,vaultCode,pairCode].some(c=>c==="0x"))throw Error("One or more configured token, vault, or pair addresses have no deployed bytecode.");
+ const collateral=BigInt(position.collateral??position[0]),debt=BigInt(position.debt??position[1]);
+ if(!used||collateral<AMOUNTS.collateral||debt<AMOUNTS.mint)throw Error("On-chain Bootstrap verification does not meet the required 7,000,000 WSOBY collateral and 70,000 SUSD debt. No transaction will be sent.");
+ if(vaultCollateral<AMOUNTS.collateral)throw Error("The vault's actual WSOBY balance is below 7,000,000. Do not seed liquidity until this is reconciled.");
+ if(susdBalance<AMOUNTS.poolSusd)throw Error("Wallet SUSD balance is below 70,000. No approval or transaction will be sent.");
+ if(susdSupply!==AMOUNTS.mint)throw Error("SUSD total supply is not exactly 70,000. Review issuance before adding liquidity.");
+ if(factoryPair.toLowerCase()!==pairAddress.toLowerCase())throw Error("The saved pair address does not match the existing SOBYA Factory's WSOBY/SUSD pair.");
+ const correctPair=(token0.toLowerCase()===ADDR.wsoby.toLowerCase()&&token1.toLowerCase()===susdAddress.toLowerCase())||(token1.toLowerCase()===ADDR.wsoby.toLowerCase()&&token0.toLowerCase()===susdAddress.toLowerCase());
+ if(!correctPair)throw Error("Pair token addresses do not match the configured WSOBY and SUSD contracts.");
+ if(reserves[0]!==0n||reserves[1]!==0n||lpSupply!==0n)throw Error("The pair is not completely empty (reserves and LP supply must all be zero). Refusing to seed it.");
+ if(wsobyBalance<AMOUNTS.poolWsoby&&nativeBalance<(AMOUNTS.poolWsoby-wsobyBalance))throw Error("Native SOBY balance is insufficient to wrap the WSOBY shortfall, before gas.");
+ const shortfall=wsobyBalance>=AMOUNTS.poolWsoby?0n:AMOUNTS.poolWsoby-wsobyBalance;
+ return "Read-only preflight passed: Bootstrap, vault collateral, SUSD balance/supply, factory pair, token order and empty LP pool all verified. "+(shortfall>0n?"The next step will wrap "+ethers.formatUnits(shortfall,18)+" native SOBY. ":"No wrapping is needed. ")+"No transaction has been sent.";
+}
 async function assertFreshAction(label){const old=store.txs?.[label];if(!old)return;const r=await provider.getTransactionReceipt(old);if(!r)throw Error(label+" already has a saved transaction hash ("+old+") with no receipt yet. Inspect it before retrying.");if(Number(r.status)!==1)throw Error(label+" previously failed on-chain ("+old+"). Review that receipt before deciding whether to retry.");throw Error(label+" already has a successful receipt ("+old+"). Refresh wallet state; this operation will not be sent twice.");}
 async function submit(label,tx){
  if(!tx?.hash)throw Error(label+": wallet did not return a transaction hash.");
@@ -347,21 +376,21 @@ async function runBootstrap(){
 async function runSeed(){
  if(!ready||busy||!store.steps.bootstrap)return;busy=true;$("seed").disabled=true;
  try{
+  const preflightMessage=await preflightSeed();
+  say("seedStatus",preflightMessage);
   const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,signer);
   const susd=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,signer);
   const router=new ethers.Contract(ADDR.router,bundle.contracts.SobyaV2Router.abi,signer);
   const pair=store.addresses.Pair;
   const pairContract=new ethers.Contract(pair,["function getReserves() view returns(uint112,uint112,uint32)"],provider);
-  const reserves=await pairContract.getReserves();if(reserves[0]!==0n||reserves[1]!==0n)throw Error("Pool is not empty. Refusing to add the bootstrap seed twice.");
-  if((await provider.getBalance(account))<AMOUNTS.poolWsoby)throw Error("Wallet native SOBY balance is below 700,000 SOBY plus gas.");
-  if((await wsoby.balanceOf(account))<AMOUNTS.poolWsoby){await assertFreshAction("Wrap 700K SOBY pool seed");const tx=await wsoby.deposit({value:AMOUNTS.poolWsoby});await submit("Wrap 700K SOBY pool seed",tx)}
+  const currentWsoby=await wsoby.balanceOf(account);if(currentWsoby<AMOUNTS.poolWsoby){const shortfall=AMOUNTS.poolWsoby-currentWsoby;await assertFreshAction("Wrap 700K SOBY pool seed");const tx=await wsoby.deposit({value:shortfall});await submit("Wrap 700K SOBY pool seed",tx)}
   if((await wsoby.allowance(account,ADDR.router))<AMOUNTS.poolWsoby){await assertFreshAction("Approve 700K WSOBY for Router");const tx=await wsoby.approve(ADDR.router,AMOUNTS.poolWsoby);await submit("Approve 700K WSOBY for Router",tx)}
   if((await susd.allowance(account,ADDR.router))<AMOUNTS.poolSusd){await assertFreshAction("Approve 70K SUSD for Router");const tx=await susd.approve(ADDR.router,AMOUNTS.poolSusd);await submit("Approve 70K SUSD for Router",tx)}
   await assertFreshAction("Add initial WSOBY/SUSD liquidity");const tx=await router.addLiquidity(ADDR.wsoby,store.addresses.SUSD,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,AMOUNTS.poolWsoby,AMOUNTS.poolSusd,account,Math.floor(Date.now()/1000)+900);
   const receipt=await submit("Add initial WSOBY/SUSD liquidity",tx);
   const after=await pairContract.getReserves();if(after[0]===0n||after[1]===0n)throw Error("Liquidity transaction succeeded but pair reserves are not visible yet. Inspect the receipt; do not repeat.");
   store.steps.seed=true;save();say("seedStatus","Liquidity transaction confirmed in block "+receipt.blockNumber+". Pair reserves are non-zero; inspect the pair and LP receipt on the explorer.");
- }catch(e){say("seedStatus","Stopped: "+short(e)+". Saved transaction hashes protect against duplicate operations; inspect before retrying.")}
+ }catch(e){say("seedStatus","Preflight or execution stopped: "+short(e)+". No further transaction will be sent. Review saved hashes and on-chain balances before retrying.")}
  finally{busy=false;$("seed").disabled=!ready||!store.steps.bootstrap||!!store.steps.seed}
 }
 async function recover(){
