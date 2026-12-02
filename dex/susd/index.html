@@ -126,6 +126,7 @@ async function connect(){
     }
   }
   ready=true;say("connectStatus","Connected to SOBYA Mainnet. Wallet signer and existing DEX contracts verified.");
+  await refreshAudit();
   $("deployCore").disabled=!!store.steps.core;$("bootstrap").disabled=!store.steps.core||!!store.steps.bootstrap;$("seed").disabled=!store.steps.bootstrap||!!store.steps.seed;
   say("coreStatus",store.steps.core?"Stage 1 complete. Existing contract addresses and SUSD vault binding verified.":"Ready for Stage 1.");
   say("bootstrapStatus",store.steps.bootstrap?"Bootstrap recorded as complete.":(store.steps.core?"Stage 1 verified complete. Stage 2 is ready for its on-chain preflight. Existing WSOBY will be used first; no wrapping is needed if the balance is sufficient.":"Stage 1 is not yet verified for this connected wallet. No transaction can be sent."));
@@ -212,10 +213,24 @@ async function refreshAudit(){
    auditSet("auditLp","Not available");
   }
   auditSet("auditUpdated",new Date().toLocaleString());
-  const expected=BigInt(7000000)*10n**18n, expectedDebt=BigInt(70000)*10n**18n;
-  const status=used&&wallet&&BigInt((await vault.positions(wallet)).collateral??(await vault.positions(wallet))[0])>=expected
-    ?"On-chain reads completed. Bootstrap flag is consumed; confirm the displayed wallet collateral, debt, SUSD balance, and pair reserves before seeding."
-    :"On-chain reads completed. Review the values above; bootstrap completion is not inferred from the website's local status.";
+  let status="On-chain reads completed. Review the values above; bootstrap completion is not inferred from the website's local status.";
+  if(used&&wallet){
+   const position=await vault.positions(wallet);
+   const collateral=BigInt(position.collateral??position[0]);
+   const debt=BigInt(position.debt??position[1]);
+   const walletSusd=await susd.balanceOf(wallet);
+   const requiredCollateral=7000000n*10n**18n;
+   const requiredDebt=70000n*10n**18n;
+   if(collateral>=requiredCollateral&&debt>=requiredDebt&&walletSusd>=requiredDebt){
+    status="VERIFIED: bootstrapUsed=true, wallet collateral is at least 7,000,000 WSOBY, recorded debt is at least 70,000 SUSD, and wallet SUSD balance is at least 70,000. Review pair reserves separately before seeding.";
+   }else{
+    status="REVIEW REQUIRED: bootstrapUsed=true, but one or more wallet collateral/debt/SUSD balance values do not meet the expected 7M/70K amounts. Do not submit another bootstrap or seed yet.";
+   }
+  }else if(used){
+   status="REVIEW REQUIRED: bootstrapUsed=true but no wallet is connected, so the recipient position and wallet SUSD balance cannot be verified.";
+  }else{
+   status="On-chain reads completed: bootstrapUsed=false. The one-time issuance is not confirmed by the vault flag.";
+  }
   auditSet("auditStatus",status);
  }catch(e){auditSet("auditStatus","Read failed: "+short(e)+". Values are not treated as verified; no transaction was sent.");}
  finally{if(button)button.disabled=false;}
