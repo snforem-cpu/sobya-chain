@@ -94,6 +94,8 @@ async function connect(){
   const bal=await provider.getBalance(account);$("balance").textContent=fmt(bal);
   loadStore();renderRecords();
   await validateExistingDex();
+  // Reconcile the one-time bootstrap against authoritative SOBYA chain state on every reconnect.
+  await syncBootstrapFromChain();
   // Rebuild Stage 1 completion from the already-saved deployment records and live chain state.
   // This prevents a local step flag loss from locking the one-time bootstrap after successful deployment.
   const coreNames=["SUSD","Pair","SOBYMarketOracle","SOBYCompositeValuation","SOBYVault"];
@@ -122,6 +124,36 @@ async function validateExistingDex(){
  const router=new ethers.Contract(ADDR.router,bundle.contracts.SobyaV2Router.abi,provider);
  const [of,rf,rw]=await Promise.all([oracle.factory(),router.factory(),router.wrappedSoby()]);
  if(of.toLowerCase()!==ADDR.factory.toLowerCase()||rf.toLowerCase()!==ADDR.factory.toLowerCase()||rw.toLowerCase()!==ADDR.wsoby.toLowerCase())throw Error("Existing Oracle/Router constructor links do not match the configured Factory/WSOBY.");
+}
+async function syncBootstrapFromChain(){
+ const vaultAddress=store.addresses?.SOBYVault;
+ const susdAddress=store.addresses?.SUSD;
+ if(!vaultAddress||!susdAddress)return false;
+ const vault=new ethers.Contract(vaultAddress,bundle.contracts.SOBYVault.abi,provider);
+ const susd=new ethers.Contract(susdAddress,bundle.contracts.SUSD.abi,provider);
+ const [used,position,balance]=await Promise.all([vault.bootstrapUsed(),vault.positions(account),susd.balanceOf(account)]);
+ const collateral=BigInt(position.collateral??position[0]);
+ const debt=BigInt(position.debt??position[1]);
+ if(used && collateral>=AMOUNTS.collateral && debt>=AMOUNTS.mint){
+   store.steps.bootstrap=true;
+   store.txs["Issue 70K SUSD bootstrap"]=store.txs["Issue 70K SUSD bootstrap"]||"Recovered from on-chain vault state";
+   save();
+   say("bootstrapStatus","Recovered from SOBYA Mainnet: bootstrapUsed=true; this wallet has 7,000,000 WSOBY collateral and 70,000 SUSD debt. Bootstrap will not be submitted again.");
+   $("bootstrap").disabled=true;
+   $("seed").disabled=false;
+   return true;
+ }
+ if(used){
+   say("bootstrapStatus","The vault's one-time bootstrap is already used, but this wallet position does not match the expected 7M/70K. Automatic retry is blocked; inspect the vault position before proceeding.");
+   $("bootstrap").disabled=true;
+   return true;
+ }
+ if(balance>=AMOUNTS.mint && debt>=AMOUNTS.mint){
+   store.steps.bootstrap=true;save();
+   say("bootstrapStatus","Recovered 70,000 SUSD issuance from the on-chain wallet balance and vault debt. Bootstrap will not be submitted again.");
+   $("bootstrap").disabled=true;$("seed").disabled=false;return true;
+ }
+ return false;
 }
 async function assertFreshAction(label){const old=store.txs?.[label];if(!old)return;const r=await provider.getTransactionReceipt(old);if(!r)throw Error(label+" already has a saved transaction hash ("+old+") with no receipt yet. Inspect it before retrying.");if(Number(r.status)!==1)throw Error(label+" previously failed on-chain ("+old+"). Review that receipt before deciding whether to retry.");throw Error(label+" already has a successful receipt ("+old+"). Refresh wallet state; this operation will not be sent twice.");}
 async function submit(label,tx){
@@ -180,7 +212,13 @@ async function runBootstrap(){
   const wsoby=new ethers.Contract(ADDR.wsoby,bundle.contracts.WSOBY.abi,signer);
   const susd=new ethers.Contract(store.addresses.SUSD,bundle.contracts.SUSD.abi,signer);
   const vault=new ethers.Contract(store.addresses.SOBYVault,bundle.contracts.SOBYVault.abi,signer);
-  if(await vault.bootstrapUsed())throw Error("Vault reports bootstrapUsed=true. This one-time issuance has already been consumed.");
+  if(await vault.bootstrapUsed()){
+   const p=await vault.positions(account);
+   if(BigInt(p.collateral??p[0])>=AMOUNTS.collateral&&BigInt(p.debt??p[1])>=AMOUNTS.mint){
+    store.steps.bootstrap=true;save();say("bootstrapStatus","Bootstrap was already completed on-chain for this wallet. Recovered without sending another transaction.");return;
+   }
+   throw Error("Vault reports bootstrapUsed=true, but this wallet position does not match the expected bootstrap. Duplicate issuance is blocked; inspect on-chain state.");
+  }
   // Check wrapped collateral first. Native SOBY is needed only if another wrap is actually required.
   if((await wsoby.balanceOf(account))<AMOUNTS.collateral){
    if((await provider.getBalance(account))<AMOUNTS.collateral)throw Error("WSOBY balance is below 7,000,000 and native SOBY is insufficient to wrap the remaining collateral.");
@@ -256,7 +294,26 @@ async function recover(){
   row($("recoverDetails"),"Transaction hash",hash);
   if(!receipt){say("recoverStatus","Transaction found, but no mined receipt is available yet. Keep this hash and do not redeploy.");return}
   if(Number(receipt.status)!==1){say("recoverStatus","Transaction was mined and failed. No contract address was recorded; inspect the failure before taking another action.");return}
-  if(!receipt.contractAddress){say("recoverStatus","Transaction succeeded but did not create a contract. It cannot be used as the SUSD deployment record.");return}
+  if(!receipt.contractAddress){
+   // Successful contract interactions are not deployments. Recognize the one-time
+   // BootstrapIssued event and persist completion from the confirmed receipt.
+   const vaultAddress=store.addresses?.SOBYVault;
+   if(vaultAddress&&tx?.to?.toLowerCase()===vaultAddress.toLowerCase()&&bundle?.contracts?.SOBYVault?.abi){
+    const iface=new ethers.Interface(bundle.contracts.SOBYVault.abi);
+    let recovered=false;
+    for(const log of receipt.logs||[]){
+     try{
+      if(log.address.toLowerCase()!==vaultAddress.toLowerCase())continue;
+      const parsed=iface.parseLog(log);
+      if(parsed?.name==="BootstrapIssued"&&parsed.args.recipient.toLowerCase()===account?.toLowerCase()&&BigInt(parsed.args.collateralAmount)===AMOUNTS.collateral&&BigInt(parsed.args.susdAmount)===AMOUNTS.mint){
+       store.steps.bootstrap=true;store.txs["Issue 70K SUSD bootstrap"]=hash;save();recovered=true;
+      }
+     }catch(_){}
+    }
+    if(recovered){say("recoverStatus","Bootstrap issuance confirmed from the successful SOBYVault receipt and BootstrapIssued event. Completion saved; it will not be submitted again.");say("bootstrapStatus","Bootstrap recovered as complete from transaction receipt.");$("bootstrap").disabled=true;$("seed").disabled=false;row($("recoverDetails"),"Recovery record","70,000 SUSD issuance and 7,000,000 WSOBY collateral confirmed from event logs.");return}
+   }
+   say("recoverStatus","Transaction succeeded but did not create a contract. This is a contract interaction, not a deployment. Inspect its receipt logs and on-chain state; do not resend it.");return
+  }
   const created=receipt.contractAddress;
   let code="";try{code=await readProvider.getCode(created)}catch(e){row($("recoverDetails"),"Runtime bytecode check","RPC read failed: "+short(e))}
   row($("recoverDetails"),"Runtime bytecode",code&&code!=="0x"?"Present · "+Math.max(0,(code.length-2)/2)+" bytes":code==="0x"?"Not visible from this RPC":"Not verified");
