@@ -41,18 +41,20 @@ export function allocateUniqueReturnAmount(requestedAmountAtomic, returnQuotes) 
   }
   throw new Error("No unique SOBY atomic amount remains for this requested base amount");
 }
-export function createReturnQuote({ ledger, issueNumber, sender, requestedAmount, now = new Date() }) {
+export function createReturnQuote({ ledger, issueNumber, sender, requestedAmount, priceUsdtPerSoby, now = new Date() }) {
   if (!ledger || !Array.isArray(ledger.returnQuotes)) throw new TypeError("ledger.returnQuotes must be an array");
   if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw new TypeError("invalid return request issue number");
   if (!/^0x[0-9a-fA-F]{40}$/.test(sender)) throw new TypeError("invalid EVM sender address");
   const existing = ledger.returnQuotes.find(q => q.requestIssueNumber === issueNumber);
   if (existing) return { ledger, existing };
+  if (priceUsdtPerSoby === undefined || priceUsdtPerSoby === null) throw new TypeError("live SOBYA DEX TWAP price is required");
+  const quotedPrice = String(priceUsdtPerSoby);
+  parsePriceAtomic(quotedPrice);
   const requestedAmountAtomic = parseSobyAtomic(requestedAmount);
   const allocated = allocateUniqueReturnAmount(requestedAmountAtomic, ledger.returnQuotes);
   const created = new Date(now);
   if (!Number.isFinite(created.getTime())) throw new TypeError("invalid quote creation time");
   const expires = new Date(created.getTime() + AUTO_EXCHANGE_POLICY.quoteValiditySeconds * 1000);
-  const quotedPrice = String(ledger.currentPriceUsdtPerSoby ?? AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby);
   const payoutAmountAtomic = calculateUsdtRefundAtomic({
     sobyAmountAtomic: allocated.paymentAmountAtomic,
     priceUsdtPerSoby: quotedPrice
@@ -69,6 +71,8 @@ export function createReturnQuote({ ledger, issueNumber, sender, requestedAmount
     uniqueMarkerAtomic: allocated.markerAtomic,
     payoutAmountAtomic: payoutAmountAtomic.toString(),
     quotedPrice,
+    priceSource: "SOBYA DEX TWAP",
+    quoteUnit: "SUSD",
     exchangeFeeBps: AUTO_EXCHANGE_POLICY.exchangeFeeBps,
     createdAt: created.toISOString(),
     expiresAt: expires.toISOString(),
