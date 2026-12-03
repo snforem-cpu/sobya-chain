@@ -23,10 +23,10 @@ test("price cannot change without confirmed settlement", () => {
   }), /confirmed settlement/);
 });
 test("confirmed price change is persisted in returned ledger", () => {
-  const ledger = { quotes: [] };
+  const ledger = { quotes: [], currentPriceUsdtPerSoby: "0.005" };
   const next = applyConfirmedPriceChange({
     ledger, quantitySobyAtomic: 10_000n * scale, direction: "up", settlementConfirmed: true
   });
   assert.equal(next.currentPriceUsdtPerSoby, "0.0050005");
-  assert.equal(ledger.currentPriceUsdtPerSoby, undefined);
+  assert.equal(ledger.currentPriceUsdtPerSoby, "0.005");
 });
