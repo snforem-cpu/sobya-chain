@@ -60,8 +60,8 @@ test("health endpoint returns online without exposing internals", async () => {
 
 test("price endpoint reads the live SOBYA DEX TWAP and its observation window", async () => {
   const response = await call("/v1/price");
-  assert.equal(response.status, 200);
   const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.price, "0.005");
   assert.equal(body.priceSource, "SOBYA DEX TWAP");
   assert.equal(body.quoteUnit, "SUSD");
