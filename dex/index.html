@@ -76,10 +76,11 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 </section>
 <section class="panel" id="oracle-maintenance">
 <div class="tag">SOBYA MARKET PRICE ORACLE</div>
-<h2>Initialize / refresh TWAP</h2>
-<p class="muted">Auto Exchange reads the time-weighted WSOBY/SUSD market price. This permissionless update starts or refreshes the oracle observation; it does not transfer tokens. A first observation needs 30 minutes before a TWAP price is available.</p>
-<button class="btn" id="updateTwapBtn" type="button" disabled>Initialize / refresh price oracle</button>
-<p class="muted" id="twapStatus">Connect your wallet on SOBYA Mainnet to maintain the market-price observation.</p>
+<h2>TWAP observation maintenance</h2>
+<p class="muted">The update is sent to the SOBYA TWAP contract (0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4). Auto Exchange reads the resulting SUSD-per-SOBY price through the market-oracle contract (0xC86e97B3e9F4F69BE7382e0f1579598b3e2EDa8E). The two contracts work together. Updating the observation does not transfer tokens; the first observation needs at least 30 minutes before a price is available.</p>
+<button class="btn secondary" id="checkTwapBtn" type="button" disabled>Check live TWAP price (read only)</button>
+<button class="btn" id="updateTwapBtn" type="button" disabled>Initialize / refresh TWAP observation</button>
+<p class="muted" id="twapStatus">Connect your wallet on SOBYA Mainnet to check or maintain the market-price observation.</p>
 </section>
 <div class="status" id="status" aria-live="polite">Connect your wallet to swap or manage liquidity.</div>
 <p class="foot">SOBYA DEX · Non-custodial · No account or subscription required<br><a class="link" href="../">Official SOBYA website</a></p>
@@ -153,6 +154,7 @@ async function connect(){
   $('swapBtn').disabled=!trading;
   for(const id of ['poolBtn','removeBtn','wrapBtn','unwrapBtn'])$(id).disabled=!liquidity;
   $('updateTwapBtn').disabled=false;
+  $('checkTwapBtn').disabled=false;
   $('twapStatus').textContent='Wallet connected on SOBYA Mainnet. You can initialize or refresh the market-price observation here.';
   say(trading?'Wallet connected. SOBYA DEX is ready.':liquidity?'Wallet connected. Liquidity tools are available. Swap is currently disabled.':'Wallet connected. DEX features are currently unavailable.');
   // Keep wallet connection responsive; liquidity reads must not block the connect flow.
@@ -202,6 +204,21 @@ $('toToken').addEventListener('change',()=>updateTokenIcon('toToken','toLogo'));
 $('reverseTokens').onclick=()=>{const a=$('fromToken').value;$('fromToken').value=$('toToken').value;$('toToken').value=a;updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');refreshQuote()};
 updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');
 $('connect').onclick=connect;
+$('checkTwapBtn').onclick=async()=>{
+ const button=$('checkTwapBtn'),status=$('twapStatus');
+ button.disabled=true;
+ try{
+  if(!provider)throw Error('Connect your wallet on SOBYA Mainnet first.');
+  if(!valid(config?.marketOracle)||!valid(config?.marketPair))throw Error('The published market-oracle configuration is incomplete.');
+  const marketOracle=new ethers.Contract(config.marketOracle,['function sobyInSUSD() view returns(uint256 priceWad,uint32 elapsed)'],provider);
+  const [priceWad,elapsed]=await marketOracle.sobyInSUSD();
+  if(priceWad<=0n||elapsed<1800||elapsed>7200)throw Error('The market oracle returned a price outside the valid 30-minute to 2-hour TWAP window.');
+  const price=ethers.formatUnits(priceWad,18);
+  status.textContent='LIVE TWAP VERIFIED · '+price+' SUSD per SOBY · observation '+Math.floor(Number(elapsed)/60)+' minutes · pair '+config.marketPair+'. Auto Exchange uses this market-oracle result.';
+ }catch(error){
+  status.textContent='Live TWAP not available: '+(error.shortMessage||error.message||String(error))+'. This check is read-only; no transaction was sent.';
+ }finally{button.disabled=false}
+};
 $('updateTwapBtn').onclick=async()=>{
  const button=$('updateTwapBtn'),status=$('twapStatus');
  button.disabled=true;
