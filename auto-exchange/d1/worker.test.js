@@ -101,7 +101,7 @@ test("fails closed instead of using a fixed or cached price when the DEX oracle 
     method: "POST", env: { DB, SOBYA_RPC_FETCH: unavailable },
     body: { direction: "buy", sender: "0x1111111111111111111111111111111111111111", amount: "10" }
   });
-  assert.equal(quoteResponse.status, 400);
+  assert.equal(quoteResponse.status, 503);
   assert.equal(DB.rows.filter(row => row.sql.includes("INSERT INTO exchange_quotes")).length, 0);
 });
 test("rejects an invalid or stale TWAP observation", async () => {
