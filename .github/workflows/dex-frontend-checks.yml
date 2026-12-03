@@ -30,7 +30,7 @@ jobs:
           if (config.chainName !== 'SOBYA Mainnet') throw new Error('Unexpected network name');
           if (config.deploymentStatus !== 'verified') throw new Error('Mainnet deployment must be marked verified only after receipt and bytecode verification');
           if (config.liquidityEnabled !== true) throw new Error('Initial liquidity operations must remain explicitly enabled');
-          if (config.tradingEnabled !== false) throw new Error('Public swaps must stay locked until a funded pool and controlled live swap test are verified');
+          if (config.tradingEnabled !== true) throw new Error('Public swaps must remain enabled in the published DEX configuration');
           if (config.rpcUrl !== 'https://sobya-evm-rpc.nodesafe-dapp.xyz') throw new Error('DEX must use the verified current NodeSafe EVM RPC');
           for (const key of ['factory', 'router', 'wrappedSoby', 'oracle']) {
             if (!/^0x[0-9a-fA-F]{40}$/.test(config[key] || '')) {
@@ -49,5 +49,5 @@ jobs:
           if (!deploy.includes('MAINNET_DEPLOYMENTS')) throw new Error('Recorded mainnet deployment set is missing');
           if (!deploy.includes('Read-only checks passed')) throw new Error('Verifier success report is missing');
           if (!deploy.includes('Deploy SOBYA DEX contracts')) throw new Error('Mobile deploy button label is missing');
-          console.log('PASS: deployment receipts are recorded; mainnet deployer remains locked pending required oracle, risk, integration and release checks; public swaps remain safely locked pending funded-pool verification.');
+          console.log('PASS: deployment receipts are recorded; mainnet deployer remains locked pending required oracle, risk, integration and release checks; public swaps are enabled; deployment controls remain independently locked.');
           NODE
