@@ -17,7 +17,7 @@ export function formatUsdtAtomic(value) {
   const n = BigInt(value);
   return String(n / USDT_SCALE) + "." + String(n % USDT_SCALE).padStart(6, "0");
 }
-export function calculateOpeningQuote(paymentAmountAtomic, price = AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby) {
+export function calculateOpeningQuote(paymentAmountAtomic, price) {
   const payment = BigInt(paymentAmountAtomic);
   const priceAtomic = parsePriceAtomic(price);
   if (payment <= 0n) throw new TypeError("payment amount must be positive");
