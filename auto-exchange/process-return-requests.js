@@ -61,7 +61,8 @@ if (!Array.isArray(ledger.returnQuotes)) ledger.returnQuotes = [];
 let metadata = await request("/contents/auto-exchange/ledger.json?ref=main");
 let ledgerSha = metadata.sha;
 const pending = await listPendingIssues();
-const marketPrice = pending.length ? await readLiveDexPrice() : null;
+const needsNewQuote = pending.some(issue => !ledger.returnQuotes.some(q => q.requestIssueNumber === issue.number));
+const marketPrice = needsNewQuote ? await readLiveDexPrice() : null;
 let changed = false;
 const errors = [];
 for (const issue of pending) {
