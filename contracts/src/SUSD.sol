@@ -7,7 +7,7 @@ interface ISUSDVaultBinding {
 
 /// @title SOBYA USD (SUSD)
 /// @notice Non-rebasing 18-decimal token. Only its one-time configured vault may mint or burn.
-/// @dev This token does not itself guarantee a USD peg or redemption for dollars.
+/// @dev This contract is the SUSD token ledger; protocol denomination and collateralized supply controls are implemented by the configured vault and related market contracts.
 contract SUSD {
     string public constant name = "SOBYA USD";
     string public constant symbol = "SUSD";
