@@ -41,7 +41,7 @@
 <section class="panel">
 <section class="panel" id="mainnetVerifyPanel">
 <strong>Read-only SOBYA Mainnet deployment verification</strong>
-<p class="muted">Checks the four recorded deployment receipts, deployed runtime bytecode, and Oracle/Router constructor links using the connected SOBYA wallet provider. This sends no transaction and does not enable trading.</p>
+<p class="muted">Checks the four recorded deployment receipts, deployed runtime bytecode, and Oracle/Router constructor links using the connected SOBYA wallet provider. This is a read-only deployment check; live swap availability is provided by the main DEX interface.</p>
 <button class="btn secondary" id="verifyMainnet" type="button" disabled>Verify four deployed contracts</button>
 <div class="status" id="verifyMainnetStatus" aria-live="polite">Connect MetaMask to SOBYA Mainnet first. This verifier is read-only.</div>
 <div id="verifyMainnetResults"></div>
@@ -55,7 +55,7 @@
 <section class="panel hidden" id="results">
 <strong>Deployment results — save these addresses and transaction hashes</strong>
 <div id="addresses"></div>
-<p class="muted">Do not consider the DEX live until these receipts and bytecode are independently verified and the official configuration is updated.</p>
+<p class="muted">The deployed DEX contracts are recorded in the official configuration. Use the main DEX interface for live swaps and liquidity management.</p>
 </section>
 <p class="foot"><a href="../">Back to SOBYA DEX</a> · <a href="../../">Official website</a></p>
 </main>
@@ -444,7 +444,7 @@ async function verifyMainnetDeployments(){
    const [name,symbol,decimals]=await Promise.all([token.name(),token.symbol(),token.decimals()]);
    record("WSOBY token metadata",name+" / "+symbol+" / "+decimals+" decimals",true);
   }else record("WSOBY metadata read","Skipped because WSOBY receipt/bytecode did not pass",false);
-  out.textContent=allPass?"Read-only checks passed: all four receipts, bytecode and constructor links match. This does not yet test liquidity or swaps; trading remains disabled.":"Verification incomplete or failed. Do not deploy again and do not enable trading. Review each CHECK row below.";
+  out.textContent=allPass?"Read-only checks passed: all four receipts, bytecode and constructor links match. This confirms deployment records only; use the live DEX interface to view current pool reserves and swap quotes.":"Verification incomplete or failed. Do not redeploy contracts. Review each CHECK row below.";
  }catch(e){
   allPass=false;
   out.textContent="Verification could not complete (read-only; no transaction sent): "+deploymentErrorDetail(e)+". Keep deploymentStatus pending.";
