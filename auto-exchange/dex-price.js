@@ -20,7 +20,7 @@ function formatWad(value) {
 /**
  * Reads the deployed SOBYMarketOracle TWAP. The contract itself validates the
  * canonical WSOBY/SUSD pair, minimum reserves, and its 30m–2h observation window.
- * SUSD is the quote unit; callers must not represent this as a guaranteed USD peg.
+ * SUSD is the protocol's dollar-denominated quote unit; this pair-specific rate is not an SUSD/USD market feed.
  */
 export async function readLiveDexPrice({ rpcUrl = DEFAULT_RPC_URL, fetchImpl = fetch } = {}) {
   async function rpc(method, params) {
