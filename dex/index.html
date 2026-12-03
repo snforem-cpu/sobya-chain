@@ -149,6 +149,8 @@ async function connect(){
  finally{button.disabled=false}
 }
 function tokenAddress(symbol){if(symbol==='SOBY')return null;if(symbol==='WSOBY')return config.wrappedSoby;if(symbol==='SUSD')return config.susd;throw Error('Unsupported token selection.')}
+function updateTokenIcon(selectId,logoId){const symbol=$(selectId).value;const img=$(logoId);const dollar=$(selectId==='fromToken'?'fromDollar':'toDollar');if(symbol==='SUSD'){img.classList.add('hidden');dollar.classList.remove('hidden');}else{dollar.classList.add('hidden');img.classList.remove('hidden');img.src='../assets/logo/sobya-coin-128.png';}}
+
 async function tokenDecimals(address){if(!valid(address))throw Error('Token configuration is invalid.');return Number(await new ethers.Contract(address,erc20,provider).decimals())}
 async function approve(token,spender,amount){const c=new ethers.Contract(token,erc20,signer);const allowance=await c.allowance(await signer.getAddress(),spender);if(allowance<amount){const tx=await c.approve(spender,amount);say('Approve token spending: '+tx.hash);await tx.wait()}}
 let latestQuote=null;
@@ -168,7 +170,10 @@ async function refreshQuote(){try{
  $('quoteInfo').textContent='Live pool quote · 0.30% pool fee';
  }catch(e){latestQuote=null;$('minOut').value='';$('quoteOutput').textContent='—';$('quoteInfo').textContent='Quote unavailable: '+(e.shortMessage||e.message||String(e));}}
 for(const id of ['fromToken','toToken','amountIn','slippage'])$(id).addEventListener('change',refreshQuote);
-$('reverseTokens').onclick=()=>{const a=$('fromToken').value;$('fromToken').value=$('toToken').value;$('toToken').value=a;refreshQuote()};
+$('fromToken').addEventListener('change',()=>updateTokenIcon('fromToken','fromLogo'));
+$('toToken').addEventListener('change',()=>updateTokenIcon('toToken','toLogo'));
+$('reverseTokens').onclick=()=>{const a=$('fromToken').value;$('fromToken').value=$('toToken').value;$('toToken').value=a;updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');refreshQuote()};
+updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');
 $('connect').onclick=connect;
 $('refreshMyLiquidity').onclick=refreshMyLiquidity;
 document.querySelector('[data-tab="pool"]').addEventListener('click',()=>{if(signer)refreshMyLiquidity()});
