@@ -87,7 +87,8 @@ if (!Array.isArray(ledger.quotes)) throw new Error("ledger.quotes is missing");
 let metadata = await getLedgerMetadata();
 let ledgerSha = metadata.sha;
 const pending = await listPendingIssues();
-const marketPrice = pending.length ? await readLiveDexPrice() : null;
+const needsNewQuote = pending.some(issue => !ledger.quotes.some(q => q.requestIssueNumber === issue.number));
+const marketPrice = needsNewQuote ? await readLiveDexPrice() : null;
 let changed = false;
 const errors = [];
 
