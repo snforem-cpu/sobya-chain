@@ -153,6 +153,7 @@ async function connect(){
   $('swapBtn').disabled=!trading;
   for(const id of ['poolBtn','removeBtn','wrapBtn','unwrapBtn'])$(id).disabled=!liquidity;
   $('updateTwapBtn').disabled=false;
+  $('twapStatus').textContent='Wallet connected on SOBYA Mainnet. You can initialize or refresh the market-price observation here.';
   say(trading?'Wallet connected. SOBYA DEX is ready.':liquidity?'Wallet connected. Liquidity tools are available. Swap is currently disabled.':'Wallet connected. DEX features are currently unavailable.');
   // Keep wallet connection responsive; liquidity reads must not block the connect flow.
   if(liquidity)refreshMyLiquidity().catch(e=>{console.warn('Liquidity position refresh failed:',e)});
