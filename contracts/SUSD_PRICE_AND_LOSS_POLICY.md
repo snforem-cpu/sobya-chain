@@ -1,7 +1,7 @@
 # SUSD unit-of-account, valuation, and loss-allocation policy
 
-**Status:** Relative-market engineering design; no production activation.  
-**Date:** 2026-12-01.
+**Status:** Mainnet SUSD market pair deployed and funded; DEX swaps exercised in both directions. This document records the protocol's valuation and loss-control policy.  
+**Updated:** 2026-12-03.
 
 ## 1. Unit-of-account and price decision
 
@@ -9,7 +9,7 @@ SOBYA defines **1 SUSD as $1 for protocol accounting and debt denomination**. Th
 
 The market oracle returns the TWAP amount of SUSD for one SOBY. Thus 10 SOBY per SUSD implies 0.10 SUSD per SOBY; 5 per SUSD implies 0.20; and 20 per SUSD implies 0.05. WSOBY collateral and SUSD debt are compared in the same denomination.
 
-This is a protocol unit-of-account convention, not proof that SUSD can be redeemed for one US dollar or that external markets must trade it at $1. The SOBY/SUSD ratio cannot independently measure an external SUSD/USD depeg; treating it as such would be circular.
+This is the protocol's $1 unit-of-account definition. The SOBY/SUSD ratio measures the relative market value of SOBY in SUSD; it is not an independent external SUSD/USD price feed. The two market references must be evaluated separately.
 
 ## 2. Market bootstrap and oracle behavior
 
@@ -45,7 +45,7 @@ Bad-debt accounting contains and exposes losses; it does not fund them. If no li
 
 ## 5. External dollar claim boundary
 
-The protocol's $1 denomination is an internal accounting rule. It does not create a cash reserve, enforceable dollar redemption, or guaranteed external market price. Do not advertise guaranteed redemption or a guaranteed market peg unless a separately enforceable and funded mechanism is later implemented.
+SUSD's $1 denomination is the protocol's accounting target. External market stability depends on liquidity, demand and the performance of the collateral and supply-management mechanisms. Any separate cash redemption or reserve arrangement must be described only if and when it is independently implemented and verified.
 
 ## 6. Selected initial configuration
 
