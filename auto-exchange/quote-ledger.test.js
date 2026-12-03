@@ -11,10 +11,10 @@ test("parses exact six-decimal USDT amounts", () => {
   assert.throws(() => parseUsdtAtomic("1.0000001"));
   assert.throws(() => parseUsdtAtomic("0"));
 });
-test("opening quote applies the configured 1 percent fee", () => {
-  assert.equal(calculateOpeningQuote(10_000_000n), 1980n * 10n ** 18n);
+test("quote calculation applies the configured 1 percent fee to an explicit price", () => {
+  assert.equal(calculateOpeningQuote(10_000_000n, "0.005"), 1980n * 10n ** 18n);
 });
-test("quote calculation uses the current persisted price", () => {
+test("quote calculation uses the explicitly supplied current price", () => {
   assert.equal(calculateOpeningQuote(10_000_000n, "0.0050005"), 1979802019798020197980n);
 });
 test("allocates unique exact payment amount across the complete ledger", () => {
