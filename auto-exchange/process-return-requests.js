@@ -49,7 +49,7 @@ function quoteComment(q) {
     "- **Exact SOBY return:** **" + formatSobyAtomic(q.paymentAmountAtomic) + " SOBY**",
     "- **Quoted USDT refund (after 1% exchange fee, before network fee):** **" + formatUsdtAtomic(q.payoutAmountAtomic) + " USDT**",
     "- **Ethereum network fee:** deducted from this refund using a fresh Chainlink ETH/USD price; the final net USDT is recorded after confirmation.",
-    "- **DEX TWAP price:** " + q.quotedPrice + " SUSD/SOBY (SUSD is used as the USD reference; parity/redemption is not guaranteed).",
+    "- **DEX TWAP price:** " + q.quotedPrice + " SUSD/SOBY (SUSD is SOBYA’s dollar-denominated protocol unit; the quote uses the live pair TWAP).",
     "- **Return network:** SOBYA EVM",
     "- **Return address:** \`" + q.depositAddress + "\`",
     "- **Valid until:** " + q.expiresAt, "",
