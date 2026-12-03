@@ -13,5 +13,7 @@
   "susd": "0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363",
   "rpcFallbacks": [
     "https://sobya-evm-rpc.nodesafe-app.xyz"
-  ]
+  ],
+  "marketOracle": "0xC86e97B3e9F4F69BE7382e0f1579598b3e2EDa8E",
+  "marketPair": "0xf540aa9f2231D30168F2684ca22586D84EbaF2F1"
 }
