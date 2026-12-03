@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AUTO_EXCHANGE_POLICY, getDirectionalPriceCoefficient } from "./config.js";
 
-test("opening sale policy is fixed", () => {
-  assert.equal(AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby, "0.005");
+test("exchange fee and quote validity remain configured independently of the market price", () => {
   assert.equal(AUTO_EXCHANGE_POLICY.referenceInventorySoby, 1_000_000);
   assert.equal(AUTO_EXCHANGE_POLICY.exchangeFeeBps, 100);
   assert.equal(AUTO_EXCHANGE_POLICY.quoteValiditySeconds, 600);
