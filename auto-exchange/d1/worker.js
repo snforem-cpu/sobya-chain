@@ -217,13 +217,6 @@ export default {
             q.payoutReviewReason || q.refundReviewReason || q.refundWaitReason || q.payoutWaitReason || null,
             new Date().toISOString(), q.orderId, q.direction));
       }
-      if (body.currentPriceUsdtPerSoby !== undefined) {
-        const price = String(body.currentPriceUsdtPerSoby);
-        if (!/^\d+(?:\.\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price))
-          return response({error:"Invalid current exchange price"},400,ORIGIN);
-        statements.push(env.DB.prepare("UPDATE exchange_state SET current_price_usdt_per_soby=?1,updated_at=?2 WHERE id=1")
-          .bind(price,new Date().toISOString()));
-      }
       if (statements.length) await env.DB.batch(statements);
       return response({updated:statements.length},200,ORIGIN);
     }
