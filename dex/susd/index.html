@@ -55,7 +55,7 @@
 </section>
 <section class="panel">
 <strong class="step">Stage 3 · Seed SOBY/SUSD liquidity</strong>
-<p class="muted">Uses up to 700,000 native SOBY to obtain the separate 700,000 WSOBY pool contribution (only the shortfall is wrapped), then adds exactly 700,000 WSOBY + 70,000 SUSD to the verified empty pair with zero slippage tolerance. This sets an initial pool ratio of 10 WSOBY per 1 SUSD; it does not independently prove or guarantee a $1 market price for SUSD. The 7,000,000 WSOBY held by the vault is not used by this step.</p>
+<p class="muted">Uses up to 700,000 native SOBY to obtain the separate 700,000 WSOBY pool contribution (only the shortfall is wrapped), then adds exactly 700,000 WSOBY + 70,000 SUSD to the verified pair with zero slippage tolerance. This establishes the pool’s initial market ratio of 10 WSOBY per 1 SUSD. The live rate then reflects trading activity and pool reserves and is observed through the SOBYA TWAP oracle. The 7,000,000 WSOBY held by the vault is separate collateral and is not used by this step.</p>
 <button class="btn secondary" id="checkSeed" disabled>Check Stage 3 readiness (read only)</button>
 <button class="btn" id="seed" disabled>Add initial 700K / 70K liquidity</button>
 <div class="status" id="seedStatus">Complete Stage 2 first.</div>
