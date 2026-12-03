@@ -475,7 +475,7 @@ async function runDeploy(){
   const f=await obtain("SobyaV2Factory",[],"Factory");
   const o=await obtain("SobyaV2Oracle",[f.address],"TWAP Oracle");
   const r=await obtain("SobyaV2Router",[f.address,w.address],"Router");
-  say("All four deployments have confirmed and code is present. Save every address and transaction hash shown below. Confirmed deployments are saved locally and will be verified and skipped on a later retry. The oracle reports a pool TWAP only; it is not a global USD price feed. Trading remains disabled until independent verification and configuration update.");
+  say("All four deployments are confirmed and contract code is present. Save every address and transaction hash shown below. The deployment tool is retained for reference and should not be used to redeploy existing contracts. The oracle reports a pool TWAP only; it is not a global USD price feed. Live swaps and liquidity management are available through the main SOBYA DEX interface.");
   $("estimate").textContent="Deployment receipts confirmed; verify all four on the explorer.";
  }catch(e){say("Deployment stopped: "+short(e)+". Any earlier confirmed deployments remain on-chain; do not repeat them. Save the results already shown and request verification.");}
  finally{busy=false;$("deploy").disabled=!ready||DEPLOYMENT_LOCKED}
