@@ -74,6 +74,13 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <div class="row"><button class="btn primary" id="wrapBtn" disabled>Wrap SOBY</button><button class="btn" id="unwrapBtn" disabled>Unwrap WSOBY</button></div>
 <p class="muted">Wrapping converts native SOBY into a redeemable 1:1 ERC-20 representation. This does not create additional SOBY supply.</p>
 </section>
+<section class="panel" id="oracle-maintenance">
+<div class="tag">SOBYA MARKET PRICE ORACLE</div>
+<h2>Initialize / refresh TWAP</h2>
+<p class="muted">Auto Exchange reads the time-weighted WSOBY/SUSD market price. This permissionless update starts or refreshes the oracle observation; it does not transfer tokens. A first observation needs 30 minutes before a TWAP price is available.</p>
+<button class="btn" id="updateTwapBtn" type="button" disabled>Initialize / refresh price oracle</button>
+<p class="muted" id="twapStatus">Connect your wallet on SOBYA Mainnet to maintain the market-price observation.</p>
+</section>
 <div class="status" id="status" aria-live="polite">Connect your wallet to swap or manage liquidity.</div>
 <p class="foot">SOBYA DEX · Non-custodial · No account or subscription required<br><a class="link" href="../">Official SOBYA website</a></p>
 </main>
@@ -89,6 +96,7 @@ const routerAbi=['function swapExactTokensForTokens(uint256,uint256,address[],ad
 const factoryAbi=['function getPair(address,address) view returns(address)','function createPair(address,address) returns(address)'];
 const pairAbi=['function balanceOf(address) view returns(uint256)','function approve(address,uint256) returns(bool)','function decimals() view returns(uint8)','function token0() view returns(address)','function token1() view returns(address)','function getReserves() view returns(uint112,uint112,uint32)','function totalSupply() view returns(uint256)'];
 const wrappedAbi=['function deposit() payable','function withdraw(uint256)','function decimals() view returns(uint8)'];
+const twapOracleAbi=['function update(address pair)','function observations(address pair) view returns(uint256,uint256,uint32,bool)'];
 const CHAIN_ID_HEX='0x534f425941';
 async function initWalletConnector(){
  try{
@@ -144,6 +152,7 @@ async function connect(){
   const liquidity=liquidityEnabled(),trading=tradingEnabled();
   $('swapBtn').disabled=!trading;
   for(const id of ['poolBtn','removeBtn','wrapBtn','unwrapBtn'])$(id).disabled=!liquidity;
+  $('updateTwapBtn').disabled=false;
   say(trading?'Wallet connected. SOBYA DEX is ready.':liquidity?'Wallet connected. Liquidity tools are available. Swap is currently disabled.':'Wallet connected. DEX features are currently unavailable.');
   // Keep wallet connection responsive; liquidity reads must not block the connect flow.
   if(liquidity)refreshMyLiquidity().catch(e=>{console.warn('Liquidity position refresh failed:',e)});
@@ -192,6 +201,39 @@ $('toToken').addEventListener('change',()=>updateTokenIcon('toToken','toLogo'));
 $('reverseTokens').onclick=()=>{const a=$('fromToken').value;$('fromToken').value=$('toToken').value;$('toToken').value=a;updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');refreshQuote()};
 updateTokenIcon('fromToken','fromLogo');updateTokenIcon('toToken','toLogo');
 $('connect').onclick=connect;
+$('updateTwapBtn').onclick=async()=>{
+ const button=$('updateTwapBtn'),status=$('twapStatus');
+ button.disabled=true;
+ try{
+  if(!signer||!provider)throw Error('Connect your wallet on SOBYA Mainnet first.');
+  if(!valid(config?.oracle)||!valid(config?.marketPair)||!valid(config?.marketOracle))throw Error('The published market-oracle configuration is incomplete.');
+  const factory=new ethers.Contract(config.factory,factoryAbi,provider);
+  const canonicalPair=await factory.getPair(config.wrappedSoby,config.susd);
+  if(canonicalPair.toLowerCase()!==config.marketPair.toLowerCase())throw Error('The configured market pair does not match the official SOBYA Factory.');
+  const oracle=new ethers.Contract(config.oracle,twapOracleAbi,signer);
+  const observation=await oracle.observations(canonicalPair);
+  const initialized=Boolean(observation[3]);
+  let elapsed=0;
+  if(initialized){
+   const block=await provider.getBlock('latest');
+   elapsed=Math.max(0,Number(block.timestamp)-Number(observation[2]));
+   if(elapsed<1800)throw Error('The last oracle update was '+elapsed+' seconds ago. Wait '+Math.ceil((1800-elapsed)/60)+' more minute(s) before refreshing.');
+  }
+  status.textContent='Submitting the permissionless TWAP update. Review and confirm it in MetaMask…';
+  const tx=await oracle.update(canonicalPair);
+  status.textContent='TWAP update submitted: '+tx.hash;
+  await tx.wait();
+  const readyNow=initialized&&elapsed>=1800&&elapsed<=7200;
+  status.textContent=readyNow
+   ? 'TWAP observation refreshed successfully. Auto Exchange can now read the live market price.'
+   : 'TWAP observation initialized/refreshed successfully. Wait 30 minutes for a valid TWAP window; then Auto Exchange can read the live market price.';
+  say('SOBYA market-price oracle update confirmed. Transaction: '+tx.hash);
+ }catch(error){
+  status.textContent=error.shortMessage||error.message||String(error);
+  say('Oracle update not completed. No token transfer was made.');
+ }finally{button.disabled=!signer;}
+};
+
 $('refreshMyLiquidity').onclick=refreshMyLiquidity;
 document.querySelector('[data-tab="pool"]').addEventListener('click',()=>{if(signer)refreshMyLiquidity()});
 async function refreshMyLiquidity(){
