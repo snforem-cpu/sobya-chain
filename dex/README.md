@@ -19,20 +19,36 @@ The deployment configuration records these contract addresses as verified:
 - WSOBY: `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c`
 - Oracle: `0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4`
 
-The public UI uses the current NodeSafe `nodesafe-dapp.xyz` EVM endpoint. Contract addresses in configuration are not, by themselves, proof of an active funded market.
+The public UI uses the current NodeSafe `nodesafe-dapp.xyz` EVM endpoint. The deployed WSOBY/SUSD pair is `0xf540aa9f2231D30168F2684ca22586D84EbaF2F1`.
 
 ## Current operating state
 
-- Wallet connection and read-only contract queries use SOBYA Mainnet.
-- Native SOBY / WSOBY wrapping is available when the connected wallet has sufficient SOBY for the amount and network fees.
-- Pool creation and liquidity operations are enabled for owner-directed initialization.
-- Public swaps are **disabled** until a funded pool, live reserves, quote accuracy, and controlled mainnet swap tests are verified.
+<badge>LIVE · SWAPS ENABLED</badge>
 
-## Safety requirements before opening public swaps
+- SOBYA DEX is operational on SOBYA Mainnet.
+- The WSOBY/SUSD liquidity pool is deployed and funded.
+- Swaps have been successfully executed in both directions.
+- Users can request live quotes, swap supported tokens, add or remove liquidity, and wrap or unwrap native SOBY.
+- Every transaction is non-custodial and must be reviewed and approved in the connected wallet.
 
-1. Verify the deployed bytecode and constructor relationships on the explorer.
-2. Confirm the intended pool exists and has the expected token pair and decimals.
-3. Add and verify initial liquidity using owner-controlled transactions.
-4. Confirm quotes against live reserves and execute a controlled, low-value mainnet swap.
+## Active liquidity pool
 
-No network genesis change is required for these application-layer steps.
+| Field | Value |
+|---|---|
+| Pair | WSOBY / SUSD |
+| Pair contract | `0xf540aa9f2231D30168F2684ca22586D84EbaF2F1` |
+| WSOBY | `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c` |
+| SUSD | `0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363` |
+| Factory | `0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e` |
+| Router | `0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D` |
+
+Pool reserves and swap quotes are dynamic on-chain values. Check the live DEX interface before each transaction. SUSD is a blockchain token and pool liquidity does not by itself guarantee fiat backing, a fixed market price, or redemption at one US dollar.
+
+## Using the DEX
+
+1. Connect MetaMask to SOBYA Mainnet (EVM chain ID `357812033857`).
+2. Select the tokens and amount; review the live quote, route, slippage and minimum received.
+3. Approve the token allowance when requested, then review and sign the swap in your wallet.
+4. For liquidity, review the pair and amounts before adding or removing LP tokens.
+
+No network genesis change is required to use the DEX.
