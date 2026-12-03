@@ -102,13 +102,13 @@ Owner-led smoke test, beginning with tiny amounts:
 
 ---
 
-# SUSD mainnet release preparation (selected configuration)
+# SUSD mainnet deployment and bootstrap — operator reference
 
-This section prepares the SUSD deployment against the **existing SOBYA DEX contracts**. The SUSD deployment and one-time bootstrap gates are open on this owner-approved Draft PR; no transaction is authorized or broadcast automatically. The owner signs each transaction locally.
+**Historical status:** SUSD and the WSOBY/SUSD market pair have since been deployed on SOBYA Mainnet, the pool is funded, and swaps have been exercised in both directions. This section preserves the original deployment and bootstrap procedure for auditability; it is not a pending launch checklist. Do not rerun deployment or bootstrap scripts on mainnet. First reconcile the live SUSD, vault, oracle, pair, bootstrap flag, balances and reserves against the current on-chain state.
 
 ## Existing SOBYA DEX addresses
 
-These are the addresses currently published in `dex/config.json` (`deploymentStatus: verified`). The SUSD deployment script performs on-chain code and relationship checks before its first broadcast; still independently re-read these values from the live chain immediately before release.
+The existing DEX addresses are published in `dex/config.json` (`deploymentStatus: verified`). The SUSD deployment script documents the original release sequence and its preflight checks. Treat its example environment values as historical configuration; use the live contract addresses and state when auditing the deployed system.
 
 | Contract | Address |
 |---|---|
