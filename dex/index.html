@@ -84,7 +84,7 @@ const CONFIG_URL='./config.json';
 let config=null,provider=null,signer=null,rawWalletProvider=null,evmClient=null,walletConnectorPromise=null,apiHealthy=false;
 const $=id=>document.getElementById(id);
 const say=m=>$('status').textContent=m;
-const erc20=['function decimals() view returns(uint8)','function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'];
+const erc20=['function balanceOf(address) view returns(uint256)','function decimals() view returns(uint8)','function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'];
 const routerAbi=['function swapExactTokensForTokens(uint256,uint256,address[],address,uint256) returns(uint256[])','function swapExactSOBYForTokens(uint256,address[],address,uint256) payable returns(uint256[])','function swapExactTokensForSOBY(uint256,uint256,address[],address,uint256) returns(uint256)','function getAmountsOut(uint256,address[]) view returns(uint256[])','function addLiquidity(address,address,uint256,uint256,uint256,uint256,address,uint256) returns(uint256,uint256,uint256)','function removeLiquidity(address,address,uint256,uint256,uint256,address,uint256) returns(uint256,uint256)'];
 const factoryAbi=['function getPair(address,address) view returns(address)','function createPair(address,address) returns(address)'];
 const pairAbi=['function balanceOf(address) view returns(uint256)','function approve(address,uint256) returns(bool)','function decimals() view returns(uint8)','function token0() view returns(address)','function token1() view returns(address)','function getReserves() view returns(uint112,uint112,uint32)','function totalSupply() view returns(uint256)'];
