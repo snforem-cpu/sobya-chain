@@ -160,13 +160,22 @@ async function refreshQuote(){try{
  if(!config||!config.susd||!amountText||Number(amountText)<=0){$('minOut').value='';$('quoteOutput').textContent='—';$('quoteRoute').textContent='Select tokens';$('quoteInfo').textContent='A live quote will appear when you enter an amount.';return}
  const q=quotePath();if(q.a===q.b){if(q.from===q.to)throw Error('Choose two different tokens.');const same=ethers.parseUnits(amountText,18);latestQuote={amount:same,out:same,minimum:same,from:q.from,to:q.to,path:[]};$('minOut').value=amountText;$('quoteOutput').textContent=amountText+' '+q.to;$('quoteRoute').textContent=q.from==='SOBY'?'Wrap SOBY 1:1':'Unwrap WSOBY 1:1';$('quoteInfo').textContent='1:1 conversion through the official WSOBY wrapper.';return}
  const addrA=tokenAddress(q.a),addrB=tokenAddress(q.b),amount=ethers.parseUnits(amountText,18);
-  let amounts=null,lastRpcError=null;
-  if(!rpcReadProvider)rpcReadProvider=new ethers.JsonRpcProvider(config.rpcUrl,Number(CHAIN_ID),{staticNetwork:true});
-  for(const readProvider of [rpcReadProvider,provider].filter((p,i,a)=>p&&a.indexOf(p)===i)){
-   try{const readRouter=new ethers.Contract(config.router,routerAbi,readProvider);amounts=await readRouter.getAmountsOut(amount,[addrA,addrB]);break;}
-   catch(rpcError){lastRpcError=rpcError;console.warn('SOBYA quote RPC attempt failed:',rpcError);}
+  let amounts=null,lastRpcError=null,successfulRpc='';
+  const rpcUrls=[config.rpcUrl,...(Array.isArray(config.rpcFallbacks)?config.rpcFallbacks:[])].filter((url,i,list)=>typeof url==='string'&&url.startsWith('https://')&&list.indexOf(url)===i);
+  for(const rpcUrl of rpcUrls){
+   try{
+    const request=new ethers.FetchRequest(rpcUrl);request.timeout=12000;
+    const readProvider=new ethers.JsonRpcProvider(request,Number(CHAIN_ID),{staticNetwork:true,batchMaxCount:1});
+    const chainId=BigInt(await readProvider.send('eth_chainId',[]));
+    if(chainId!==CHAIN_ID)throw new Error('RPC endpoint returned the wrong chain ID: '+chainId.toString());
+    const readRouter=new ethers.Contract(config.router,routerAbi,readProvider);
+    amounts=await readRouter.getAmountsOut(amount,[addrA,addrB]);
+    successfulRpc=rpcUrl;
+    break;
+   }catch(rpcError){lastRpcError=rpcError;console.warn('SOBYA quote RPC failed:',rpcUrl,rpcError);}
   }
-  if(!amounts)throw new Error('Unable to read the live pool quote from SOBYA RPC. Check the network connection and retry. '+(lastRpcError?.shortMessage||lastRpcError?.reason||lastRpcError?.message||''));
+  if(!amounts)throw new Error('Both published SOBYA EVM RPC endpoints failed to return a valid live quote. Last error: '+(lastRpcError?.shortMessage||lastRpcError?.reason||lastRpcError?.message||'RPC timeout'));
+  console.info('SOBYA quote served by:',successfulRpc);
   const slip=Number($('slippage').value);
  if(!Number.isFinite(slip)||slip<0.1||slip>5)throw Error('Slippage must be between 0.1% and 5%.');
  const minimum=amounts[1]*(10000n-BigInt(Math.round(slip*100)))/10000n;
