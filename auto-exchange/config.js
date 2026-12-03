@@ -2,7 +2,6 @@
 export const AUTO_EXCHANGE_POLICY = Object.freeze({
   quoteCurrency: "USDT",
   payoutAsset: "SOBY",
-  openingPriceUsdtPerSoby: "0.005",
   referenceInventorySoby: 1_000_000,
   exchangeFeeBps: 100,
   upwardPriceCoefficient: 100,
