@@ -126,7 +126,7 @@ export async function executeReturnRefund({
   if (!recovering) {
     if (typeof getEthUsdPrice !== "function") throw new Error("ETH/USD fee pricing adapter is required");
     calculateNextPrice({
-      currentPrice: ledger.currentPriceUsdtPerSoby ?? AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby,
+      currentPrice: ledger.currentPriceUsdtPerSoby,
       quantitySobyAtomic: quote.paymentAmountAtomic,
       direction: "down"
     });
