@@ -9,7 +9,7 @@ Examples:
 - 5 SOBY per SUSD means 1 SOBY is quoted at 0.20 SUSD.
 - 20 SOBY per SUSD means 1 SOBY is quoted at 0.05 SUSD.
 
-The vault compares WSOBY collateral value and SUSD debt in the same SUSD denomination. This is the protocol's unit-of-account rule; it is not proof that SUSD can be redeemed for one US dollar or that every external market must trade it at $1.
+The vault compares WSOBY collateral value and SUSD debt in the same dollar-denominated protocol unit. The $1 denomination is the protocol's accounting reference; external SUSD market pricing is a separate market observation.
 
 ## 2. Issuance, debt, and repayment
 
@@ -43,9 +43,9 @@ The market oracle checks pair token identity, reserve floors, decimals, and the 
 
 ## 5. Stability behavior and limitations
 
-The design uses collateralized credit rather than an unbacked algorithmic expansion/contraction loop. When SUSD is in demand, borrowers can add supply only against WSOBY collateral and within risk limits. When users choose to repay, SUSD is burned and outstanding supply falls. These mechanisms can influence supply, but they do not guarantee buyers, liquidity, a market price, or dollar redemption.
+SUSD uses an algorithmically managed, collateralized-credit model rather than an unbacked expansion/contraction loop. New supply is created only through the vault against WSOBY collateral and within risk limits; repayment burns SUSD and reduces outstanding supply; liquidation enforces collateral discipline. These are the protocol's supply-management mechanisms. Market stability also depends on liquidity, demand, oracle quality and correct operation of the contracts.
 
-The SOBY/SUSD pool determines SOBY's relative price in SUSD. It must not be reused as an oracle proving SUSD's own external USD price; doing so would be circular. The protocol's $1 denomination is an internal accounting convention, not an enforceable external redemption promise.
+The SOBY/SUSD pool determines SOBY's relative market price in SUSD. It is not an independent SUSD/USD feed, so the two price references must remain distinct. The protocol defines SUSD as its $1 accounting unit; external market performance is assessed separately.
 
 ## 6. Selected engineering parameters
 
@@ -64,4 +64,4 @@ These are the selected engineering parameters, not proof of safe production liqu
 
 ## 7. Deployment status
 
-The SUSD deployment and bootstrap scripts remain release-locked. They reuse the existing SOBYA DEX infrastructure and do not deploy replacements. No contract deployment, irreversible vault binding, bootstrap mint, pool seed, or public borrowing activation is authorized by this document. Those actions require a separate explicit release decision after the final bytecode, addresses, balances, liquidity, and operational sequence are checked.
+SUSD and its WSOBY/SUSD market pair have since been deployed on SOBYA Mainnet, and DEX swaps have been executed in both directions. The scripts in this repository are retained as deployment and recovery references; do not rerun them against mainnet without first reconciling the live contract addresses, vault binding, bootstrap state, balances and pool reserves.
