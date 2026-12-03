@@ -72,6 +72,10 @@ test("buy quote reserves exact unique USDT amount and calculates net SOBY", asyn
   const quote = await response.json();
   assert.equal(quote.paymentAmount, "10.000001");
   assert.equal(quote.payoutAmount, "1980.000198");
+  assert.equal(quote.quotedPrice, "0.005");
+  assert.equal(quote.priceSource, "SOBYA DEX TWAP");
+  assert.equal(quote.quoteUnit, "SUSD");
+  assert.equal(quote.twapSeconds, 3600);
   assert.equal(quote.chainId, 1);
   assert.equal(quote.depositAddress.toLowerCase(), "0xebdb899ff e84a89e1d576964b640491c135651ad".replaceAll(" ",""));
   assert.equal(DB.rows.filter(row => row.sql.includes("INSERT INTO exchange_quotes")).length, 1);
