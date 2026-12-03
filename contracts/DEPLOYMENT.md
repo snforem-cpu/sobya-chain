@@ -1,9 +1,11 @@
-# SOBYA DEX mainnet deployment guide
+# SOBYA DEX mainnet deployment record and reference guide
+
+> **Current status — LIVE:** SOBYA DEX contracts are deployed on SOBYA Mainnet, the WSOBY/SUSD liquidity pool is funded, and swaps have been successfully executed in both directions. Public trading and liquidity management are available through the [SOBYA DEX interface](https://snforem-cpu.github.io/sobya-chain/dex/). The one-time deployment and pool-seeding steps below document the completed setup; they are not outstanding launch requirements.
 
 ## Deployment model
-The deployment is owner-signed and is never run by GitHub Actions. It creates four contracts: WSOBY, Factory, TWAP Oracle, and Router. The compile-time approval gate is currently locked (`DEPLOYMENT_APPROVED = false`). Do not claim an independent audit or treat a local test, RPC preflight, or fork simulation as production approval. Every broadcast requires a separate release review and explicit local wallet authorization.
+The original deployment was owner-signed and was never run by GitHub Actions. It created four contracts: WSOBY, Factory, TWAP Oracle, and Router. The compile-time approval gate (`DEPLOYMENT_APPROVED = false`) remains closed for any future contract redeployment; it does not disable the already deployed DEX or its live swap functions. Do not treat a local test, RPC preflight, or fork simulation as production approval. Any future contract deployment requires a separate release review and explicit local wallet authorization.
 
-This guide prepares the owner-controlled process; it does not mean the contracts have been audited, approved, or deployed. The gate must only be changed in a separately reviewed release after the owner has reviewed the residual risks and exact-chain deployment evidence. No private key is needed for the preflight.
+This document records the completed owner-controlled deployment and initial liquidity process for technical reference. No private key is needed for the read-only preflight.
 
 ## Requirements
 - Foundry installed locally (`cast` and `forge`).
@@ -301,4 +303,4 @@ Connect MetaMask on SOBYA Mainnet. Stage 1 deploys SUSD, creates the canonical W
 
 The page checks the existing DEX bytecode and constructor links, verifies exported artifact SHA-256 hashes, records transaction hashes and deployment addresses in browser-local storage, and provides a read-only transaction/receipt recovery panel. If a transaction is pending or its receipt cannot be read, inspect the saved hash before retrying; the UI is designed to avoid duplicate deployment and funding transactions.
 
-The GitHub Pages workflow compiles contracts and exports the SUSD and DEX browser artifacts before publishing the site. The DEX's separate mobile deployer remains locked; this interface is scoped to the explicitly approved SUSD deployment, bootstrap, and initial pool-seed sequence. No transaction is submitted until the wallet owner presses the relevant action and approves each MetaMask prompt.
+The GitHub Pages workflow compiles contracts and exports the SUSD and DEX browser artifacts before publishing the site. The separate DEX contract deployer remains locked to prevent accidental redeployment of existing contracts; this does not affect live swaps or liquidity operations on the main DEX interface. The SUSD deployment, bootstrap, and initial pool-seed sequence described above are completed historical operations. Every new user transaction on the live DEX is initiated and approved by the wallet owner in MetaMask.
