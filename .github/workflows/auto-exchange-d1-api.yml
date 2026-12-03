@@ -5,12 +5,14 @@ on:
   pull_request:
     paths:
       - "auto-exchange/d1/**"
+      - "auto-exchange/dex-price.js"
       - "auto-exchange/wrangler.toml"
       - ".github/workflows/auto-exchange-d1-api.yml"
   push:
     branches: [main]
     paths:
       - "auto-exchange/d1/**"
+      - "auto-exchange/dex-price.js"
       - "auto-exchange/wrangler.toml"
       - ".github/workflows/auto-exchange-d1-api.yml"
 
@@ -56,7 +58,20 @@ jobs:
         run: npx --yes wrangler@4 deploy
       - name: Verify live SOBYA DEX TWAP (read-only)
         if: steps.credentials.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        continue-on-error: true
         working-directory: auto-exchange
         run: |
-          node --input-type=module -e 'import { readLiveDexPrice } from "./dex-price.js"; const p = await readLiveDexPrice(); console.log("Live SOBYA DEX TWAP: " + p.price + " SUSD/SOBY; observation=" + p.twapSeconds + "s; pair=" + p.pricePair + "; oracle=" + p.marketOracle);'
+          node --input-type=module -e '
+            const url = "https://sobya-buy-api.snforem.workers.dev/v1/price";
+            const response = await fetch(url, { headers: { Origin: "https://snforem-cpu.github.io", "Cache-Control": "no-cache" } });
+            const data = await response.json();
+            if (!response.ok) throw new Error("Live API returned HTTP " + response.status + ": " + JSON.stringify(data));
+            if (data.priceSource !== "SOBYA DEX TWAP" ||
+                data.pricePair !== "0xf540aa9f2231d30168f2684ca22586d84ebaf2f1" ||
+                typeof data.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(data.price) ||
+                Number(data.price) <= 0 ||
+                !Number.isInteger(data.twapSeconds) || data.twapSeconds < 1800 || data.twapSeconds > 7200) {
+              throw new Error("Live API returned invalid or stale TWAP data: " + JSON.stringify(data));
+            }
+            console.log("LIVE API VERIFIED: " + data.price + " SUSD/SOBY; observation=" + data.twapSeconds +
+              "s; pair=" + data.pricePair + "; oracle=" + data.marketOracle);
+          '
