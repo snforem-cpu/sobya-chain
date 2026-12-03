@@ -10,5 +10,8 @@
   "deploymentStatus": "verified",
   "liquidityEnabled": true,
   "tradingEnabled": true,
-  "susd": "0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363"
+  "susd": "0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363",
+  "rpcFallbacks": [
+    "https://sobya-evm-rpc.nodesafe-app.xyz"
+  ]
 }
