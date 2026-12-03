@@ -42,7 +42,7 @@ The public UI uses the current NodeSafe `nodesafe-dapp.xyz` EVM endpoint. The de
 | Factory | `0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e` |
 | Router | `0x9F3B4AeFbCb937227Dac641Bf7b9e8b42d6CA23D` |
 
-Pool reserves and swap quotes are dynamic on-chain values. Check the live DEX interface before each transaction. SUSD is a blockchain token and pool liquidity does not by itself guarantee fiat backing, a fixed market price, or redemption at one US dollar.
+Pool reserves and swap quotes are dynamic on-chain values. Check the live DEX interface before each transaction. SUSD is SOBYA’s dollar-denominated protocol stable unit. Its supply is managed by the collateralized vault through controlled issuance, debt limits, repayment and liquidation; the WSOBY/SUSD TWAP reports the live pair rate used by SOBYA applications.
 
 ## Using the DEX
 
