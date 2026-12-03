@@ -84,7 +84,7 @@ let config=null,provider=null,signer=null,rawWalletProvider=null,evmClient=null,
 const $=id=>document.getElementById(id);
 const say=m=>$('status').textContent=m;
 const erc20=['function decimals() view returns(uint8)','function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'];
-const routerAbi=['function swapExactTokensForTokens(uint256,uint256,address[],address,uint256) returns(uint256[])','function getAmountsOut(uint256,address[]) view returns(uint256[])','function addLiquidity(address,address,uint256,uint256,uint256,uint256,address,uint256) returns(uint256,uint256,uint256)','function removeLiquidity(address,address,uint256,uint256,uint256,address,uint256) returns(uint256,uint256)'];
+const routerAbi=['function swapExactTokensForTokens(uint256,uint256,address[],address,uint256) returns(uint256[])','function swapExactSOBYForTokens(uint256,address[],address,uint256) payable returns(uint256[])','function swapExactTokensForSOBY(uint256,uint256,address[],address,uint256) returns(uint256)','function getAmountsOut(uint256,address[]) view returns(uint256[])','function addLiquidity(address,address,uint256,uint256,uint256,uint256,address,uint256) returns(uint256,uint256,uint256)','function removeLiquidity(address,address,uint256,uint256,uint256,address,uint256) returns(uint256,uint256)'];
 const factoryAbi=['function getPair(address,address) view returns(address)','function createPair(address,address) returns(address)'];
 const pairAbi=['function balanceOf(address) view returns(uint256)','function approve(address,uint256) returns(bool)','function decimals() view returns(uint8)','function token0() view returns(address)','function token1() view returns(address)','function getReserves() view returns(uint112,uint112,uint32)','function totalSupply() view returns(uint256)'];
 const wrappedAbi=['function deposit() payable','function withdraw(uint256)','function decimals() view returns(uint8)'];
@@ -224,8 +224,17 @@ $('swapBtn').onclick=async()=>{try{
  const q=quotePath(),quote=latestQuote;if(!quote||quote.from!==q.from||quote.to!==q.to)throw Error('Refresh the live quote before swapping.');
  const owner=await signer.getAddress(),input=quote.amount;
  if(q.a===q.b){const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const tx=q.from==='SOBY'?await w.deposit({value:input}):await w.withdraw(input);say((q.from==='SOBY'?'Wrapping SOBY: ':'Unwrapping WSOBY: ')+tx.hash);await tx.wait();say('Conversion completed successfully.');return;}
- if(q.from==='SOBY'){const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const wrap=await w.deposit({value:input});say('Wrapping SOBY: '+wrap.hash);await wrap.wait();}
  const inAddr=tokenAddress(q.a),outAddr=tokenAddress(q.b),router=new ethers.Contract(config.router,routerAbi,signer);
+ if(q.from==='SOBY'){
+  if(q.to==='SUSD'||q.to==='WSOBY'){
+   const tx=await router.swapExactSOBYForTokens(quote.minimum,[config.wrappedSoby,outAddr],owner,Math.floor(Date.now()/1000)+600,{value:input});
+   say('SOBY → '+q.to+' swap submitted: '+tx.hash);
+   await tx.wait();
+   say('Swap confirmed. '+q.to+' was sent directly to your wallet. Transaction: '+tx.hash);
+   await refreshQuote();
+   return;
+  }
+ }
  let unwrapAmount=0n;
  if(q.to==='SOBY'){const wRead=new ethers.Contract(config.wrappedSoby,erc20,provider);const before=await wRead.balanceOf(owner);await approve(inAddr,config.router,input);const tx=await router.swapExactTokensForTokens(input,quote.minimum,[inAddr,outAddr],owner,Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();unwrapAmount=(await wRead.balanceOf(owner))-before;if(unwrapAmount<=0n)throw Error('No WSOBY output was detected after the confirmed swap.');const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const un=await w.withdraw(unwrapAmount);say('Unwrapping received WSOBY: '+un.hash);await un.wait();say('Swap complete. Native SOBY received.');}
  else{await approve(inAddr,config.router,input);const tx=await router.swapExactTokensForTokens(input,quote.minimum,[inAddr,outAddr],owner,Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();say('Swap confirmed: '+tx.hash);}
