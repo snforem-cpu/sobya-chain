@@ -1,3 +1,4 @@
+import { readLiveDexPrice, SOBYA_MARKET_PAIR } from "../dex-price.js";
 const ORIGIN = "https://snforem-cpu.github.io";
 const INVENTORY = "0xebdb899fFE84a89e1d576964b640491c135651AD".toLowerCase();
 const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7".toLowerCase();
@@ -8,12 +9,6 @@ const QUOTE_TTL_SECONDS = 600;
 const USDT_SCALE = 10n ** 6n;
 const SOBY_SCALE = 10n ** 18n;
 const PRICE_SCALE = 10n ** 18n;
-const SOBYA_RPC_URL = "https://sobya-evm-rpc.nodesafe-dapp.xyz";
-const SOBYA_MARKET_ORACLE = "0xC86e97B3e9F4F69BE7382E0f1579598b3e2EDa8E";
-const SOBYA_MARKET_PAIR = "0xf540aa9f2231D30168F2684ca22586D84EbaF2F1";
-const SOBYA_MARKET_SELECTOR = "0xaf1fe645";
-const TWAP_MIN_SECONDS = 1800;
-const TWAP_MAX_SECONDS = 7200;
 
 function response(data, status = 200, origin = ORIGIN) {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -53,42 +48,6 @@ function formatAtomic(n, decimals, trim = true) {
   return (n / 10n**BigInt(decimals)).toString() + (fraction ? "." + fraction : "");
 }
 function validAddress(value) { return /^0x[0-9a-fA-F]{40}$/.test(String(value || "")); }
-async function readLiveDexPrice(env) {
-  const rpcFetch = env.SOBYA_RPC_FETCH || fetch;
-  const rpcUrl = env.SOBYA_EVM_RPC_URL || SOBYA_RPC_URL;
-  async function rpc(method, params) {
-    const response = await rpcFetch(rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
-    });
-    if (!response || !response.ok) throw new Error("SOBYA RPC request failed");
-    const payload = await response.json();
-    if (payload.error) throw new Error("SOBYA RPC " + method + " failed: " + String(payload.error.message || "unknown error"));
-    if (typeof payload.result !== "string") throw new Error("SOBYA RPC returned an invalid " + method + " result");
-    return payload.result;
-  }
-  const chainId = BigInt(await rpc("eth_chainId", []));
-  if (chainId !== BigInt(SOBYA_CHAIN_ID)) throw new Error("SOBYA RPC chain ID mismatch");
-  const encoded = await rpc("eth_call", [{ to: SOBYA_MARKET_ORACLE, data: SOBYA_MARKET_SELECTOR }, "latest"]);
-  if (!/^0x[0-9a-fA-F]{128}$/.test(encoded)) throw new Error("SOBYA DEX market oracle returned malformed TWAP data");
-  const priceWad = BigInt("0x" + encoded.slice(2, 66));
-  const elapsedSeconds = Number(BigInt("0x" + encoded.slice(66, 130)));
-  if (priceWad <= 0n) throw new Error("SOBYA DEX TWAP price is zero");
-  if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < TWAP_MIN_SECONDS || elapsedSeconds > TWAP_MAX_SECONDS) {
-    throw new Error("SOBYA DEX TWAP observation is outside its 30-minute to 2-hour validity window");
-  }
-  return {
-    price: formatAtomic(priceWad, 18),
-    priceSource: "SOBYA DEX TWAP",
-    pricePair: SOBYA_MARKET_PAIR,
-    marketOracle: SOBYA_MARKET_ORACLE,
-    twapSeconds: elapsedSeconds,
-    chainId: SOBYA_CHAIN_ID,
-    updatedAt: new Date().toISOString(),
-    quoteUnit: "SUSD"
-  };
-}
 function decodeBase64Url(value) {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
   return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
@@ -147,7 +106,7 @@ async function createQuote(request, env) {
   if (!validAddress(body.sender)) return response({error:"Connect a valid EVM wallet first"},400);
   const decimals = direction === "buy" ? 6 : 18;
   const requested = parseUnits(body.amount, decimals);
-  const marketPrice = await readLiveDexPrice(env);
+  const marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
   const price = priceAtomic(marketPrice.price);
   const now = new Date();
   const createdAt = now.toISOString();
