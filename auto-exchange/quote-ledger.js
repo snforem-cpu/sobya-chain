@@ -35,18 +35,20 @@ export function allocateUniquePaymentAmount(requestedAmountAtomic, quotes) {
   }
   throw new Error("No unique USDT micro-amount remains for this requested base amount");
 }
-export function createQuote({ ledger, issueNumber, sender, requestedAmount, now = new Date() }) {
+export function createQuote({ ledger, issueNumber, sender, requestedAmount, priceUsdtPerSoby, now = new Date() }) {
   if (!ledger || !Array.isArray(ledger.quotes)) throw new TypeError("ledger.quotes must be an array");
   if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw new TypeError("invalid request issue number");
   if (!/^0x[0-9a-fA-F]{40}$/.test(sender)) throw new TypeError("invalid EVM sender address");
   const existing = ledger.quotes.find(q => q.requestIssueNumber === issueNumber);
   if (existing) return { ledger, existing };
+  if (priceUsdtPerSoby === undefined || priceUsdtPerSoby === null) throw new TypeError("live SOBYA DEX TWAP price is required");
+  const quotedPrice = String(priceUsdtPerSoby);
+  parsePriceAtomic(quotedPrice);
   const requestedAmountAtomic = parseUsdtAtomic(requestedAmount);
   const allocated = allocateUniquePaymentAmount(requestedAmountAtomic, ledger.quotes);
   const created = new Date(now);
   if (!Number.isFinite(created.getTime())) throw new TypeError("invalid quote creation time");
   const expires = new Date(created.getTime() + AUTO_EXCHANGE_POLICY.quoteValiditySeconds * 1000);
-  const quotedPrice = String(ledger.currentPriceUsdtPerSoby ?? AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby);
   const quote = {
     orderId: "SOBYA-" + created.toISOString().replace(/[-:.TZ]/g, "") + "-" + issueNumber,
     requestIssueNumber: issueNumber,
@@ -59,6 +61,8 @@ export function createQuote({ ledger, issueNumber, sender, requestedAmount, now 
     uniqueMarkerAtomic: allocated.markerAtomic,
     payoutAmountAtomic: calculateOpeningQuote(allocated.paymentAmountAtomic, quotedPrice).toString(),
     quotedPrice,
+    priceSource: "SOBYA DEX TWAP",
+    quoteUnit: "SUSD",
     exchangeFeeBps: AUTO_EXCHANGE_POLICY.exchangeFeeBps,
     createdAt: created.toISOString(),
     expiresAt: expires.toISOString(),
