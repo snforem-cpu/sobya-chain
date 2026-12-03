@@ -23,7 +23,7 @@ The public UI uses the current NodeSafe `nodesafe-dapp.xyz` EVM endpoint. The de
 
 ## Current operating state
 
-<badge>LIVE · SWAPS ENABLED</badge>
+**LIVE · SWAPS ENABLED**
 
 - SOBYA DEX is operational on SOBYA Mainnet.
 - The WSOBY/SUSD liquidity pool is deployed and funded.
