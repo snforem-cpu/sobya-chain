@@ -44,7 +44,8 @@ export function calculateNextPrice({ currentPrice, quantitySobyAtomic, direction
 export function applyConfirmedPriceChange({ ledger, quantitySobyAtomic, direction, settlementConfirmed }) {
   if (!ledger || !Array.isArray(ledger.quotes)) throw new TypeError("ledger.quotes must be an array");
   if (settlementConfirmed !== true) throw new Error("price can change only after confirmed settlement");
-  const currentPrice = ledger.currentPriceUsdtPerSoby ?? AUTO_EXCHANGE_POLICY.openingPriceUsdtPerSoby;
+  const currentPrice = ledger.currentPriceUsdtPerSoby;
+  if (currentPrice === undefined || currentPrice === null) throw new Error("ledger price snapshot is required for legacy settlement accounting");
   const nextPriceAtomic = calculateNextPrice({ currentPrice, quantitySobyAtomic, direction });
   return {
     ...ledger,
