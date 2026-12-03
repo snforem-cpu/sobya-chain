@@ -106,7 +106,17 @@ async function createQuote(request, env) {
   if (!validAddress(body.sender)) return response({error:"Connect a valid EVM wallet first"},400);
   const decimals = direction === "buy" ? 6 : 18;
   const requested = parseUnits(body.amount, decimals);
-  const marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
+  let marketPrice;
+  try {
+    marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
+  } catch (error) {
+    return response({
+      error: "Live SOBYA DEX TWAP is unavailable. No fixed or cached price will be used.",
+      detail: String(error.message || error),
+      priceSource: "SOBYA DEX TWAP",
+      pricePair: SOBYA_MARKET_PAIR
+    },503);
+  }
   const price = priceAtomic(marketPrice.price);
   const now = new Date();
   const createdAt = now.toISOString();
