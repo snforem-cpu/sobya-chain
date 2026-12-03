@@ -240,7 +240,7 @@ export default {
     }
     if (url.pathname === "/v1/price" && request.method === "GET") {
       try {
-        const marketPrice = await readLiveDexPrice(env);
+        const marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
         return response({ ...marketPrice, quoteValiditySeconds:QUOTE_TTL_SECONDS, feeBps:FEE_BPS },200,origin);
       } catch (error) {
         return response({
