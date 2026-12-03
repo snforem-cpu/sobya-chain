@@ -9,7 +9,7 @@
   "oracle": "0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4",
   "deploymentStatus": "verified",
   "liquidityEnabled": true,
-  "tradingEnabled": true,
+  "tradingEnabled": false,
   "susd": "0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363",
   "rpcFallbacks": [
     "https://sobya-evm-rpc.nodesafe-app.xyz"
