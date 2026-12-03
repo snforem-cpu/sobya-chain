@@ -46,7 +46,7 @@ The former SOBYA Certificate service has been removed and is not part of the cur
 
 ## SOBYA DEX and other applications
 
-The [SOBYA DEX interface](https://snforem-cpu.github.io/sobya-chain/dex/) is published. The interface, contract deployment state, liquidity and public swap availability are separate from mainnet readiness; consult the DEX documentation for the exact current contract and market status. Do not interpret a DEX feature gate as an EVM or network launch gate.
+The [SOBYA DEX](https://snforem-cpu.github.io/sobya-chain/dex/) is live on SOBYA Mainnet. Its WSOBY/SUSD liquidity pool is funded, and swaps have been successfully executed in both directions. Users can connect a wallet to obtain live quotes, swap tokens, add or remove liquidity, and wrap or unwrap SOBY. The DEX is non-custodial; users approve each transaction in their own wallet. See [DEX contracts and pool details](dex/README.md).
 
 The [SOBYA Auto Exchange](https://snforem-cpu.github.io/sobya-chain/auto-exchange/) provides the project's exchange workflow and live SOBY price source. [SOBYA Tokenomics Studio](https://snforem-cpu.github.io/sobya-chain/tokenomics-studio/) is a browser-based planning tool.
 
@@ -62,7 +62,7 @@ The repository also contains local development networks, automated tests, CI fix
 
 ## Separate service status
 
-Some optional repository tools and administrative services have their own deployment or security gates. For example, the off-chain validator-support MVP is not the live validator protocol, and DEX public swaps depend on their own liquidity and contract configuration. These limitations must not be conflated with the operational status of SOBYA Mainnet or its EVM.
+Some optional repository tools and administrative services have their own deployment or security gates. For example, the off-chain validator-support MVP is not the live validator protocol. The SOBYA DEX is a separate application on the live mainnet; its current operating status and pool details are documented in [dex/README.md](dex/README.md). These service-specific details must not be conflated with the operational status of SOBYA Mainnet or its EVM.
 
 ## Security
 
