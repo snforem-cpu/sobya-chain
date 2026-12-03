@@ -67,7 +67,7 @@ jobs:
             if (!response.ok) throw new Error("Live API returned HTTP " + response.status + ": " + JSON.stringify(data));
             if (data.priceSource !== "SOBYA DEX TWAP" ||
                 data.pricePair !== "0xf540aa9f2231d30168f2684ca22586d84ebaf2f1" ||
-                typeof data.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(data.price) ||
+                typeof data.price !== "string" || !/^\d+(?:\.\d{1,18})?$/.test(data.price) ||
                 Number(data.price) <= 0 ||
                 !Number.isInteger(data.twapSeconds) || data.twapSeconds < 1800 || data.twapSeconds > 7200) {
               throw new Error("Live API returned invalid or stale TWAP data: " + JSON.stringify(data));
