@@ -46,7 +46,7 @@ export async function readLiveDexPrice({ rpcUrl = DEFAULT_RPC_URL, fetchImpl = f
     oracleAddress(PAIR_SELECTOR), oracleAddress(SOBY_SELECTOR), oracleAddress(SUSD_SELECTOR)
   ]);
   if (pair !== SOBYA_MARKET_PAIR || soby !== WSOBY || susd !== SUSD) {
-    throw new Error("SOBYA market oracle is not bound to the configured WSOBY/SUSD pool");
+    throw new Error("SOBYA market oracle binding mismatch: pair=" + pair + ", soby=" + soby + ", susd=" + susd);
   }
   const encoded = await rpc("eth_call", [{ to: SOBYA_MARKET_ORACLE, data: SOBY_IN_SUSD_SELECTOR }, "latest"]);
   if (!/^0x[0-9a-fA-F]{128}$/.test(encoded)) throw new Error("SOBYA DEX market oracle returned malformed TWAP data");
