@@ -29,6 +29,6 @@ The pool ratio is used only to derive SOBY's relative market quote in SUSD. SUSD
 
 ## Risk and activation
 
-The current 10% LTV, 300% liquidation ratio, 5% bonus, debt cap, and reserve thresholds are engineering launch parameters, not proof of solvency or market depth. Actual pool liquidity, TWAP manipulation resistance, liquidator SUSD availability, and operational controls must be verified before public activation.
+The configured 10% LTV, 300% liquidation ratio, 5% bonus, debt cap, and reserve thresholds are protocol risk controls. Their ongoing effectiveness should be assessed against live pool depth, TWAP manipulation resistance, liquidator SUSD availability and operational monitoring.
 
 The design defines protocol accounting and collateralized supply controls. Any external reserve or redemption facility is a separate product feature and must be documented only after its implementation and operation are verified.
