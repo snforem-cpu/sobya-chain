@@ -18,10 +18,10 @@ interface ISOBYMarketTwap {
 
 /// @title SOBY/SUSD Market Oracle
 /// @notice Reports the time-weighted market ratio in SUSD per SOBY.
-/// @dev SUSD is the protocol's dollar-denominated unit of account; this oracle discovers
-///      SOBY's relative market value in that unit. It does not independently verify an
-///      external SUSD/USD price or guarantee redemption. The configured pair must be the
-///      canonical pair from the trusted SOBYA factory used by the supplied TWAP oracle.
+/// @dev SUSD is the protocol's dollar-denominated unit of account; this oracle reports
+///      SOBY's relative market value in that unit. It is a pair-specific market source, not
+///      an external SUSD/USD feed. The configured pair must be the canonical pair from the
+///      trusted SOBYA factory used by the supplied TWAP oracle.
 contract SOBYMarketOracle {
     uint256 public constant WAD = 1e18;
 
