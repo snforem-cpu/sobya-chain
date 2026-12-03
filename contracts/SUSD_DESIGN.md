@@ -1,12 +1,12 @@
-# SOBYA USD (SUSD) — relative collateral-credit foundation
+# SOBYA USD (SUSD) — collateralized stable-unit architecture
 
 ## Economic roles
 
 - SOBY remains the native economic asset and required payment asset for SOBYA services.
-- SUSD is a separate, non-rebasing 18-decimal debt token intended for use within SOBYA and designed with a soft dollar aspiration, not a guaranteed peg.
+- SUSD is a non-rebasing 18-decimal stable-unit token designed around a $1 protocol denomination and a WSOBY-collateralized credit model.
 - WSOBY is the vault collateral.
 - The current vault values WSOBY in SUSD using the SOBY/SUSD TWAP and compares that value with SUSD-denominated debt.
-- The SOBY/SUSD ratio is not a SUSD/USD reference. No cash reserve, dollar redemption promise, or guaranteed $1 floor is established.
+- The SOBY/SUSD oracle measures SOBY's market value in SUSD. SUSD issuance and outstanding debt are managed through collateral controls, borrowing limits, repayment and liquidation; the pair TWAP is not an independent SUSD/USD price feed.
 
 ## Files included in this PR
 
@@ -19,11 +19,11 @@
 
 The refactor removes the independent SUSD/USD feed from vault LTV accounting. Both collateral value and debt are expressed in SUSD units, so the vault can enforce a relative collateral ratio without converting either side into dollars.
 
-This does **not** establish the dollar value of SUSD. The current adapter still requires a real, sufficiently deep SOBY/SUSD TWAP. If no two-sided pool exists, or its reserves are too small, the observation is stale, or the market is manipulable, borrowing and debt-backed withdrawals fail closed. Repayment remains available. Liquidation also requires a valid TWAP and a liquidator with actual SUSD.
+The SOBY/SUSD TWAP establishes the relative market value of SOBY in SUSD; it is not used as a circular measure of SUSD against the external dollar market. The adapter requires a sufficiently deep two-sided pool and a valid observation. If reserves fall below policy thresholds, the observation is stale, or the market data is invalid, borrowing and debt-backed withdrawals fail closed. Repayment remains available, while liquidation requires a valid TWAP and a liquidator with SUSD.
 
 A one-time admin-only bootstrap can issue a debt-accounted SUSD amount against escrowed WSOBY before the pool exists. Its immutable `bootstrapDebtCap` is configured separately from, and must not exceed, the immutable `globalDebtCap`; there is no automatic 1%-of-global-cap rule in the current contract. The bootstrap also requires at least 100 WSOBY units per SUSD unit. Under the proposed initial pool of 700,000 SOBY and 70,000 SUSD, 7,000,000 WSOBY against 70,000 SUSD gives a 1,000% initial collateral ratio, exactly at the configured 10% maximum-LTV boundary and above the 300% liquidation threshold. The former 10:1 floor would yield only 100% at that pool ratio and could make the bootstrap position immediately liquidatable.. This token-unit ratio is not a valuation or peg. The bootstrap collateral remains locked against debt-backed withdrawal until a valid market TWAP exists.
 
-A zero-liquidity pool cannot produce a reliable market price. This refactor removes one external dependency but does not create the first pool, market depth, SUSD buyers, liquidators, or dollar redemption capacity. A hard-coded $1 or fixed exchange ratio must not be represented as a market price.
+A functioning two-sided pool is essential to produce a reliable SOBY/SUSD market reference. The protocol's $1 denomination defines SUSD accounting; the live pool price is determined by trading activity and available depth. Keep the protocol denomination, the pair's market rate, and any external SUSD/USD market reference clearly distinguished.
 
 ## Insolvency containment
 
@@ -31,7 +31,7 @@ The vault caps liquidation to the collateral actually held and to the amount of 
 
 ## Current status
 
-Source-only and review-only. No contract has been deployed, no SUSD vault binding has been configured, no live SUSD has been minted, and no live DEX setting has been changed. Risk parameters remain test defaults and must be calibrated against actual market depth before any activation.
+SUSD and the WSOBY/SUSD market pair are deployed on SOBYA Mainnet. The pair is funded and DEX swaps have been executed in both directions. The public deployment configuration is maintained in `dex/config.json`. This document records the collateral-credit architecture and its risk controls; use live on-chain contract state when checking the current vault configuration and operational parameters.
 
 ## Deployment workflow (scripts are release-locked)
 
