@@ -30,8 +30,16 @@ function mockRpcFetch({ price = 5_000_000_000_000_000n, elapsed = 3600, chainId 
       return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: chainId }), { status: 200 });
     }
     if (request.method === "eth_call") {
-      const encoded = "0x" + price.toString(16).padStart(64, "0") + BigInt(elapsed).toString(16).padStart(64, "0");
-      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: encoded }), { status: 200 });
+      const selector = request.params[0].data;
+      const addresses = {
+        "0xa8aa1b31": "0xf540aa9f2231d30168f2684ca22586d84ebaf2f1",
+        "0xc2595136": "0x9669a3d516b3423d90f1ce81eacf0b363369e09c",
+        "0xc9257775": "0xf111e9ffd085fc5b678bc3200e531b956a6d363"
+      };
+      const result = addresses[selector]
+        ? "0x" + addresses[selector].slice(2).padStart(64, "0")
+        : "0x" + price.toString(16).padStart(64, "0") + BigInt(elapsed).toString(16).padStart(64, "0");
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { status: 200 });
     }
     throw new Error("Unexpected RPC method " + request.method);
   };
