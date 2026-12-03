@@ -210,7 +210,7 @@ $('checkTwapBtn').onclick=async()=>{
  try{
   if(!provider)throw Error('Connect your wallet on SOBYA Mainnet first.');
   if(!valid(config?.marketOracle)||!valid(config?.marketPair))throw Error('The published market-oracle configuration is incomplete.');
-  const marketOracle=new ethers.Contract(config.marketOracle,['function sobyInSUSD() view returns(uint256 priceWad,uint32 elapsed)'],provider);
+  const marketOracle=new ethers.Contract(config.marketOracle.toLowerCase(),['function sobyInSUSD() view returns(uint256 priceWad,uint32 elapsed)'],provider);
   const [priceWad,elapsed]=await marketOracle.sobyInSUSD();
   if(priceWad<=0n||elapsed<1800||elapsed>7200)throw Error('The market oracle returned a price outside the valid 30-minute to 2-hour TWAP window.');
   const price=ethers.formatUnits(priceWad,18);
