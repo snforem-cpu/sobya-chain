@@ -1,3 +1,4 @@
+import { readLiveDexPrice } from "./dex-price.js";
 import { readFile } from "node:fs/promises";
 import { createQuote, parseQuoteIssueBody, formatUsdtAtomic } from "./quote-ledger.js";
 import { AUTO_EXCHANGE_POLICY } from "./config.js";
@@ -70,7 +71,7 @@ function quoteComment(q) {
     "- **Exact USDT payment:** **" + formatUsdtAtomic(q.paymentAmountAtomic) + " USDT**",
     "- **Quoted SOBY amount (after 1% exchange fee, before network fee):** **" + formatSobyAtomic(q.payoutAmountAtomic) + " SOBY**",
     "- **SOBYA network fee:** deducted from the SOBY payout; the final net amount is recorded after confirmation.",
-    "- **Quoted price:** " + q.quotedPrice + " USDT/SOBY",
+    "- **DEX TWAP price:** " + q.quotedPrice + " SUSD/SOBY (SUSD is used as the USD reference; parity/redemption is not guaranteed).",
     "- **Deposit network:** Ethereum Mainnet",
     "- **USDT contract:** \`" + q.tokenAddress + "\`",
     "- **Deposit address:** \`" + q.depositAddress + "\`",
@@ -86,6 +87,7 @@ if (!Array.isArray(ledger.quotes)) throw new Error("ledger.quotes is missing");
 let metadata = await getLedgerMetadata();
 let ledgerSha = metadata.sha;
 const pending = await listPendingIssues();
+const marketPrice = pending.length ? await readLiveDexPrice() : null;
 let changed = false;
 const errors = [];
 
@@ -95,7 +97,7 @@ for (const issue of pending) {
     const fields = parseQuoteIssueBody(issue.body || "");
     const result = createQuote({
       ledger, issueNumber: issue.number, sender: fields.sender,
-      requestedAmount: fields.requestedAmount, now: new Date()
+      requestedAmount: fields.requestedAmount, priceUsdtPerSoby: marketPrice.price, now: new Date()
     });
     ledger = result.ledger;
     changed = true;
