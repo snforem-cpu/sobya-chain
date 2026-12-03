@@ -210,9 +210,14 @@ $('checkTwapBtn').onclick=async()=>{
  try{
   if(!provider)throw Error('Connect your wallet on SOBYA Mainnet first.');
   if(!valid(config?.marketOracle)||!valid(config?.marketPair))throw Error('The published market-oracle configuration is incomplete.');
-  const marketOracle=new ethers.Contract(config.marketOracle.toLowerCase(),['function sobyInSUSD() view returns(uint256 priceWad,uint32 elapsed)'],provider);
-  const [priceWad,elapsed]=await marketOracle.sobyInSUSD();
-  if(priceWad<=0n||elapsed<1800||elapsed>7200)throw Error('The market oracle returned a price outside the valid 30-minute to 2-hour TWAP window.');
+  const network=await provider.getNetwork();
+  if(network.chainId!==CHAIN_ID)throw Error('Wallet is not connected to SOBYA Mainnet.');
+  // Use raw eth_call here: no ethers address parser or checksum conversion is involved.
+  const raw=await provider.send('eth_call',[{to:config.marketOracle.toLowerCase(),data:'0xaf1fe645'},'latest']);
+  if(typeof raw!=='string'||!/^0x[0-9a-fA-F]{128}$/.test(raw))throw Error('Market oracle returned malformed TWAP data.');
+  const priceWad=BigInt('0x'+raw.slice(2,66));
+  const elapsed=Number(BigInt('0x'+raw.slice(66,130)));
+  if(priceWad<=0n||!Number.isSafeInteger(elapsed)||elapsed<1800||elapsed>7200)throw Error('The market oracle returned a price outside the valid 30-minute to 2-hour TWAP window.');
   const price=ethers.formatUnits(priceWad,18);
   status.textContent='LIVE TWAP VERIFIED · '+price+' SUSD per SOBY · observation '+Math.floor(Number(elapsed)/60)+' minutes · pair '+config.marketPair+'. Auto Exchange uses this market-oracle result.';
  }catch(error){
