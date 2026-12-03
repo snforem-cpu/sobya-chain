@@ -1,10 +1,4 @@
-CREATE TABLE IF NOT EXISTS exchange_state (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  current_price_usdt_per_soby TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-INSERT OR IGNORE INTO exchange_state (id, current_price_usdt_per_soby, updated_at)
-VALUES (1, '0.005', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+-- Quote prices are read live from the SOBYA DEX TWAP; no fixed price table is used.
 
 CREATE TABLE IF NOT EXISTS exchange_quotes (
   order_id TEXT PRIMARY KEY,
