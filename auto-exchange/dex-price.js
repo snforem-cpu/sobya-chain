@@ -1,7 +1,12 @@
 const DEFAULT_RPC_URL = "https://sobya-evm-rpc.nodesafe-dapp.xyz";
 export const SOBYA_MARKET_ORACLE = "0xc86e97b3e9f4f69be7382e0f1579598b3e2eda8e";
 export const SOBYA_MARKET_PAIR = "0xf540aa9f2231d30168f2684ca22586d84ebaf2f1";
+const WSOBY = "0x9669a3d516b3423d90f1ce81eacf0b363369e09c";
+const SUSD = "0xf111e9ffd085fc5b678bc3200e531b956a6d363";
 const SOBYA_CHAIN_ID = 357812033857;
+const PAIR_SELECTOR = "0xa8aa1b31";
+const SOBY_SELECTOR = "0xc2595136";
+const SUSD_SELECTOR = "0xc9257775";
 const SOBY_IN_SUSD_SELECTOR = "0xaf1fe645";
 const MIN_TWAP_SECONDS = 30 * 60;
 const MAX_TWAP_SECONDS = 2 * 60 * 60;
@@ -32,6 +37,17 @@ export async function readLiveDexPrice({ rpcUrl = DEFAULT_RPC_URL, fetchImpl = f
   }
   const chainId = BigInt(await rpc("eth_chainId", []));
   if (chainId !== BigInt(SOBYA_CHAIN_ID)) throw new Error("SOBYA RPC chain ID mismatch");
+  async function oracleAddress(selector) {
+    const result = await rpc("eth_call", [{ to: SOBYA_MARKET_ORACLE, data: selector }, "latest"]);
+    if (!/^0x[0-9a-fA-F]{64}$/.test(result)) throw new Error("SOBYA market oracle returned a malformed address");
+    return "0x" + result.slice(-40).toLowerCase();
+  }
+  const [pair, soby, susd] = await Promise.all([
+    oracleAddress(PAIR_SELECTOR), oracleAddress(SOBY_SELECTOR), oracleAddress(SUSD_SELECTOR)
+  ]);
+  if (pair !== SOBYA_MARKET_PAIR || soby !== WSOBY || susd !== SUSD) {
+    throw new Error("SOBYA market oracle is not bound to the configured WSOBY/SUSD pool");
+  }
   const encoded = await rpc("eth_call", [{ to: SOBYA_MARKET_ORACLE, data: SOBY_IN_SUSD_SELECTOR }, "latest"]);
   if (!/^0x[0-9a-fA-F]{128}$/.test(encoded)) throw new Error("SOBYA DEX market oracle returned malformed TWAP data");
   const priceWad = BigInt("0x" + encoded.slice(2, 66));
