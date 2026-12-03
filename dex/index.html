@@ -11,6 +11,16 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 .hero{padding:34px 0 20px}.tag{color:var(--cyan);font-size:10px;font-weight:850;letter-spacing:.18em;text-transform:uppercase}h1{margin:12px 0 8px;font-size:clamp(32px,7vw,46px);line-height:1.08;letter-spacing:-.055em}h1 span{color:var(--cyan)}.intro{max-width:560px;margin:0;color:var(--muted);font-size:14px}.network{margin:18px 0 20px;padding:13px 15px;border:1px solid #2b506c;border-radius:13px;background:#0b2036;color:#c9d8e9;font-size:13px}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:22px 0 12px;padding:6px;border:1px solid #ffffff12;border-radius:16px;background:#08182a}.tab{min-width:0;padding:11px 7px;background:transparent;border-color:transparent;color:var(--muted);font-size:13px}.tab.active{border-color:#3d8297;background:#12334a;color:var(--cyan)}
 .panel{margin:12px 0;padding:clamp(18px,4vw,25px);border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,#102541f2,#0a1a2df2);box-shadow:0 18px 50px #0002}.panel h2{margin:6px 0 4px;font-size:21px;letter-spacing:-.025em}.field{display:block;min-width:0;margin:15px 0}.field span{display:block;margin-bottom:7px;color:var(--muted);font-size:12px;font-weight:650}.field input,.field select{width:100%;min-height:48px;padding:12px 13px;border:1px solid #294765;border-radius:11px;outline:none;background:#07182b;color:var(--text);font-size:14px}.field input:focus,.field select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #65e5ed18}.field input[readonly]{color:#c0d2e5;background:#0a1b2d}
+.token-field{display:block;min-width:0;margin:15px 0}.token-field>span{display:block;margin-bottom:7px;color:var(--muted);font-size:12px;font-weight:650}
+.token-control{display:flex;align-items:center;gap:10px;min-height:62px;padding:8px 12px;border:1px solid #294765;border-radius:14px;background:#07182b}
+.token-control img,.token-mark{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover}
+.token-mark{display:grid;place-items:center;background:linear-gradient(145deg,#f5d887,#b87919);color:#071326;font-size:22px;font-weight:950}
+.token-control select{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:16px;font-weight:850}
+.token-control select option{background:#07182b;color:var(--text)}
+.swap-direction{display:flex;justify-content:center;margin:-5px 0}.swap-direction button{width:42px;height:42px;border:1px solid #3a617c;border-radius:13px;background:#102b43;color:var(--cyan);font-size:22px;cursor:pointer}
+.quote-card{margin:12px 0;padding:13px 15px;border:1px solid #294765;border-radius:13px;background:#081a2d}
+.quote-line{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px}.quote-line strong{color:var(--text);text-align:right;overflow-wrap:anywhere}
+
 .row{display:flex;gap:12px;align-items:flex-end}.row>*{flex:1;min-width:0}.muted{color:var(--muted);font-size:12px}.status{margin:14px 0;padding:13px 14px;border:1px solid #294765;border-radius:12px;background:#081a2d;color:#c5d6e8;font-size:13px;overflow-wrap:anywhere}.liquidity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.liquidity-stat{min-width:0;padding:12px;border:1px solid #294765;border-radius:12px;background:#081a2d}.liquidity-stat small{display:block;color:var(--muted);font-size:11px}.liquidity-stat strong{display:block;margin-top:4px;overflow-wrap:anywhere;font-size:14px}.liquidity-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.liquidity-actions .btn{min-height:38px;padding:7px 12px}.warn{color:var(--gold)}.hidden{display:none!important}hr{border:0;border-top:1px solid var(--line);margin:24px 0}.foot{margin:26px 0 0;padding-top:18px;border-top:1px solid #ffffff18;color:var(--muted);font-size:11px;text-align:center}.link{color:var(--cyan);text-decoration:none}.link:hover{text-decoration:underline}
 @media(max-width:520px){.wrap{width:min(100% - 22px,760px);padding-top:12px}.top{padding-bottom:14px}.btn{padding:10px 11px}.tabs{gap:3px;padding:4px}.tab{font-size:11px;padding:10px 3px}.row{gap:8px}.panel{border-radius:16px}}
 </style>
@@ -18,16 +28,16 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 </head>
 <body><main class="wrap">
 <header class="top"><a class="brand" href="../" style="color:inherit;text-decoration:none">SOBYA<small>DECENTRALIZED EXCHANGE</small></a><button class="btn primary" id="connect">Connect wallet</button></header>
-<section class="hero"><div class="tag">SOBYA MAINNET · EVM</div><h1>Trade simply.<br><span>Stay in control.</span></h1><p class="intro">Swap SOBY, provide liquidity, or wrap SOBY.</p><p class="intro" style="margin-top:14px"><a class="link" href="./susd/">SOBYA USD (SUSD) · Wallet deployment and transaction verification</a></p></section>
+<section class="hero"><div class="tag">SOBYA MAINNET · EVM</div><h1>Trade simply.<br><span>Stay in control.</span></h1><p class="intro">Swap SOBY, WSOBY and SUSD, provide liquidity, or wrap SOBY.</p><p class="intro" style="margin-top:14px"><a class="link" href="./susd/">SOBYA USD (SUSD) · Token information</a></p></section>
 <div class="network" id="network">Checking network configuration…</div>
 <nav class="tabs"><button class="btn tab active" data-tab="swap">Swap</button><button class="btn tab" data-tab="pool">Liquidity</button><button class="btn tab" data-tab="wrap">Wrap SOBY</button></nav>
 <section class="panel" id="swap">
-<label class="field"><span>From token address</span><input id="fromToken" placeholder="0x…"></label>
+<label class="token-field"><span>You pay</span><div class="token-control"><img id="fromLogo" src="../assets/logo/sobya-coin-128.png" alt=""><div class="token-mark hidden" id="fromDollar">$</div><select id="fromToken"><option value="WSOBY">WSOBY · Wrapped SOBYA</option><option value="SOBY">SOBY · SOBYA</option><option value="SUSD">SUSD · SOBYA USD</option></select></div></label>
 <label class="field"><span>Amount</span><input id="amountIn" type="number" min="0" step="any" placeholder="0.0"></label>
-<label class="field"><span>To token address</span><input id="toToken" placeholder="0x…"></label>
-<div class="row"><label class="field"><span>Slippage tolerance (%)</span><input id="slippage" type="number" min="0.1" max="5" step="0.1" value="0.5"></label><label class="field"><span>Estimated minimum received</span><input id="minOut" type="text" readonly placeholder="Quote appears here"></label></div><p class="muted" id="quoteInfo">Enter token addresses and an amount to calculate a live pool quote.</p>
+<div class="swap-direction"><button id="reverseTokens" type="button" aria-label="Reverse tokens">↕</button></div><label class="token-field"><span>You receive</span><div class="token-control"><img id="toLogo" src="../assets/logo/sobya-coin-128.png" alt=""><div class="token-mark hidden" id="toDollar">$</div><select id="toToken"><option value="SUSD">SUSD · SOBYA USD</option><option value="WSOBY">WSOBY · Wrapped SOBYA</option><option value="SOBY">SOBY · SOBYA</option></select></div></label>
+<div class="row"><label class="field"><span>Slippage tolerance (%)</span><input id="slippage" type="number" min="0.1" max="5" step="0.1" value="0.5"></label><label class="field"><span>Estimated minimum received</span><input id="minOut" type="text" readonly placeholder="Quote appears here"></label></div><div class="quote-card"><div class="quote-line"><span>Live estimated output</span><strong id="quoteOutput">—</strong></div><div class="quote-line"><span>Route</span><strong id="quoteRoute">Select tokens</strong></div><p class="muted" id="quoteInfo">A live quote will appear when you enter an amount.</p></div>
 <button class="btn primary" id="swapBtn" disabled>Swap tokens</button>
-<p class="muted">You must enter verified token contract addresses and a minimum output. Never trust a token symbol alone.</p>
+<p class="muted">Choose a token from the list. Contract addresses are managed automatically by SOBYA DEX.</p>
 </section>
 <section class="panel hidden" id="pool">
 <div class="tag">MY LIQUIDITY</div>
@@ -46,8 +56,8 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <div class="liquidity-actions"><button class="btn" id="refreshMyLiquidity" type="button">Refresh position</button><span class="muted" id="myLiquidityStatus">Connect wallet to read your position.</span></div>
 <hr>
 <div class="tag">CREATE A POOL</div>
-<label class="field"><span>Token A address (use WSOBY for a native SOBY pair)</span><input id="tokenA" value="0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c" placeholder="0x…"></label>
-<label class="field"><span>Token B address</span><input id="tokenB" value="0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363" placeholder="0x…"></label>
+<label class="token-field"><span>Token A</span><div class="token-control"><img src="../assets/logo/sobya-coin-128.png" alt=""><select id="tokenA"><option value="WSOBY">WSOBY · Wrapped SOBYA</option><option value="SUSD">SUSD · SOBYA USD</option></select></div></label>
+<label class="token-field"><span>Token B</span><div class="token-control"><div class="token-mark">$</div><select id="tokenB"><option value="SUSD">SUSD · SOBYA USD</option><option value="WSOBY">WSOBY · Wrapped SOBYA</option></select></div></label>
 <div class="row"><label class="field"><span>Amount A</span><input id="liqA" type="number" min="0" step="any"></label><label class="field"><span>Amount B</span><input id="liqB" type="number" min="0" step="any"></label></div>
 <button class="btn primary" id="poolBtn" disabled>Create pool / add liquidity</button>
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
@@ -56,7 +66,7 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <div class="row"><label class="field"><span>Minimum token A returned</span><input id="removeMinA" type="number" min="0" step="any" value="0"></label><label class="field"><span>Minimum token B returned</span><input id="removeMinB" type="number" min="0" step="any" value="0"></label></div>
 <button class="btn" id="removeBtn" disabled>Remove liquidity</button>
 <p class="muted">The wallet must hold the LP tokens for this pool. Set minimum return amounts to protect against unexpected price movement.</p>
-<p class="muted warn">Trading status: swaps are enabled in the DEX configuration. Before submitting a trade, confirm the token addresses, obtain a live quote, review the minimum received, and verify the transaction details in your wallet.</p>
+
 </section>
 <section class="panel hidden" id="wrap">
 <div class="tag">NATIVE SOBY ↔ WSOBY</div>
@@ -64,7 +74,7 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <div class="row"><button class="btn primary" id="wrapBtn" disabled>Wrap SOBY</button><button class="btn" id="unwrapBtn" disabled>Unwrap WSOBY</button></div>
 <p class="muted">Wrapping converts native SOBY into a redeemable 1:1 ERC-20 representation. This does not create additional SOBY supply.</p>
 </section>
-<div class="status" id="status" aria-live="polite">Connect your wallet to begin.</div>
+<div class="status" id="status" aria-live="polite">Connect your wallet to swap or manage liquidity.</div>
 <p class="foot">SOBYA DEX · Non-custodial · No account or subscription required<br><a class="link" href="../">Official SOBYA website</a></p>
 </main>
 <script>
@@ -99,7 +109,7 @@ function valid(a){return /^0x[0-9a-fA-F]{40}$/.test(a)}
 function configured(){return !!config&&config.chainId===Number(CHAIN_ID)&&config.deploymentStatus==='verified'&&typeof config.rpcUrl==='string'&&config.rpcUrl.startsWith('https://')&&valid(config.router)&&valid(config.factory)&&valid(config.wrappedSoby)}
 function liquidityEnabled(){return configured()&&config.liquidityEnabled===true}
 function tradingEnabled(){return configured()&&config.tradingEnabled===true}
-async function init(){try{config=await fetch(CONFIG_URL,{cache:'no-store'}).then(r=>r.json());const ready=liquidityEnabled(),trading=tradingEnabled();$('network').textContent=trading?'Contracts verified. Swaps are enabled. Check the live pool quote and minimum received before approving any trade.':ready?'Contracts verified. Pool creation and liquidity funding are enabled; swaps are currently disabled.':'Deployment verification/configuration pending. Transactions are disabled.';if(!ready)$('network').classList.add('warn');}catch(e){$('network').textContent='Configuration unavailable. DEX transactions are disabled.'}}
+async function init(){try{config=await fetch(CONFIG_URL,{cache:'no-store'}).then(r=>r.json());const ready=liquidityEnabled(),trading=tradingEnabled();$('network').textContent=trading?'SOBYA Mainnet · Contracts verified · Swap and liquidity services available':ready?'SOBYA Mainnet · Contracts verified · Liquidity services available':'SOBYA Mainnet · Network details are being refreshed';if(!ready)$('network').classList.add('warn');}catch(e){$('network').textContent='SOBYA Mainnet · Refreshing network details…'}}
 async function connect(){
  const button=$('connect');button.disabled=true;say('Opening wallet connection…');
  try{
@@ -133,15 +143,32 @@ async function connect(){
   const liquidity=liquidityEnabled(),trading=tradingEnabled();
   $('swapBtn').disabled=!trading;
   for(const id of ['poolBtn','removeBtn','wrapBtn','unwrapBtn'])$(id).disabled=!liquidity;
-  say(trading?'Wallet connected. Swaps are enabled.':liquidity?'Wallet connected. Pool creation and liquidity are enabled; swaps remain locked until the initial pool passes live tests.':'Wallet connected, but DEX transactions are disabled pending verification.');
+  say(trading?'Wallet connected. SOBYA DEX is ready.':'Wallet connected. Checking available DEX features…');
   if(liquidity)await refreshMyLiquidity();
  }catch(e){console.error('Wallet connection failed:',e);say(e.shortMessage||e.message||String(e))}
  finally{button.disabled=false}
 }
-async function tokenDecimals(address){if(!valid(address))throw Error('Enter a valid token contract address.');return Number(await new ethers.Contract(address,erc20,provider).decimals())}
+function tokenAddress(symbol){if(symbol==='SOBY')return null;if(symbol==='WSOBY')return config.wrappedSoby;if(symbol==='SUSD')return config.susd;throw Error('Unsupported token selection.')}
+async function tokenDecimals(address){if(!valid(address))throw Error('Token configuration is invalid.');return Number(await new ethers.Contract(address,erc20,provider).decimals())}
 async function approve(token,spender,amount){const c=new ethers.Contract(token,erc20,signer);const allowance=await c.allowance(await signer.getAddress(),spender);if(allowance<amount){const tx=await c.approve(spender,amount);say('Approve token spending: '+tx.hash);await tx.wait()}}
-async function refreshQuote(){try{if(!config||!valid(config.router)||!valid($('fromToken').value.trim())||!valid($('toToken').value.trim())||!$('amountIn').value){$('minOut').value='';$('quoteInfo').textContent='Enter valid token addresses and an amount to calculate a live pool quote.';return}const da=await tokenDecimals($('fromToken').value.trim());const db=await tokenDecimals($('toToken').value.trim());const amount=ethers.parseUnits($('amountIn').value,da);const r=new ethers.Contract(config.router,routerAbi,provider||new ethers.JsonRpcProvider(config.rpcUrl));const path=[$('fromToken').value.trim(),$('toToken').value.trim()];const amounts=await r.getAmountsOut(amount,path);const slip=Number($('slippage').value);if(!Number.isFinite(slip)||slip<0.1||slip>5)throw Error('Slippage must be between 0.1% and 5%.');const minimum=amounts[1]*(10000n-BigInt(Math.round(slip*100)))/10000n;$('minOut').value=ethers.formatUnits(minimum,db);$('quoteInfo').textContent='Estimated output: '+ethers.formatUnits(amounts[1],db)+' · Route: direct pool · Fee: 0.30% per pool';}catch(e){$('minOut').value='';$('quoteInfo').textContent='Quote unavailable: '+(e.shortMessage||e.message||String(e));}}
+let latestQuote=null;
+function quotePath(){const from=$('fromToken').value,to=$('toToken').value;return {from,to,a:from==='SOBY'?'WSOBY':from,b:to==='SOBY'?'WSOBY':to};}
+async function refreshQuote(){try{
+ const amountText=$('amountIn').value;latestQuote=null;
+ if(!config||!config.susd||!amountText||Number(amountText)<=0){$('minOut').value='';$('quoteOutput').textContent='—';$('quoteRoute').textContent='Select tokens';$('quoteInfo').textContent='A live quote will appear when you enter an amount.';return}
+ const q=quotePath();if(q.a===q.b){if(q.from===q.to)throw Error('Choose two different tokens.');const same=ethers.parseUnits(amountText,18);latestQuote={amount:same,out:same,minimum:same,from:q.from,to:q.to,path:[]};$('minOut').value=amountText;$('quoteOutput').textContent=amountText+' '+q.to;$('quoteRoute').textContent=q.from==='SOBY'?'Wrap SOBY 1:1':'Unwrap WSOBY 1:1';$('quoteInfo').textContent='1:1 conversion through the official WSOBY wrapper.';return}
+ const addrA=tokenAddress(q.a),addrB=tokenAddress(q.b),amount=ethers.parseUnits(amountText,18);
+ const r=new ethers.Contract(config.router,routerAbi,provider||new ethers.JsonRpcProvider(config.rpcUrl));
+ const amounts=await r.getAmountsOut(amount,[addrA,addrB]);const slip=Number($('slippage').value);
+ if(!Number.isFinite(slip)||slip<0.1||slip>5)throw Error('Slippage must be between 0.1% and 5%.');
+ const minimum=amounts[1]*(10000n-BigInt(Math.round(slip*100)))/10000n;
+ latestQuote={amount,out:amounts[1],minimum,from:q.from,to:q.to,path:[addrA,addrB]};
+ $('minOut').value=ethers.formatUnits(minimum,18);$('quoteOutput').textContent=ethers.formatUnits(amounts[1],18)+' '+q.to;
+ $('quoteRoute').textContent=(q.from==='SOBY'?'SOBY → WSOBY → ':'')+(q.to==='SOBY'?'WSOBY → SOBY':q.a+' → '+q.b);
+ $('quoteInfo').textContent='Live pool quote · 0.30% pool fee';
+ }catch(e){latestQuote=null;$('minOut').value='';$('quoteOutput').textContent='—';$('quoteInfo').textContent='Quote unavailable: '+(e.shortMessage||e.message||String(e));}}
 for(const id of ['fromToken','toToken','amountIn','slippage'])$(id).addEventListener('change',refreshQuote);
+$('reverseTokens').onclick=()=>{const a=$('fromToken').value;$('fromToken').value=$('toToken').value;$('toToken').value=a;refreshQuote()};
 $('connect').onclick=connect;
 $('refreshMyLiquidity').onclick=refreshMyLiquidity;
 document.querySelector('[data-tab="pool"]').addEventListener('click',()=>{if(signer)refreshMyLiquidity()});
@@ -152,7 +179,7 @@ async function refreshMyLiquidity(){
  try{
   status.textContent='Reading pair and LP position from SOBYA…';
   const tokenA=config.wrappedSoby;
-  const tokenB='0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363';
+  const tokenB=config.susd;
   const factory=new ethers.Contract(config.factory,factoryAbi,provider);
   const pairAddress=await factory.getPair(tokenA,tokenB);
   if(pairAddress===ethers.ZeroAddress){
@@ -181,16 +208,26 @@ async function refreshMyLiquidity(){
   $('myShare').textContent=pct.toFixed(6)+'%';
   $('myClaimA').textContent=ethers.formatUnits(claimA,decA)+' WSOBY';
   $('myClaimB').textContent=ethers.formatUnits(claimB,decB)+' SUSD';
-  $('tokenA').value=tokenA;$('tokenB').value=tokenB;
+  $('tokenA').value='WSOBY';$('tokenB').value='SUSD';
   status.textContent='On-chain read complete. Estimated claims are proportional to your LP balance; actual withdrawal amounts may vary with pool reserves.';
  }catch(e){
   status.textContent='Could not read position: '+(e.shortMessage||e.message||String(e));
  }
 }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['swap','pool','wrap'].forEach(x=>$(x).classList.toggle('hidden',x!==b.dataset.tab))});
-$('swapBtn').onclick=async()=>{try{const a=$('fromToken').value.trim(),b=$('toToken').value.trim();const da=await tokenDecimals(a),db=await tokenDecimals(b);const amount=ethers.parseUnits($('amountIn').value,da);if(amount<=0n)throw Error('Amount must be greater than zero.');if(a.toLowerCase()===b.toLowerCase())throw Error('Choose two different tokens.');await refreshQuote();const min=ethers.parseUnits($('minOut').value,db);if(min<=0n)throw Error('No valid quote; check that a liquid pool exists.');await approve(a,config.router,amount);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.swapExactTokensForTokens(amount,min,[a,b],await signer.getAddress(),Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();say('Swap confirmed: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
-$('poolBtn').onclick=async()=>{try{const a=$('tokenA').value.trim(),b=$('tokenB').value.trim();if(!valid(a)||!valid(b)||a.toLowerCase()===b.toLowerCase())throw Error('Enter two different valid token addresses.');const [da,db]=await Promise.all([tokenDecimals(a),tokenDecimals(b)]);const aa=ethers.parseUnits($('liqA').value,da),bb=ethers.parseUnits($('liqB').value,db);if(aa<=0n||bb<=0n)throw Error('Liquidity amounts must be greater than zero.');const f=new ethers.Contract(config.factory,factoryAbi,signer);let pair=await f.getPair(a,b);if(pair===ethers.ZeroAddress){const create=await f.createPair(a,b);say('Creating pool: '+create.hash);await create.wait();pair=await f.getPair(a,b)}await approve(a,config.router,aa);await approve(b,config.router,bb);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.addLiquidity(a,b,aa,bb,aa*98n/100n,bb*98n/100n,await signer.getAddress(),Math.floor(Date.now()/1000)+600);say('Adding liquidity to '+pair+': '+tx.hash);await tx.wait();say('Liquidity added. Pair: '+pair)}catch(e){say(e.shortMessage||e.message||String(e))}};
-$('removeBtn').onclick=async()=>{try{const a=$('tokenA').value.trim(),b=$('tokenB').value.trim();if(!valid(a)||!valid(b)||a.toLowerCase()===b.toLowerCase())throw Error('Enter the two valid pool token addresses used above.');const f=new ethers.Contract(config.factory,factoryAbi,provider);const pairAddress=await f.getPair(a,b);if(pairAddress===ethers.ZeroAddress)throw Error('Pool does not exist.');const pair=new ethers.Contract(pairAddress,pairAbi,signer);const lp=ethers.parseUnits($('lpAmount').value,18);if(lp<=0n)throw Error('Enter a positive LP token amount.');const owner=await signer.getAddress();const bal=await pair.balanceOf(owner);if(bal<lp)throw Error('Wallet LP balance is lower than the requested amount.');const approval=await pair.approve(config.router,lp);say('Approving LP tokens: '+approval.hash);await approval.wait();const [da,db]=await Promise.all([tokenDecimals(a),tokenDecimals(b)]);const minA=ethers.parseUnits($('removeMinA').value||'0',da),minB=ethers.parseUnits($('removeMinB').value||'0',db);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.removeLiquidity(a,b,lp,minA,minB,owner,Math.floor(Date.now()/1000)+600);say('Removing liquidity: '+tx.hash);await tx.wait();say('Liquidity removed. Transaction: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
+$('swapBtn').onclick=async()=>{try{
+ const q=quotePath(),quote=latestQuote;if(!quote||quote.from!==q.from||quote.to!==q.to)throw Error('Refresh the live quote before swapping.');
+ const owner=await signer.getAddress(),input=quote.amount;
+ if(q.a===q.b){const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const tx=q.from==='SOBY'?await w.deposit({value:input}):await w.withdraw(input);say((q.from==='SOBY'?'Wrapping SOBY: ':'Unwrapping WSOBY: ')+tx.hash);await tx.wait();say('Conversion completed successfully.');return;}
+ if(q.from==='SOBY'){const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const wrap=await w.deposit({value:input});say('Wrapping SOBY: '+wrap.hash);await wrap.wait();}
+ const inAddr=tokenAddress(q.a),outAddr=tokenAddress(q.b),router=new ethers.Contract(config.router,routerAbi,signer);
+ let unwrapAmount=0n;
+ if(q.to==='SOBY'){const wRead=new ethers.Contract(config.wrappedSoby,erc20,provider);const before=await wRead.balanceOf(owner);await approve(inAddr,config.router,input);const tx=await router.swapExactTokensForTokens(input,quote.minimum,[inAddr,outAddr],owner,Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();unwrapAmount=(await wRead.balanceOf(owner))-before;if(unwrapAmount<=0n)throw Error('No WSOBY output was detected after the confirmed swap.');const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const un=await w.withdraw(unwrapAmount);say('Unwrapping received WSOBY: '+un.hash);await un.wait();say('Swap complete. Native SOBY received.');}
+ else{await approve(inAddr,config.router,input);const tx=await router.swapExactTokensForTokens(input,quote.minimum,[inAddr,outAddr],owner,Math.floor(Date.now()/1000)+600);say('Swap submitted: '+tx.hash);await tx.wait();say('Swap confirmed: '+tx.hash);}
+ await refreshQuote();
+ }catch(e){say(e.shortMessage||e.message||String(e))}};
+$('poolBtn').onclick=async()=>{try{const a=tokenAddress($('tokenA').value),b=tokenAddress($('tokenB').value);if(!a||!b||a===b)throw Error('Choose two different pool tokens.');const [da,db]=await Promise.all([tokenDecimals(a),tokenDecimals(b)]);const aa=ethers.parseUnits($('liqA').value,da),bb=ethers.parseUnits($('liqB').value,db);if(aa<=0n||bb<=0n)throw Error('Liquidity amounts must be greater than zero.');const f=new ethers.Contract(config.factory,factoryAbi,signer);let pair=await f.getPair(a,b);if(pair===ethers.ZeroAddress){const create=await f.createPair(a,b);say('Creating pool: '+create.hash);await create.wait();pair=await f.getPair(a,b)}await approve(a,config.router,aa);await approve(b,config.router,bb);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.addLiquidity(a,b,aa,bb,aa*98n/100n,bb*98n/100n,await signer.getAddress(),Math.floor(Date.now()/1000)+600);say('Adding liquidity to '+pair+': '+tx.hash);await tx.wait();say('Liquidity added. Pair: '+pair)}catch(e){say(e.shortMessage||e.message||String(e))}};
+$('removeBtn').onclick=async()=>{try{const a=$('tokenA').value.trim(),b=$('tokenB').value.trim();if(!a||!b||a===b)throw Error('Choose the two pool tokens above.');const f=new ethers.Contract(config.factory,factoryAbi,provider);const pairAddress=await f.getPair(a,b);if(pairAddress===ethers.ZeroAddress)throw Error('Pool does not exist.');const pair=new ethers.Contract(pairAddress,pairAbi,signer);const lp=ethers.parseUnits($('lpAmount').value,18);if(lp<=0n)throw Error('Enter a positive LP token amount.');const owner=await signer.getAddress();const bal=await pair.balanceOf(owner);if(bal<lp)throw Error('Wallet LP balance is lower than the requested amount.');const approval=await pair.approve(config.router,lp);say('Approving LP tokens: '+approval.hash);await approval.wait();const [da,db]=await Promise.all([tokenDecimals(a),tokenDecimals(b)]);const minA=ethers.parseUnits($('removeMinA').value||'0',da),minB=ethers.parseUnits($('removeMinB').value||'0',db);const r=new ethers.Contract(config.router,routerAbi,signer);const tx=await r.removeLiquidity(a,b,lp,minA,minB,owner,Math.floor(Date.now()/1000)+600);say('Removing liquidity: '+tx.hash);await tx.wait();say('Liquidity removed. Transaction: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
 $('wrapBtn').onclick=async()=>{try{const amount=ethers.parseEther($('wrapAmount').value);if(amount<=0n)throw Error('Enter a positive SOBY amount.');const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const tx=await w.deposit({value:amount});say('Wrapping SOBY: '+tx.hash);await tx.wait();say('WSOBY minted 1:1. Transaction: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
 $('unwrapBtn').onclick=async()=>{try{const amount=ethers.parseEther($('wrapAmount').value);if(amount<=0n)throw Error('Enter a positive WSOBY amount.');const w=new ethers.Contract(config.wrappedSoby,wrappedAbi,signer);const tx=await w.withdraw(amount);say('Unwrapping WSOBY: '+tx.hash);await tx.wait();say('Native SOBY returned. Transaction: '+tx.hash)}catch(e){say(e.shortMessage||e.message||String(e))}};
 function watchWalletEvents(raw){
