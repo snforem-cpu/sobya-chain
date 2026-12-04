@@ -5,14 +5,12 @@ on:
   pull_request:
     paths:
       - "auto-exchange/d1/**"
-      - "auto-exchange/dex-price.js"
       - "auto-exchange/wrangler.toml"
       - ".github/workflows/auto-exchange-d1-api.yml"
   push:
     branches: [main]
     paths:
       - "auto-exchange/d1/**"
-      - "auto-exchange/dex-price.js"
       - "auto-exchange/wrangler.toml"
       - ".github/workflows/auto-exchange-d1-api.yml"
 
@@ -35,6 +33,7 @@ jobs:
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SYNC_TOKEN: ${{ secrets.D1_SYNC_TOKEN }}
         run: |
           if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -42,6 +41,7 @@ jobs:
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "$SYNC_TOKEN" ]; then echo "sync_token=true" >> "$GITHUB_OUTPUT"; else echo "sync_token=false" >> "$GITHUB_OUTPUT"; fi
       - name: Apply D1 migrations
         if: steps.credentials.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: auto-exchange
@@ -56,20 +56,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy
-      - name: Verify live SOBYA Auto Exchange inventory price (read-only)
-        if: steps.credentials.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Configure private D1 sync token
+        if: steps.credentials.outputs.available == 'true' && steps.credentials.outputs.sync_token == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: auto-exchange
-        run: |
-          node --input-type=module -e '
-            const url = "https://sobya-buy-api.snforem.workers.dev/v1/price";
-            const response = await fetch(url, { headers: { Origin: "https://snforem-cpu.github.io", "Cache-Control": "no-cache" } });
-            const data = await response.json();
-            if (!response.ok) throw new Error("Live API returned HTTP " + response.status + ": " + JSON.stringify(data));
-            if (data.priceSource !== "SOBYA Auto Exchange inventory pricing" ||
-                data.quoteUnit !== "USDT" ||
-                typeof data.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(data.price) ||
-                Number(data.price) <= 0) {
-              throw new Error("Live API returned invalid inventory price data: " + JSON.stringify(data));
-            }
-            console.log("LIVE API VERIFIED: " + data.price + " USDT/SOBY; source=" + data.priceSource);
-          '
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_SYNC_TOKEN: ${{ secrets.D1_SYNC_TOKEN }}
+        run: printf '%s' "$D1_SYNC_TOKEN" | npx --yes wrangler@4 secret put D1_SYNC_TOKEN
