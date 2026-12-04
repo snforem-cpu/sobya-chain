@@ -1,4 +1,12 @@
-import { readLiveDexPrice, SOBYA_MARKET_PAIR } from "../dex-price.js";
+const LEDGER_URL = "https://raw.githubusercontent.com/snforem-cpu/sobya-chain/main/auto-exchange/ledger.json";
+async function readInventoryPrice(fetchImpl = fetch) {
+  const response = await fetchImpl(LEDGER_URL + "?v=" + Date.now(), { headers: { "cache-control": "no-cache" } });
+  if (!response.ok) throw new Error("Auto Exchange inventory price ledger is unavailable");
+  const ledger = await response.json();
+  const price = String(ledger.currentPriceUsdtPerSoby || "");
+  if (!/^\d+(?:\.\d{1,18})?$/.test(price) || !/[1-9]/.test(price.replace(".", ""))) throw new Error("Auto Exchange inventory price is missing or invalid");
+  return { price, priceSource: "SOBYA Auto Exchange inventory pricing", pricePair: "SOBY/USDT inventory", quoteUnit: "USDT", updatedAt: ledger.lastUpdatedAt || null };
+}
 const ORIGIN = "https://snforem-cpu.github.io";
 const INVENTORY = "0xebdb899fFE84a89e1d576964b640491c135651AD".toLowerCase();
 const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7".toLowerCase();
@@ -108,13 +116,12 @@ async function createQuote(request, env) {
   const requested = parseUnits(body.amount, decimals);
   let marketPrice;
   try {
-    marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
+    marketPrice = await readInventoryPrice();
   } catch (error) {
     return response({
-      error: "Live SOBYA DEX TWAP is unavailable. No fixed or cached price will be used.",
+      error: "SOBYA Auto Exchange inventory price is unavailable.",
       detail: String(error.message || error),
-      priceSource: "SOBYA DEX TWAP",
-      pricePair: SOBYA_MARKET_PAIR
+      priceSource: "SOBYA Auto Exchange inventory pricing"
     },503);
   }
   const price = priceAtomic(marketPrice.price);
@@ -240,14 +247,13 @@ export default {
     }
     if (url.pathname === "/v1/price" && request.method === "GET") {
       try {
-        const marketPrice = await readLiveDexPrice({ rpcUrl: env.SOBYA_EVM_RPC_URL, fetchImpl: env.SOBYA_RPC_FETCH || fetch });
+        const marketPrice = await readInventoryPrice();
         return response({ ...marketPrice, quoteValiditySeconds:QUOTE_TTL_SECONDS, feeBps:FEE_BPS },200,origin);
       } catch (error) {
         return response({
-          error: "Live SOBYA DEX TWAP is unavailable. No fixed or cached price will be used.",
+          error: "SOBYA Auto Exchange inventory price is unavailable.",
           detail: String(error.message || error),
-          priceSource: "SOBYA DEX TWAP",
-          pricePair: SOBYA_MARKET_PAIR
+          priceSource: "SOBYA Auto Exchange inventory pricing"
         },503,origin);
       }
     }
