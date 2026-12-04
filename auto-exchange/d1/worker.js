@@ -1,12 +1,3 @@
-const LEDGER_URL = "https://raw.githubusercontent.com/snforem-cpu/sobya-chain/main/auto-exchange/ledger.json";
-async function readInventoryPrice(fetchImpl = fetch) {
-  const response = await fetchImpl(LEDGER_URL + "?v=" + Date.now(), { headers: { "cache-control": "no-cache" } });
-  if (!response.ok) throw new Error("Auto Exchange inventory price ledger is unavailable");
-  const ledger = await response.json();
-  const price = String(ledger.currentPriceUsdtPerSoby || "");
-  if (!/^\d+(?:\.\d{1,18})?$/.test(price) || !/[1-9]/.test(price.replace(".", ""))) throw new Error("Auto Exchange inventory price is missing or invalid");
-  return { price, priceSource: "SOBYA Auto Exchange inventory pricing", pricePair: "SOBY/USDT inventory", quoteUnit: "USDT", updatedAt: ledger.lastUpdatedAt || null };
-}
 const ORIGIN = "https://snforem-cpu.github.io";
 const INVENTORY = "0xebdb899fFE84a89e1d576964b640491c135651AD".toLowerCase();
 const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7".toLowerCase();
@@ -50,9 +41,8 @@ function priceAtomic(value) {
   if (n <= 0n) throw new Error("Invalid exchange price");
   return n;
 }
-function formatAtomic(n, decimals, trim = true) {
-  let fraction = (n % 10n**BigInt(decimals)).toString().padStart(decimals,"0");
-  if (trim) fraction = fraction.replace(/0+$/,"");
+function formatAtomic(n, decimals) {
+  const fraction = (n % 10n**BigInt(decimals)).toString().padStart(decimals,"0").replace(/0+$/,"");
   return (n / 10n**BigInt(decimals)).toString() + (fraction ? "." + fraction : "");
 }
 function validAddress(value) { return /^0x[0-9a-fA-F]{40}$/.test(String(value || "")); }
@@ -114,17 +104,9 @@ async function createQuote(request, env) {
   if (!validAddress(body.sender)) return response({error:"Connect a valid EVM wallet first"},400);
   const decimals = direction === "buy" ? 6 : 18;
   const requested = parseUnits(body.amount, decimals);
-  let marketPrice;
-  try {
-    marketPrice = await readInventoryPrice();
-  } catch (error) {
-    return response({
-      error: "SOBYA Auto Exchange inventory price is unavailable.",
-      detail: String(error.message || error),
-      priceSource: "SOBYA Auto Exchange inventory pricing"
-    },503);
-  }
-  const price = priceAtomic(marketPrice.price);
+  const state = await env.DB.prepare("SELECT current_price_usdt_per_soby FROM exchange_state WHERE id=1").first();
+  if (!state) throw new Error("Exchange price state is not initialized");
+  const price = priceAtomic(state.current_price_usdt_per_soby);
   const now = new Date();
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + QUOTE_TTL_SECONDS*1000).toISOString();
@@ -154,7 +136,7 @@ async function createQuote(request, env) {
       payment_amount_atomic: payment.toString(),
       unique_marker_atomic: marker.toString(),
       payout_amount_atomic: payout.toString(),
-      quoted_price: marketPrice.price,
+      quoted_price: state.current_price_usdt_per_soby,
       exchange_fee_bps: FEE_BPS, created_at: createdAt, expires_at: expiresAt,
       status: "open", updated_at: createdAt
     };
@@ -171,10 +153,9 @@ async function createQuote(request, env) {
         orderId, direction, sender,
         paymentAmount: formatAtomic(payment,decimals),
         paymentAmountAtomic: payment.toString(),
-        payoutAmount: formatAtomic(payout,direction === "buy" ? 18 : 6,direction === "buy"),
+        payoutAmount: formatAtomic(payout,direction === "buy" ? 18 : 6),
         payoutAmountAtomic: payout.toString(),
-        quotedPrice: row.quoted_price, priceSource: marketPrice.priceSource, pricePair: marketPrice.pricePair,
-        twapSeconds: marketPrice.twapSeconds, quoteUnit: marketPrice.quoteUnit, exchangeFeeBps:FEE_BPS,
+        quotedPrice: row.quoted_price, exchangeFeeBps:FEE_BPS,
         chainId:row.chain_id, depositAddress:INVENTORY, tokenAddress:row.token_address,
         createdAt, expiresAt, validForSeconds:QUOTE_TTL_SECONDS
       });
@@ -221,41 +202,27 @@ export default {
             !allowedStatuses.has(q.status)) continue;
         statements.push(env.DB.prepare("UPDATE exchange_quotes SET status=?1,payment_tx_hash=?2,settlement_tx_hash=?3,last_error=?4,updated_at=?5 WHERE order_id=?6 AND direction=?7")
           .bind(q.status, q.depositTxHash || q.returnTxHash || null, q.payoutTxHash || q.refundTxHash || null,
-            q.payoutReviewReason || q.refundReviewReason || q.refundWaitReason || q.payoutWaitReason || null,
+            q.payoutReviewReason || q.refundWaitReason || q.payoutWaitReason || null,
             new Date().toISOString(), q.orderId, q.direction));
+      }
+      if (body.currentPriceUsdtPerSoby !== undefined) {
+        const price = String(body.currentPriceUsdtPerSoby);
+        if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price))
+          return response({error:"Invalid current exchange price"},400,ORIGIN);
+        statements.push(env.DB.prepare("UPDATE exchange_state SET current_price_usdt_per_soby=?1,updated_at=?2 WHERE id=1")
+          .bind(price,new Date().toISOString()));
       }
       if (statements.length) await env.DB.batch(statements);
       return response({updated:statements.length},200,ORIGIN);
     }
     if (!origin) return response({error:"Origin not allowed"},403,ORIGIN);
-    if (url.pathname.startsWith("/v1/order/") && request.method === "GET") {
-      const orderId = decodeURIComponent(url.pathname.slice("/v1/order/".length));
-      if (!/^SOBYA-[A-F0-9-]{20,80}$/.test(orderId))
-        return response({error:"Invalid order ID"},400,origin);
-      const row = await env.DB.prepare("SELECT order_id,direction,status,created_at,expires_at,payment_tx_hash,settlement_tx_hash,last_error FROM exchange_quotes WHERE order_id=?1")
-        .bind(orderId).first();
-      if (!row) return response({error:"Order not found"},404,origin);
-      return response({orderId:row.order_id,direction:row.direction,status:row.status,
-        createdAt:row.created_at,expiresAt:row.expires_at,
-        paymentTxHash:row.payment_tx_hash || null,settlementTxHash:row.settlement_tx_hash || null,
-        message:row.status === "settled" || row.status === "refunded" ? "Exchange completed" :
-          row.status === "review" ? "Order requires review" : "Payment received or awaiting confirmation"},200,origin);
-    }
     if (url.pathname === "/v1/quote" && request.method === "POST") {
       try { return await createQuote(request,env); }
       catch (error) { return response({error:String(error.message || error)},400,origin); }
     }
     if (url.pathname === "/v1/price" && request.method === "GET") {
-      try {
-        const marketPrice = await readInventoryPrice();
-        return response({ ...marketPrice, quoteValiditySeconds:QUOTE_TTL_SECONDS, feeBps:FEE_BPS },200,origin);
-      } catch (error) {
-        return response({
-          error: "SOBYA Auto Exchange inventory price is unavailable.",
-          detail: String(error.message || error),
-          priceSource: "SOBYA Auto Exchange inventory pricing"
-        },503,origin);
-      }
+      const row = await env.DB.prepare("SELECT current_price_usdt_per_soby FROM exchange_state WHERE id=1").first();
+      return response({price:row?.current_price_usdt_per_soby || "0.005",quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin);
     }
     return response({error:"Not found"},404,origin || ORIGIN);
   }
