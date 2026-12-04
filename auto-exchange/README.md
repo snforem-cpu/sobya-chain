@@ -10,20 +10,27 @@ Independent project under `auto-exchange/`. It does not modify `buy/`, `dex/`, e
 - Previous NodeSafe hostname `https://sobya-evm-rpc.nodesafe-app.xyz` is retained only as a read-only verifier fallback; it is not the selected primary.
 - The same EVM address is used on both chains; balances and transactions are separate.
 
-## Live market price source
+## Recorded commercial policy
+- Opening price: 0.005 USDT per SOBY.
+- Reference inventory: 1,000,000 SOBY (not a claim about current wallet balance).
+- Exchange fee: 1% (100 bps), separate from network fees.
+- Network fees are charged to the customer by deducting the estimated network cost from the outgoing asset: SOBYA gas from the SOBY payout, and Ethereum gas converted to USDT using the fresh Chainlink ETH/USD mainnet feed from the USDT refund. The refund path fails closed if the feed is invalid or older than one hour.
+- Directional coefficients: 100 upward / 25 downward (4:1).
+- Coefficients are basis points (BPS), scaled by trade quantity relative to the 1,000,000 SOBY reference inventory.
+- Quote validity: 10 minutes.
+- No fixed maximum price; time alone does not move price.
+- A price change is permitted only after the corresponding trade/stock return is confirmed and settled.
 
-- The active quote price is read directly from the deployed `SOBYMarketOracle` contract: `0xC86e97B3e9F4F69BE7382e0f1579598b3e2EDa8E`.
-- The oracle is bound to the canonical WSOBY/SUSD pool: `0xf540aa9f2231D30168F2684ca22586D84EbaF2F1`.
-- The oracle returns the contract-validated time-weighted average price (TWAP), not a spot reserve ratio. The underlying TWAP observation must be between 30 minutes and 2 hours old; the market oracle also checks its configured minimum reserves.
-- The oracle price is denominated in SUSD per SOBY. SUSD is SOBYA’s dollar-denominated protocol stable unit. Auto Exchange uses the protocol’s 1 SUSD = 1 USD accounting denomination when converting Ethereum USDT to SOBY; each quote uses the live SOBY/SUSD TWAP and current pool conditions. The TWAP measures SOBY in SUSD and is not an independent SUSD/USD market feed.
-- The TWAP oracle must have an initialized observation. The first permissionless `update(pair)` transaction starts the window; wait at least 30 minutes before the first price is available. Refresh observations after 30 minutes and before they become older than 2 hours. The DEX interface provides an explicit MetaMask action for this maintenance.
-- Both the public API `GET /v1/price` and every new `POST /v1/quote` read the on-chain TWAP at request time. The GitHub issue-based buy and return quote workflows use the same shared reader.
-- There is no active fixed `0.005` opening price and no cached-price fallback. If the RPC, market oracle, liquidity thresholds, or TWAP observation is unavailable or invalid, the API returns an error and refuses to issue a new quote.
-- A quote stores the exact TWAP price used to calculate it and remains fixed for its ten-minute validity window. A later pool-price change affects new quotes, not already-issued quotes.
-- Exchange fee: 1% (100 bps), separate from network fees. Quote validity: 10 minutes.
-- Network fees are charged by deducting the estimated network cost from the outgoing asset: SOBYA gas from the SOBY payout, and Ethereum gas converted to USDT using the fresh Chainlink ETH/USD mainnet feed from the USDT refund. The refund path fails closed if the feed is invalid or older than one hour.
+## Dynamic price formula
 
-The old inventory-relative price engine and `ledger.currentPriceUsdtPerSoby` field are retained only for historical settlement bookkeeping. They are **not** read by the live quote API and cannot override the SOBYA DEX TWAP.
+Let P be the current price in USDT/SOBY and Q the confirmed quantity in SOBY:
+
+- After a confirmed SOBY sale: `Pnew = Pold × (1 + 100/10000 × Q/1,000,000)`.
+- After a confirmed SOBY stock return: `Pnew = Pold × (1 - 25/10000 × Q/1,000,000)`.
+
+All calculations use integer fixed-point arithmetic (18 decimal places), not JavaScript floating-point math. The upward coefficient is four times the downward coefficient. Example for 10,000 SOBY: sale increases price by 0.01%; stock return decreases it by 0.0025%. Price never changes merely because time passes.
+
+The pure price engine is in `pricing.js`. New quotes read `ledger.currentPriceUsdtPerSoby`, falling back to the opening price until a confirmed price update is recorded. Existing quotes retain their original `quotedPrice` and payout amount for their full ten-minute validity.
 
 ## Durable quote requests and unique payment amounts
 - Customers submit a GitHub Issue using `.github/ISSUE_TEMPLATE/auto-exchange-quote.yml`.
