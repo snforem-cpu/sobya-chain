@@ -215,14 +215,17 @@ export default {
       if (statements.length) await env.DB.batch(statements);
       return response({updated:statements.length},200,ORIGIN);
     }
+    // The live price is public read-only data. Allow direct browser navigation
+    // (which sends no Origin header), while only granting browser CORS access
+    // to the official GitHub Pages origin. Quote creation remains origin-locked.
+    if (url.pathname === "/v1/price" && request.method === "GET") {
+      const row = await env.DB.prepare("SELECT current_price_usdt_per_soby FROM exchange_state WHERE id=1").first();
+      return response({price:row?.current_price_usdt_per_soby || "0.005",quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin || ORIGIN);
+    }
     if (!origin) return response({error:"Origin not allowed"},403,ORIGIN);
     if (url.pathname === "/v1/quote" && request.method === "POST") {
       try { return await createQuote(request,env); }
       catch (error) { return response({error:String(error.message || error)},400,origin); }
-    }
-    if (url.pathname === "/v1/price" && request.method === "GET") {
-      const row = await env.DB.prepare("SELECT current_price_usdt_per_soby FROM exchange_state WHERE id=1").first();
-      return response({price:row?.current_price_usdt_per_soby || "0.005",quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin);
     }
     return response({error:"Not found"},404,origin || ORIGIN);
   }
