@@ -56,7 +56,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy
-      - name: Verify live SOBYA DEX TWAP (read-only)
+      - name: Verify live SOBYA Auto Exchange inventory price (read-only)
         if: steps.credentials.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: auto-exchange
         run: |
@@ -65,13 +65,11 @@ jobs:
             const response = await fetch(url, { headers: { Origin: "https://snforem-cpu.github.io", "Cache-Control": "no-cache" } });
             const data = await response.json();
             if (!response.ok) throw new Error("Live API returned HTTP " + response.status + ": " + JSON.stringify(data));
-            if (data.priceSource !== "SOBYA DEX TWAP" ||
-                data.pricePair !== "0xf540aa9f2231d30168f2684ca22586d84ebaf2f1" ||
-                typeof data.price !== "string" || !/^\d+(?:\.\d{1,18})?$/.test(data.price) ||
-                Number(data.price) <= 0 ||
-                !Number.isInteger(data.twapSeconds) || data.twapSeconds < 1800 || data.twapSeconds > 7200) {
-              throw new Error("Live API returned invalid or stale TWAP data: " + JSON.stringify(data));
+            if (data.priceSource !== "SOBYA Auto Exchange inventory pricing" ||
+                data.quoteUnit !== "USDT" ||
+                typeof data.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(data.price) ||
+                Number(data.price) <= 0) {
+              throw new Error("Live API returned invalid inventory price data: " + JSON.stringify(data));
             }
-            console.log("LIVE API VERIFIED: " + data.price + " SUSD/SOBY; observation=" + data.twapSeconds +
-              "s; pair=" + data.pricePair + "; oracle=" + data.marketOracle);
+            console.log("LIVE API VERIFIED: " + data.price + " USDT/SOBY; source=" + data.priceSource);
           '
