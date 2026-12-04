@@ -1,4 +1,11 @@
--- Quote prices are read live from the SOBYA DEX TWAP; no fixed price table is used.
+-- Canonical Auto Exchange D1 schema. The quote price is stored in D1,
+-- independently of DEX TWAP or SUSD.
+
+CREATE TABLE IF NOT EXISTS exchange_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  current_price_usdt_per_soby TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS exchange_quotes (
   order_id TEXT PRIMARY KEY,
