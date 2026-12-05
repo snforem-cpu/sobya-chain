@@ -9,7 +9,7 @@ Examples:
 - 5 SOBY per SUSD means 1 SOBY is quoted at 0.20 SUSD.
 - 20 SOBY per SUSD means 1 SOBY is quoted at 0.05 SUSD.
 
-The vault compares WSOBY collateral value and SUSD debt in the same dollar-denominated protocol unit. In addition to these on-chain controls, SOBYA publishes a cash-custody reserve disclosure of USD 70,000 under certificate SH-2026-SOBYA-051, designated to support 70,000 SUSD at a 1:1 reference value. The off-chain custody reserve is distinct from WSOBY collateral escrowed in the vault and from the DEX pool's tradable SUSD inventory. The published reference value does not create an individual cash-redemption right for each holder or guarantee a secondary-market price.
+The vault compares WSOBY collateral value and SUSD debt in the same dollar-denominated protocol unit. SUSD is also supported by SOBYA's published USD 70,000 cash reserve held by SafeHaven under certificate SH-2026-SOBYA-051 for 70,000 SUSD at a 1:1 reference value. The institutional cash reserve, the vault's WSOBY collateral and the DEX pool's SUSD inventory work as complementary parts of the overall SUSD framework.
 
 ## 2. Issuance, debt, and repayment
 
@@ -45,7 +45,7 @@ The market oracle checks pair token identity, reserve floors, decimals, and the 
 
 SUSD uses an algorithmically managed, collateralized-credit model rather than an unbacked expansion/contraction loop. New supply is created only through the vault against WSOBY collateral and within risk limits; repayment burns SUSD and reduces outstanding supply; liquidation enforces collateral discipline. These are the protocol's supply-management mechanisms. Market stability also depends on liquidity, demand, oracle quality and correct operation of the contracts.
 
-The SOBY/SUSD pool determines SOBY's relative market price in SUSD. Its TWAP is a pair-specific market observation, not an independent SUSD/USD feed. SUSD's published cash-custody reserve is documented separately from the on-chain collateral-credit mechanism and the pool's available trading liquidity. Reserve details and the certificate reference are published at https://snforem-cpu.github.io/sobya-chain/reserve/.
+The SOBY/SUSD pool provides the live market exchange rate for the pair. SUSD's monetary backing is documented through the USD 70,000 SafeHaven custody reserve for 70,000 SUSD. The on-chain collateral-credit mechanism and pool liquidity complement this institutional reserve. Full reserve details and the certificate reference are published at https://snforem-cpu.github.io/sobya-chain/reserve/.
 
 ## 6. Selected engineering parameters
 
