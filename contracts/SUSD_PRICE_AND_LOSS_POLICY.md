@@ -1,15 +1,15 @@
-# SUSD unit-of-account, valuation, and loss-allocation policy
+# SUSD reserve, valuation, and loss-allocation policy
 
 **Status:** Mainnet SUSD market pair deployed and funded; DEX swaps exercised in both directions. This document records the protocol's valuation and loss-control policy.  
 **Updated:** 2026-12-03.
 
-## 1. Unit-of-account and price decision
+## 1. Published reserve reference and market-price methodology
 
 SOBYA defines **1 SUSD as $1 for protocol accounting and debt denomination**. The SOBY/SUSD pool is the internal market used to discover SOBY's changing value in SUSD; the vault does not require an external SOBY/USD feed for this calculation.
 
 The market oracle returns the TWAP amount of SUSD for one SOBY. Thus 10 SOBY per SUSD implies 0.10 SUSD per SOBY; 5 per SUSD implies 0.20; and 20 per SUSD implies 0.05. WSOBY collateral and SUSD debt are compared in the same denomination.
 
-This is the protocol's $1 unit-of-account definition. The SOBY/SUSD ratio measures the relative market value of SOBY in SUSD; it is not an independent external SUSD/USD price feed. The two market references must be evaluated separately.
+SUSD's published 1:1 reference value is supported by the cash-custody reserve disclosure described in the reserve policy. The SOBY/SUSD ratio measures the relative market value of SOBY in SUSD; the pair TWAP is not an independent external SUSD/USD price feed. The custody reserve, vault collateral valuation and DEX market rate are separate references and should be assessed according to their respective evidence.
 
 ## 2. Market bootstrap and oracle behavior
 
