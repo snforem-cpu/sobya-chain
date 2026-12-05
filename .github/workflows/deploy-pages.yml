@@ -16,6 +16,7 @@ on:
       - 'explorer/**'
       - 'contracts/**'
       - 'assets/logo/**'
+      - 'reserve/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
