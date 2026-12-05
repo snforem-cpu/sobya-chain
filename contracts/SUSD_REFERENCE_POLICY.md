@@ -4,9 +4,9 @@
 
 SUSD is SOBYA's dollar-denominated stable unit with a **1:1 reference value**. SOBYA's published reserve disclosure records **USD 70,000 in cash custody** under certificate **SH-2026-SOBYA-051**, designated to support **70,000 SUSD**. The certificate summary, custodian details and verification route are available on the [official reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/).
 
-This off-chain custody reserve is distinct from the on-chain WSOBY collateral held by the SUSD vault and from the WSOBY/SUSD DEX pool. The protocol's vault accounting and market valuation remain governed by the contracts described below. The 1:1 figure is the published reference value; it does not create an individual cash-redemption right for every holder or guarantee the secondary-market price.
+The USD 70,000 cash reserve is held by SafeHaven under custody certificate SH-2026-SOBYA-051 and is designated to support 70,000 SUSD at the published 1:1 reference value. It forms the reserve foundation of SUSD. Separately, the on-chain WSOBY collateral and the WSOBY/SUSD DEX pool provide their own protocol and market functions. SUSD operates within the SOBYA ecosystem; reserve custody is managed institutionally by the named custodian.
 
-The SOBY/SUSD pool is used to discover SOBY's market value in SUSD. Its TWAP is not an external SUSD/USD price feed and must not be interpreted as one.
+The SOBY/SUSD pool provides the live market exchange rate between SOBY and SUSD. The published cash reserve is documented on the official reserve page and is the monetary backing arrangement for SUSD.
 
 ## Price path
 
@@ -27,10 +27,10 @@ If the pool is unseeded, thin, stale, unavailable, or reverting:
 - liquidation is rejected when its required TWAP is invalid;
 - repayment remains available.
 
-The pool ratio derives SOBY's relative market quote in SUSD. SUSD's published 1:1 reference value and cash-custody reserve are documented separately; the pair TWAP is a market-rate source for SOBY/SUSD, not a custody-reserve attestation or an independent SUSD/USD price source.
+The pool ratio derives the live SOBY/SUSD market quote. SUSD's 1:1 reference value is supported by the published USD 70,000 SafeHaven cash-custody reserve for 70,000 SUSD. The DEX TWAP reports the pair's trading rate, while the reserve certificate documents the cash held in custody.
 
 ## Risk and activation
 
 The configured 10% LTV, 300% liquidation ratio, 5% bonus, debt cap, and reserve thresholds are protocol risk controls. Their ongoing effectiveness should be assessed against live pool depth, TWAP manipulation resistance, liquidator SUSD availability and operational monitoring.
 
-SOBYA separately publishes the cash-custody reserve disclosure described above. That reserve statement is an off-chain custody arrangement; it is not an input to the SOBY/SUSD TWAP oracle, does not replace the vault's on-chain WSOBY collateral, and does not promise individual cash redemption. Keep the reserve disclosure, contract collateral accounting and DEX pool liquidity clearly distinguished.
+SOBYA's published cash-custody reserve is a core part of the SUSD monetary framework. The reserve is held by SafeHaven for SUSD support, while the vault's WSOBY collateral and DEX pool liquidity perform their respective on-chain functions. Holders use SUSD through the SOBYA ecosystem and its supported markets; the custodian's reserve is managed as an institutional reserve rather than as a walk-in cash-redemption service for individual token holders.
