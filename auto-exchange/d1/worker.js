@@ -24,10 +24,16 @@ function corsOrigin(request) {
   return origin === ORIGIN ? ORIGIN : null;
 }
 function parseUnits(value, decimals) {
-  const s = String(value ?? "").trim();
-  const re = decimals === 6 ? /^\d+(?:\.\d{1,6})?$/ : /^\d+(?:\.\d{1,18})?$/;
-  if (!re.test(s)) throw new Error("Invalid amount precision");
-  const [whole, fraction = ""] = s.split(".");
+  let s = String(value ?? "").trim();
+  if (s.startsWith(".")) s = "0" + s;
+  if (s.endsWith(".")) s = s.slice(0, -1);
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(s);
+  if (!match || s.length > 80) throw new Error("Enter a valid whole or decimal amount");
+  const whole = match[1];
+  const fraction = match[2] || "";
+  if (fraction.length > decimals) {
+    throw new Error("Too many decimal places: this asset supports up to " + decimals + " decimal places");
+  }
   const n = BigInt(whole) * 10n ** BigInt(decimals) +
     BigInt((fraction + "0".repeat(decimals)).slice(0, decimals));
   if (n <= 0n) throw new Error("Amount must be greater than zero");
