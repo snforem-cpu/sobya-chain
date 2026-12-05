@@ -2,9 +2,11 @@
 
 ## Selected protocol convention
 
-SUSD is defined by SOBYA as the protocol's dollar-denominated unit of account: **1 SUSD represents $1 for internal accounting and debt denomination**. The SOBY/SUSD pool is then the market used to discover SOBY's value in SUSD. No external SOBY/USD feed is used by this relative valuation path.
+SUSD is SOBYA's dollar-denominated stable unit with a **1:1 reference value**. SOBYA's published reserve disclosure records **USD 70,000 in cash custody** under certificate **SH-2026-SOBYA-051**, designated to support **70,000 SUSD**. The certificate summary, custodian details and verification route are available on the [official reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/).
 
-This convention defines the protocol's accounting target. External SUSD market pricing is a separate observation and should not be inferred from the SOBY/SUSD pair.
+This off-chain custody reserve is distinct from the on-chain WSOBY collateral held by the SUSD vault and from the WSOBY/SUSD DEX pool. The protocol's vault accounting and market valuation remain governed by the contracts described below. The 1:1 figure is the published reference value; it does not create an individual cash-redemption right for every holder or guarantee the secondary-market price.
+
+The SOBY/SUSD pool is used to discover SOBY's market value in SUSD. Its TWAP is not an external SUSD/USD price feed and must not be interpreted as one.
 
 ## Price path
 
@@ -31,4 +33,4 @@ The pool ratio is used only to derive SOBY's relative market quote in SUSD. SUSD
 
 The configured 10% LTV, 300% liquidation ratio, 5% bonus, debt cap, and reserve thresholds are protocol risk controls. Their ongoing effectiveness should be assessed against live pool depth, TWAP manipulation resistance, liquidator SUSD availability and operational monitoring.
 
-The design defines protocol accounting and collateralized supply controls. Any external reserve or redemption facility is a separate product feature and must be documented only after its implementation and operation are verified.
+SOBYA separately publishes the cash-custody reserve disclosure described above. That reserve statement is an off-chain custody arrangement; it is not an input to the SOBY/SUSD TWAP oracle, does not replace the vault's on-chain WSOBY collateral, and does not promise individual cash redemption. Keep the reserve disclosure, contract collateral accounting and DEX pool liquidity clearly distinguished.
