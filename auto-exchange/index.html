@@ -282,13 +282,13 @@
     say('Quote '+q.orderId+' is ready. Review the exact amount and recipient before continuing.');
   }
   function quoteAtomicAmount(q,decimals,asset){
+    // Keep the API's canonical base-10 atomic amount as a string. Ethers v6
+    // accepts decimal strings as BigNumberish; this avoids BigInt/WebView
+    // interoperability issues in mobile wallet browsers.
     const raw=String(q&&q.paymentAmountAtomic!==undefined?q.paymentAmountAtomic:'');
     if(!/^\d+$/.test(raw))throw new Error('The quote contains an invalid '+asset+' atomic amount. No payment was sent; request a fresh quote.');
-    const amount=BigInt(raw);
-    if(amount<=0n)throw new Error('The quoted '+asset+' amount must be greater than zero. No payment was sent.');
-    // Pass a native bigint to ethers; do not re-parse the display decimal.
-    if(amount.toString()!==raw)throw new Error('The quoted '+asset+' atomic amount is not canonical. No payment was sent.');
-    return amount;
+    if(!/[1-9]/.test(raw))throw new Error('The quoted '+asset+' amount must be greater than zero. No payment was sent.');
+    return raw;
   }
   async function pay(direction){
     const q=activeQuotes[direction];
