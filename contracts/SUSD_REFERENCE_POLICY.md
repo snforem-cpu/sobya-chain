@@ -1,4 +1,4 @@
-# SUSD unit-of-account and relative-market valuation policy
+# SUSD reserve reference and relative-market valuation policy
 
 ## Selected protocol convention
 
@@ -27,7 +27,7 @@ If the pool is unseeded, thin, stale, unavailable, or reverting:
 - liquidation is rejected when its required TWAP is invalid;
 - repayment remains available.
 
-The pool ratio is used only to derive SOBY's relative market quote in SUSD. SUSD's $1 value is the protocol's unit-of-account convention; the pair does not serve as an independent SUSD/USD price source.
+The pool ratio derives SOBY's relative market quote in SUSD. SUSD's published 1:1 reference value and cash-custody reserve are documented separately; the pair TWAP is a market-rate source for SOBY/SUSD, not a custody-reserve attestation or an independent SUSD/USD price source.
 
 ## Risk and activation
 
