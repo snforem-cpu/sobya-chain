@@ -3,10 +3,10 @@
 ## Economic roles
 
 - SOBY remains the native economic asset and required payment asset for SOBYA services.
-- SUSD is a non-rebasing 18-decimal stable-unit token designed around a $1 protocol denomination and a WSOBY-collateralized credit model.
+- SUSD is a non-rebasing 18-decimal stable-unit token with a published 1:1 dollar reference, a disclosed off-chain cash-custody reserve, and an on-chain WSOBY-collateralized credit model. SOBYA's reserve disclosure states USD 70,000 in custody under certificate SH-2026-SOBYA-051 in support of 70,000 SUSD; see https://snforem-cpu.github.io/sobya-chain/reserve/.
 - WSOBY is the vault collateral.
 - The current vault values WSOBY in SUSD using the SOBY/SUSD TWAP and compares that value with SUSD-denominated debt.
-- The SOBY/SUSD oracle measures SOBY's market value in SUSD. SUSD issuance and outstanding debt are managed through collateral controls, borrowing limits, repayment and liquidation; the pair TWAP is not an independent SUSD/USD price feed.
+- The SOBY/SUSD oracle measures SOBY's market value in SUSD. SUSD issuance and outstanding debt are managed through on-chain collateral controls, borrowing limits, repayment and liquidation. The disclosed cash-custody reserve is a separate off-chain reserve arrangement; it is not counted as WSOBY vault collateral or DEX pool liquidity, and the pair TWAP is not an independent SUSD/USD price feed.
 
 ## Files included in this PR
 
