@@ -17,7 +17,7 @@
 
 ## Critical boundary
 
-The refactor removes the independent SUSD/USD feed from vault LTV accounting. Both collateral value and debt are expressed in SUSD units, so the vault can enforce a relative collateral ratio without converting either side into dollars.
+The vault's collateral and debt calculations are denominated in SUSD and use the live SOBY/SUSD market rate to value WSOBY collateral. SUSD's 1:1 USD reference is supported by the published SafeHaven cash reserve described in the reserve policy.
 
 The SOBY/SUSD TWAP establishes the live market exchange rate for SOBY in SUSD. The adapter requires a sufficiently deep two-sided pool and a valid observation. If reserves fall below policy thresholds, the observation is stale, or the market data is invalid, borrowing and debt-backed withdrawals fail closed. Repayment remains available, while liquidation requires a valid TWAP and a liquidator with SUSD.
 
