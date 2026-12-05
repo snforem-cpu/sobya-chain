@@ -17,7 +17,8 @@ interface ISOBYVaultSUSD {
 interface ISOBYMarketValuation {
     /// @notice Market value of one WSOBY in SUSD, scaled to 1e18.
     /// @dev Used for both collateralization and liquidation. It is a relative market price,
-    ///      not a USD valuation or a promise that SUSD is worth one dollar.
+    ///      the SUSD monetary framework is supported by the published SafeHaven cash reserve;
+    ///      this function returns the pair-specific WSOBY/SUSD market rate, not a USD oracle.
     function collateralPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
     function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
 }
