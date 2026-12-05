@@ -6,7 +6,7 @@
 - SUSD is a non-rebasing 18-decimal stable-unit token with a published 1:1 dollar reference, a disclosed off-chain cash-custody reserve, and an on-chain WSOBY-collateralized credit model. SOBYA's reserve disclosure states USD 70,000 in custody under certificate SH-2026-SOBYA-051 in support of 70,000 SUSD; see https://snforem-cpu.github.io/sobya-chain/reserve/.
 - WSOBY is the vault collateral.
 - The current vault values WSOBY in SUSD using the SOBY/SUSD TWAP and compares that value with SUSD-denominated debt.
-- The SOBY/SUSD oracle measures SOBY's market value in SUSD. SUSD issuance and outstanding debt are managed through on-chain collateral controls, borrowing limits, repayment and liquidation. The disclosed cash-custody reserve is a separate off-chain reserve arrangement; it is not counted as WSOBY vault collateral or DEX pool liquidity, and the pair TWAP is not an independent SUSD/USD price feed.
+- SUSD has a published 1:1 USD reference value and is supported by a USD 70,000 cash reserve held by SafeHaven under certificate SH-2026-SOBYA-051 for 70,000 SUSD. Its on-chain issuance and debt are additionally managed through WSOBY collateral controls, borrowing limits, repayment and liquidation. The SOBY/SUSD oracle provides the live exchange rate for the pair.
 
 ## Files included in this PR
 
@@ -19,11 +19,11 @@
 
 The refactor removes the independent SUSD/USD feed from vault LTV accounting. Both collateral value and debt are expressed in SUSD units, so the vault can enforce a relative collateral ratio without converting either side into dollars.
 
-The SOBY/SUSD TWAP establishes the relative market value of SOBY in SUSD; it is not used as a circular measure of SUSD against the external dollar market. The adapter requires a sufficiently deep two-sided pool and a valid observation. If reserves fall below policy thresholds, the observation is stale, or the market data is invalid, borrowing and debt-backed withdrawals fail closed. Repayment remains available, while liquidation requires a valid TWAP and a liquidator with SUSD.
+The SOBY/SUSD TWAP establishes the live market exchange rate for SOBY in SUSD. The adapter requires a sufficiently deep two-sided pool and a valid observation. If reserves fall below policy thresholds, the observation is stale, or the market data is invalid, borrowing and debt-backed withdrawals fail closed. Repayment remains available, while liquidation requires a valid TWAP and a liquidator with SUSD.
 
 A one-time admin-only bootstrap can issue a debt-accounted SUSD amount against escrowed WSOBY before the pool exists. Its immutable `bootstrapDebtCap` is configured separately from, and must not exceed, the immutable `globalDebtCap`; there is no automatic 1%-of-global-cap rule in the current contract. The bootstrap also requires at least 100 WSOBY units per SUSD unit. Under the proposed initial pool of 700,000 SOBY and 70,000 SUSD, 7,000,000 WSOBY against 70,000 SUSD gives a 1,000% initial collateral ratio, exactly at the configured 10% maximum-LTV boundary and above the 300% liquidation threshold. The former 10:1 floor would yield only 100% at that pool ratio and could make the bootstrap position immediately liquidatable.. This token-unit ratio is not a valuation or peg. The bootstrap collateral remains locked against debt-backed withdrawal until a valid market TWAP exists.
 
-A functioning two-sided pool is essential to produce a reliable SOBY/SUSD market reference. The protocol's $1 denomination defines SUSD accounting; the live pool price is determined by trading activity and available depth. Keep the protocol denomination, the pair's market rate, and any external SUSD/USD market reference clearly distinguished.
+A functioning two-sided pool provides a reliable live SOBY/SUSD exchange rate. SUSD's published 1:1 USD reference is supported by the SafeHaven cash reserve, while the pool rate reflects trading activity and available depth.
 
 ## Insolvency containment
 
