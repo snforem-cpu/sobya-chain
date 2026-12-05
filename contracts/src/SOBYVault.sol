@@ -17,16 +17,16 @@ interface ISOBYVaultSUSD {
 interface ISOBYMarketValuation {
     /// @notice Market value of one WSOBY in SUSD, scaled to 1e18.
     /// @dev Used for both collateralization and liquidation. It is a relative market price,
-    ///      not a USD valuation or a promise that SUSD is worth one dollar.
+    ///      the SUSD monetary framework is supported by the published SafeHaven cash reserve;
+    ///      this function returns the pair-specific WSOBY/SUSD market rate, not a USD oracle.
     function collateralPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
     function liquidationPriceSUSDWad() external view returns (uint256 priceWad, bool valid);
 }
 
 /// @title SOBYA SOBY Vault
 /// @notice WSOBY-collateralized SUSD debt vault using the SOBY/SUSD market valuation.
-/// @dev SUSD is the protocol's dollar-denominated unit of account; collateral and debt
-///      are compared in SUSD. The market TWAP discovers SOBY's relative value in that unit;
-///      external SUSD/USD market pricing is a separate reference. This contract never sells
+/// @dev SUSD has a published 1:1 USD reference supported by the SafeHaven cash reserve.
+///      Collateral and debt are compared in SUSD using the live pair TWAP. This contract never sells
 ///      collateral; liquidators pay SUSD and receive WSOBY.
 contract SOBYVault {
     uint256 public constant WAD = 1e18;

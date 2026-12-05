@@ -1,15 +1,15 @@
-# SUSD unit-of-account, valuation, and loss-allocation policy
+# SUSD reserve, valuation, and loss-allocation policy
 
 **Status:** Mainnet SUSD market pair deployed and funded; DEX swaps exercised in both directions. This document records the protocol's valuation and loss-control policy.  
 **Updated:** 2026-12-03.
 
-## 1. Unit-of-account and price decision
+## 1. Published reserve reference and market-price methodology
 
-SOBYA defines **1 SUSD as $1 for protocol accounting and debt denomination**. The SOBY/SUSD pool is the internal market used to discover SOBY's changing value in SUSD; the vault does not require an external SOBY/USD feed for this calculation.
+SOBYA's SUSD monetary framework is based on a published **1:1 USD reference value** and a **USD 70,000 cash reserve** held by SafeHaven under custody certificate SH-2026-SOBYA-051 in support of 70,000 SUSD. The SOBY/SUSD pool provides the live market exchange rate between the two assets; the vault uses that rate for its on-chain collateral calculations.
 
 The market oracle returns the TWAP amount of SUSD for one SOBY. Thus 10 SOBY per SUSD implies 0.10 SUSD per SOBY; 5 per SUSD implies 0.20; and 20 per SUSD implies 0.05. WSOBY collateral and SUSD debt are compared in the same denomination.
 
-This is the protocol's $1 unit-of-account definition. The SOBY/SUSD ratio measures the relative market value of SOBY in SUSD; it is not an independent external SUSD/USD price feed. The two market references must be evaluated separately.
+SUSD's published 1:1 reference value is supported by the SafeHaven cash-custody reserve described in the reserve policy. The SOBY/SUSD ratio provides the live market value of SOBY in SUSD. The custody reserve, vault collateral valuation and DEX market rate each perform a distinct role within the integrated SUSD framework.
 
 ## 2. Market bootstrap and oracle behavior
 
@@ -45,7 +45,9 @@ Bad-debt accounting contains and exposes losses; it does not fund them. If no li
 
 ## 5. External dollar claim boundary
 
-SUSD's $1 denomination is the protocol's accounting target. External market stability depends on liquidity, demand and the performance of the collateral and supply-management mechanisms. Any separate cash redemption or reserve arrangement must be described only if and when it is independently implemented and verified.
+SUSD has a published 1:1 reference value and a disclosed cash-custody reserve: USD 70,000 is stated in custody certificate SH-2026-SOBYA-051 as designated to support 70,000 SUSD. The [official reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/) publishes the certificate reference, custodian details and stated insurance terms.
+
+The USD 70,000 SafeHaven custody reserve is the institutional cash backing designated for 70,000 SUSD. It complements the WSOBY collateral held by the on-chain vault and SUSD inventory available in the DEX pool. SUSD holders transact through SOBYA's supported ecosystem and markets, while the cash reserve is held and administered by the named institutional custodian.
 
 ## 6. Selected initial configuration
 
