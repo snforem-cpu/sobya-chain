@@ -2,7 +2,7 @@
 
 ## 1. Protocol denomination and market pricing
 
-SOBYA defines **1 SUSD as $1 for protocol accounting and debt denomination**. SUSD is non-rebasing. The SOBY/SUSD pool is the internal market used to discover SOBY's changing value in SUSD; no external SOBY/USD feed is required for this relative valuation path.
+SUSD has a published **1:1 USD reference value**, supported by SOBYA's **USD 70,000 SafeHaven cash reserve** under certificate SH-2026-SOBYA-051 for 70,000 SUSD. SUSD is non-rebasing. The SOBY/SUSD pool provides the live market exchange rate used by the protocol to value SOBY in SUSD.
 
 Examples:
 - 10 SOBY per SUSD means 1 SOBY is quoted at 0.10 SUSD.
