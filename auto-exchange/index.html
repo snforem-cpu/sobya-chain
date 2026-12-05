@@ -258,10 +258,20 @@
       'Valid until: '+new Date(q.expiresAt).toLocaleTimeString()+
       '<br><button class="btn primary" type="button" id="'+direction+'Pay">Continue in MetaMask</button>';
   }
+  function normalizeAmount(value,direction){
+    let amount=String(value??'').trim();
+    if(amount.startsWith('.'))amount='0'+amount;
+    if(amount.endsWith('.'))amount=amount.slice(0,-1);
+    const match=/^(\d+)(?:\.(\d*))?$/.exec(amount);
+    const decimals=direction==='buy'?6:18;
+    if(!match||amount.length>80)throw new Error('Enter a valid whole or decimal amount.');
+    if((match[2]||'').length>decimals)throw new Error('Maximum decimal places: '+decimals+' for '+(direction==='buy'?'USDT':'SOBY')+'.');
+    if(!/[1-9]/.test(amount))throw new Error('Amount must be greater than zero.');
+    return amount;
+  }
   async function requestQuote(direction){
     if(!address||!signer)throw new Error('Connect MetaMask first.');
-    const amount=$(direction==='buy'?'buyAmount':'returnAmount').value.trim();
-    if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0)throw new Error('Enter a valid amount.');
+    const amount=normalizeAmount($(direction==='buy'?'buyAmount':'returnAmount').value,direction);
     const q=await apiRequest('/v1/quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({direction,sender:address,amount})});
     if(q.sender&&q.sender.toLowerCase()!==address.toLowerCase())throw new Error('The quote wallet does not match your connected account.');
     if(!q.orderId||!validAddress(q.depositAddress)||!q.paymentAmountAtomic||!q.expiresAt)throw new Error('The quote response is incomplete. No payment was sent.');
@@ -283,14 +293,18 @@
     if(direction==='buy'){
       if(!q.tokenAddress||q.tokenAddress.toLowerCase()!==USDT.toLowerCase())throw new Error('The quote does not specify the verified Ethereum USDT contract. Payment cancelled.');
       say('Sending the USDT payment request to MetaMask. Review the exact amount and recipient in the wallet; nothing is sent until you confirm.');
+      const paymentAtomic=ethers.parseUnits(String(q.paymentAmount),6);
+      if(paymentAtomic.toString()!==String(q.paymentAmountAtomic))throw new Error('The quoted USDT amount is inconsistent. No payment was sent; request a fresh quote.');
       const token=new ethers.Contract(USDT,usdtAbi,signer);
-      const tx=await token.transfer(q.depositAddress,BigInt(q.paymentAmountAtomic));
+      const tx=await token.transfer(q.depositAddress,paymentAtomic);
       say('USDT transfer submitted in MetaMask: '+tx.hash+'. Waiting for the first confirmation…');
       const receipt=await tx.wait(1);
       if(!receipt||receipt.status!==1)throw new Error('USDT transfer did not confirm successfully.');
       say('USDT transfer confirmed. Order '+q.orderId+' is awaiting the exchange settlement confirmations.');
     }else{
-      const tx=await signer.sendTransaction({to:q.depositAddress,value:BigInt(q.paymentAmountAtomic)});
+      const paymentAtomic=ethers.parseUnits(String(q.paymentAmount),18);
+      if(paymentAtomic.toString()!==String(q.paymentAmountAtomic))throw new Error('The quoted SOBY amount is inconsistent. No payment was sent; request a fresh quote.');
+      const tx=await signer.sendTransaction({to:q.depositAddress,value:paymentAtomic});
       say('SOBY transfer submitted in MetaMask: '+tx.hash+'. Waiting for the first confirmation…');
       const receipt=await tx.wait(1);
       if(!receipt||receipt.status!==1)throw new Error('SOBY transfer did not confirm successfully.');
