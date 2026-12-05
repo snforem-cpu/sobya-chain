@@ -88,6 +88,26 @@ test("return quote reserves exact unique SOBY amount and calculates net USDT", a
   assert.equal(quote.chainId, 357812033857);
   assert.equal(quote.tokenAddress, null);
 });
+test("accepts fractional USDT buy amounts and SOBY return amounts", async () => {
+  const sender = "0x1111111111111111111111111111111111111111";
+  const buyResponse = await call("/v1/quote", {
+    method: "POST", env: { DB: database() },
+    body: { direction: "buy", sender, amount: "0.5" }
+  });
+  assert.equal(buyResponse.status, 200);
+  const buy = await buyResponse.json();
+  assert.equal(buy.paymentAmount, "0.500001");
+  assert.equal(buy.paymentAmountAtomic, "500001");
+
+  const returnResponse = await call("/v1/quote", {
+    method: "POST", env: { DB: database() },
+    body: { direction: "return", sender, amount: "0.5" }
+  });
+  assert.equal(returnResponse.status, 200);
+  const returned = await returnResponse.json();
+  assert.equal(returned.paymentAmount, "0.500000000000000001");
+  assert.equal(returned.paymentAmountAtomic, "500000000000000001");
+});
 
 test("quote creation fails when the D1 exchange price state is not initialized", async () => {
   const DB = database({ includeState: false });
@@ -101,9 +121,10 @@ test("quote creation fails when the D1 exchange price state is not initialized",
   assert.equal(DB.rows.filter(row => row.sql.includes("INSERT INTO exchange_quotes")).length, 0);
 });
 
-test("rejects invalid origins and malformed quote requests", async () => {
+test("public price endpoint keeps browser access restricted to the official origin", async () => {
   const badOrigin = await call("/v1/price", { origin: "https://evil.example", env: { DB: database() } });
-  assert.equal(badOrigin.status, 403);
+  assert.equal(badOrigin.status, 200);
+  assert.equal(badOrigin.headers.get("access-control-allow-origin"), "https://snforem-cpu.github.io");
   const badAmount = await call("/v1/quote", {
     method: "POST",
     env: { DB: database() },
