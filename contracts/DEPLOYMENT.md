@@ -134,7 +134,7 @@ The existing DEX addresses are published in `dex/config.json` (`deploymentStatus
 | Liquidation bonus | 5% |
 | TWAP observation window | 30 minutes to 2 hours |
 
-All token amounts use 18 decimals. The proposed bootstrap position starts at 10% LTV / 1,000% collateralization only if the initial pool ratio is 0.1 SUSD per SOBY. This is a market-relative valuation, not a USD price or a dollar peg.
+All token amounts use 18 decimals. The proposed bootstrap position starts at 10% LTV / 1,000% collateralization only if the initial pool ratio is 0.1 SUSD per SOBY. This is the initial market ratio used by the protocol's collateral calculations; SUSD's published USD reference is supported by its cash reserve.
 
 ## Local environment values (do not commit a populated .env)
 
@@ -203,8 +203,8 @@ The chain ID must be `357812033857`; WSOBY decimals must be 18; TWAP `factory()`
 - `DEPLOYMENT_APPROVED` in `DeploySUSD.s.sol` is `true` on this release-preparation branch; the script pins the broadcast signer to `SUSD_ADMIN_ADDRESS`.
 - `BOOTSTRAP_APPROVED` in `BootstrapSUSD.s.sol` is `true` on this release-preparation branch; the script requires the configured admin to match the vault admin.
 - Keep both gates locked until the owner separately approves the exact transaction sequence and wallet addresses. Do not set either gate to true merely to make a simulation pass.
-- No SUSD deployment, vault binding, bootstrap issuance, or SUSD pool seed is claimed to have occurred.
-- The selected reserve floors are depth guards, not proof against manipulation. The SUSD/SOBY TWAP is not a SUSD/USD feed, peg, or redemption promise.
+- Historical deployment note: SUSD, its vault binding, bootstrap issuance and the funded WSOBY/SUSD pool have since been completed on SOBYA Mainnet. This checklist is retained as an operational record only; do not rerun these steps against the live deployment.
+- The selected reserve floors are DEX depth controls. The SUSD/SOBY TWAP reports the live exchange rate for the trading pair, while SUSD's 1:1 USD reference is supported by the published SafeHaven cash reserve.
 - If the final available balances cannot fund the 7m collateral plus 700k separate pool side and gas, stop and resize the launch profile through a new risk review; do not silently borrow from the safety or expansion reserves.
 
 ## Owner signing runbook (SUSD)
@@ -289,7 +289,7 @@ The wallet therefore needs 7,700,000 native SOBY in total for collateral plus po
 
 ### F. After pool seeding
 
-Verify actual pair reserves are 700,000 WSOBY and 70,000 SUSD (subject only to the pair's exact token accounting), the LP tokens were minted to the owner, and both reserve floors are satisfied. Keep borrowing disabled until the configured 30-minute minimum TWAP observation window has elapsed and the live oracle returns a valid observation. Pool seeding does not establish an independent SUSD/USD price or guarantee dollar redemption.
+Verify actual pair reserves are 700,000 WSOBY and 70,000 SUSD (subject only to the pair's exact token accounting), the LP tokens were minted to the owner, and both reserve floors are satisfied. Keep borrowing disabled until the configured 30-minute minimum TWAP observation window has elapsed and the live oracle returns a valid observation. Pool seeding initializes the live SOBY/SUSD market. SUSD's cash reserve backing is documented separately in the official reserve statement.
 
 
 ## MetaMask mobile wallet interface
