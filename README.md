@@ -50,6 +50,12 @@ The [SOBYA DEX](https://snforem-cpu.github.io/sobya-chain/dex/) is live on SOBYA
 
 The [SOBYA Auto Exchange](https://snforem-cpu.github.io/sobya-chain/auto-exchange/) provides the project's exchange workflow and live SOBY price source. [SOBYA Tokenomics Studio](https://snforem-cpu.github.io/sobya-chain/tokenomics-studio/) is a browser-based planning tool.
 
+## SUSD reserve and monetary framework
+
+SUSD is SOBYA's dollar-denominated stable unit, with a published **1:1 reference value**. SOBYA's reserve disclosure records **USD 70,000 in cash custody** under certificate **SH-2026-SOBYA-051**, designated to support **70,000 SUSD**. The certificate details, custodian information, stated insurance coverage and verification route are published on the [official SUSD reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/).
+
+The custody reserve is an off-chain reserve arrangement and is distinct from the on-chain WSOBY collateral held by the SUSD vault and the WSOBY/SUSD DEX pool. The vault's collateral and market oracle continue to operate according to their published contract rules. The reserve reference does not create an individual cash-redemption right for each SUSD holder or guarantee a secondary-market trading price. See the [SUSD architecture and policy documents](contracts/).
+
 ## Validator participation
 
 SOBYA Mainnet is already running. Additional independent validators can join the existing network through the live-chain validator creation process; they do not participate in a new genesis ceremony and must not create a replacement genesis. Read [Validator Onboarding](docs/validator-support/ONBOARDING.md) and confirm the current binary, sync state, staking parameters, self-delegation requirement, fees and peer details with the project before submitting a live-chain transaction.
