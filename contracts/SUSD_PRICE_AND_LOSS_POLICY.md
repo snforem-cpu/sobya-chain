@@ -45,7 +45,9 @@ Bad-debt accounting contains and exposes losses; it does not fund them. If no li
 
 ## 5. External dollar claim boundary
 
-SUSD's $1 denomination is the protocol's accounting target. External market stability depends on liquidity, demand and the performance of the collateral and supply-management mechanisms. Any separate cash redemption or reserve arrangement must be described only if and when it is independently implemented and verified.
+SUSD has a published 1:1 reference value and a disclosed cash-custody reserve: USD 70,000 is stated in custody certificate SH-2026-SOBYA-051 as designated to support 70,000 SUSD. The [official reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/) publishes the certificate reference, custodian details and stated insurance terms.
+
+This off-chain custody reserve is separate from WSOBY collateral held by the on-chain vault and from SUSD inventory available in the DEX pool. The reserve statement does not create an individual cash-redemption right for every holder or guarantee a secondary-market price. The SUSD/USD market reference, the WSOBY/SUSD pool TWAP, vault collateral accounting and custody reserve are separate concepts and must not be conflated.
 
 ## 6. Selected initial configuration
 
