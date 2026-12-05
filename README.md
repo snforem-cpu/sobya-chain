@@ -54,7 +54,7 @@ The [SOBYA Auto Exchange](https://snforem-cpu.github.io/sobya-chain/auto-exchang
 
 SUSD is SOBYA's dollar-denominated stable unit, with a published **1:1 reference value**. SOBYA's reserve disclosure records **USD 70,000 in cash custody** under certificate **SH-2026-SOBYA-051**, designated to support **70,000 SUSD**. The certificate details, custodian information, stated insurance coverage and verification route are published on the [official SUSD reserve page](https://snforem-cpu.github.io/sobya-chain/reserve/).
 
-The custody reserve is an off-chain reserve arrangement and is distinct from the on-chain WSOBY collateral held by the SUSD vault and the WSOBY/SUSD DEX pool. The vault's collateral and market oracle continue to operate according to their published contract rules. The reserve reference does not create an individual cash-redemption right for each SUSD holder or guarantee a secondary-market trading price. See the [SUSD architecture and policy documents](contracts/).
+The USD 70,000 SafeHaven cash reserve is the institutional monetary backing designated for 70,000 SUSD at a 1:1 reference value. It works alongside the on-chain WSOBY collateral controls and the funded WSOBY/SUSD DEX market as part of SOBYA's integrated SUSD framework. See the [official reserve statement](https://snforem-cpu.github.io/sobya-chain/reserve/) and [SUSD architecture and policy documents](contracts/).
 
 ## Validator participation
 
