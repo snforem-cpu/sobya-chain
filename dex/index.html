@@ -87,13 +87,11 @@ button,input,select{font:inherit}.wrap{width:min(100% - 32px,760px);margin:auto;
 <div class="liquidity-actions"><button class="btn" id="refreshPoolPrice" type="button">Refresh pool price</button><span class="muted" id="poolPriceStatus">Reading the pool…</span></div>
 <p class="muted">This is the reserve-ratio spot price before trade price impact. It is separate from the TWAP oracle price used by Auto Exchange.</p>
 </section>
-<section class="panel" id="oracle-maintenance">
-<div class="tag">SOBYA MARKET PRICE ORACLE</div>
-<h2>TWAP observation maintenance</h2>
-<p class="muted">The update is sent to the SOBYA TWAP contract (0xb76Aa2fe9459aEF38EB31D687c13D80bCf4716A4). Auto Exchange reads the resulting SUSD-per-SOBY price through the market-oracle contract (0xC86e97B3e9F4F69BE7382e0f1579598b3e2EDa8E). The two contracts work together. Updating the observation does not transfer tokens; the first observation needs at least 30 minutes before a price is available.</p>
-<button class="btn secondary" id="checkTwapBtn" type="button" disabled>Check live TWAP price (read only)</button>
-<button class="btn" id="updateTwapBtn" type="button" disabled>Initialize / refresh TWAP observation</button>
-<p class="muted" id="twapStatus">Connect your wallet on SOBYA Mainnet to check or maintain the market-price observation.</p>
+<section class="panel" id="oracle-info">
+<div class="tag">AUTOMATIC PRICE DISPLAY</div>
+<h2>Live pool price — no wallet required</h2>
+<p class="muted">The WSOBY/SUSD price shown above is read directly from the live pool reserves and refreshes automatically. You do not need to connect a wallet, sign a message, submit a transaction, or initialize a TWAP observation to view it.</p>
+<p class="muted">The TWAP and market-oracle contracts remain separate backend components for Auto Exchange. Their maintenance is not required to view the DEX pool spot price.</p>
 </section>
 <div class="status" id="status" aria-live="polite">Connect your wallet to swap or manage liquidity.</div>
 <p class="foot">SOBYA DEX · Non-custodial · No account or subscription required<br><a class="link" href="../">Official SOBYA website</a></p>
