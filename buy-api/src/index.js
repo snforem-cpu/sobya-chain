@@ -358,7 +358,9 @@ async function handleDexApi(request, env, url) {
   return dexJson({ error: "not_found", documentation: "/api/dex/v1/docs" }, 404, 0);
 }
 
-export { wordAt, addressAt, decodeAbiString, decimalString, ratioString, buildDexMarketSnapshot };\n\nexport default {
+export { wordAt, addressAt, decodeAbiString, decimalString, ratioString, buildDexMarketSnapshot };
+
+export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = env.ALLOWED_ORIGIN || "";
