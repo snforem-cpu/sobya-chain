@@ -151,7 +151,7 @@ async function refreshPoolSpotPrice(){
   if(token0.toLowerCase()===w&&token1.toLowerCase()===s){reserveW=reserves[0];reserveS=reserves[1];}
   else if(token1.toLowerCase()===w&&token0.toLowerCase()===s){reserveW=reserves[1];reserveS=reserves[0];}
   else throw Error('The configured pair does not contain the expected WSOBY and SUSD tokens.');
-  const [decW,decS]=await Promise.all([tokenDecimals(config.wrappedSoby),tokenDecimals(config.susd)]);
+  const [decW,decS]=await Promise.all([new ethers.Contract(config.wrappedSoby,erc20,rpcReadProvider).decimals(),new ethers.Contract(config.susd,erc20,rpcReadProvider).decimals()]);
   if(reserveW<=0n||reserveS<=0n)throw Error('The pool has no usable reserves.');
   const priceWad=reserveS*10n**BigInt(decW)*10n**18n/(reserveW*10n**BigInt(decS));
   price.textContent=ethers.formatUnits(priceWad,18)+' SUSD per WSOBY';
