@@ -148,6 +148,12 @@ async function dexTokenMeta(env, address) {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error("invalid_token_decimals");
   return { address, symbol: decodeAbiString(symbolData), decimals };
 }
+function ratioString(reserve0, reserve1, decimals0, decimals1) {
+  if (reserve0 === 0n) return null;
+  const numerator = reserve1 * (10n ** BigInt(decimals0 + 18));
+  const denominator = reserve0 * (10n ** BigInt(decimals1));
+  return decimalString(numerator / denominator, 18);
+}
 function decimalString(raw, decimals) {
   const value = BigInt(raw);
   const negative = value < 0n;
@@ -227,8 +233,7 @@ async function buildDexMarketSnapshot(env, includeVolume = true) {
     const token0 = addressAt(token0Data), token1 = addressAt(token1Data);
     const [meta0, meta1] = await Promise.all([dexTokenMeta(env, token0), dexTokenMeta(env, token1)]);
     const reserve0 = wordAt(reservesData, 0), reserve1 = wordAt(reservesData, 1);
-    const price1Per0 = reserve0 === 0n ? null : decimalString(reserve1 * (10n ** BigInt(meta0.decimals)), meta1.decimals) === "0" ? "0" :
-      (Number(decimalString(reserve1, meta1.decimals)) / Number(decimalString(reserve0, meta0.decimals))).toString();
+    const price1Per0 = ratioString(reserve0, reserve1, meta0.decimals, meta1.decimals);
     pairs.push({
       address: pairAddress,
       token0: meta0,
@@ -249,7 +254,14 @@ async function buildDexMarketSnapshot(env, includeVolume = true) {
   const wsobyIs0 = primary.token0.address === DEX_CONFIG.wsoby;
   const wsobyReserve = wsobyIs0 ? primary.reserves.token0 : primary.reserves.token1;
   const susdReserve = wsobyIs0 ? primary.reserves.token1 : primary.reserves.token0;
-  const wsobyPrice = Number(wsobyReserve) > 0 ? (Number(susdReserve) / Number(wsobyReserve)).toString() : null;
+  const wsobyMeta = wsobyIs0 ? primary.token0 : primary.token1;
+  const susdMeta = wsobyIs0 ? primary.token1 : primary.token0;
+  const wsobyPrice = ratioString(
+    BigInt(wsobyReserve.replace(".", "")) * (10n ** BigInt(wsobyMeta.decimals - (wsobyReserve.split(".")[1] || "").length)),
+    BigInt(susdReserve.replace(".", "")) * (10n ** BigInt(susdMeta.decimals - (susdReserve.split(".")[1] || "").length)),
+    0,
+    0
+  );
   let volume24h = null;
   if (includeVolume) volume24h = await dexVolume24h(env, primary.address, primary.token0.address, primary.token1.address, latestBlock, latestTimestamp);
   return {
@@ -346,7 +358,7 @@ async function handleDexApi(request, env, url) {
   return dexJson({ error: "not_found", documentation: "/api/dex/v1/docs" }, 404, 0);
 }
 
-export default {
+export { wordAt, addressAt, decodeAbiString, decimalString, ratioString, buildDexMarketSnapshot };\n\nexport default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = env.ALLOWED_ORIGIN || "";
