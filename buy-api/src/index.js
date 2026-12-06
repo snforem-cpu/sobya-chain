@@ -112,14 +112,17 @@ function addressAt(data, index = 0) {
   return "0x" + data.slice(2 + index * 64 + 24, 2 + index * 64 + 64).toLowerCase();
 }
 function decodeAbiString(data) {
+  const decodeHex = hex => new TextDecoder().decode(Uint8Array.from(hex.match(/.{2}/g) || [], x => parseInt(x, 16)));
   try {
     const offset = Number(wordAt(data, 0));
+    if (!Number.isSafeInteger(offset) || offset < 32 || offset > 4096) throw new Error("not_dynamic_string");
     const length = Number(BigInt("0x" + data.slice(2 + offset * 2, 2 + offset * 2 + 64)));
+    if (!Number.isSafeInteger(length) || length < 0 || length > 256) throw new Error("invalid_string_length");
     const bytes = data.slice(2 + offset * 2 + 64, 2 + offset * 2 + 64 + length * 2);
-    return new TextDecoder().decode(Uint8Array.from(bytes.match(/.{2}/g) || [], x => parseInt(x, 16)));
+    if (bytes.length !== length * 2) throw new Error("truncated_string");
+    return decodeHex(bytes);
   } catch {
-    const bytes = data.slice(2, 66).replace(/(00)+$/, "");
-    return new TextDecoder().decode(Uint8Array.from(bytes.match(/.{2}/g) || [], x => parseInt(x, 16)));
+    return decodeHex(data.slice(2, 66).replace(/(00)+$/, ""));
   }
 }
 async function dexRpc(env, method, params) {
@@ -171,9 +174,9 @@ async function dexFindStartBlock(env, latestBlock, cutoff) {
 async function dexVolume24h(env, pair, token0, token1, latestBlock, latestTimestamp) {
   const startBlock = await dexFindStartBlock(env, latestBlock, latestTimestamp - 86400);
   const span = latestBlock - startBlock + 1;
-  if (span > 25000) throw new Error("dex_24h_scan_range_exceeds_safe_limit");
+  if (span > 20000) throw new Error("dex_24h_scan_range_exceeds_safe_limit");
   let total = 0n, trades = 0;
-  const chunk = 500;
+  const chunk = 1500;
   for (let from = startBlock; from <= latestBlock; from += chunk) {
     const to = Math.min(latestBlock, from + chunk - 1);
     const logs = await dexRpc(env, "eth_getLogs", [{
@@ -280,7 +283,12 @@ const dexJson = (body, status = 200, cacheSeconds = 15) => new Response(JSON.str
   },
 });
 async function handleDexApi(request, env, url) {
-  if (request.method === "OPTIONS") return dexJson({}, 204, 0);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET,OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "86400",
+  }});
   if (request.method !== "GET") return dexJson({ error: "method_not_allowed" }, 405, 0);
   if (url.pathname === "/api/dex/v1/docs") {
     return dexJson({
