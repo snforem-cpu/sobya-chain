@@ -44,99 +44,40 @@ section{margin:20px 0}.section-head{display:flex;justify-content:space-between;a
 </main>
 <script>
 (() => {
-const RPC="https://sobya-evm-rpc.nodesafe-dapp.xyz";
-const FACTORY="0x35f59c1Bb30e1FA29020294cB02Bd770D6e3fa8e";
-const WSOBY="0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c".toLowerCase();
-const SUSD="0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363".toLowerCase();
-const MARKET="0xf540aa9f2231D30168F2684ca22586D84EbaF2F1".toLowerCase();
-const SWAP_TOPIC="0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822";
-const FACTORY_ABI=["function allPairsLength() view returns (uint256)","function allPairs(uint256) view returns (address)"];
-const PAIR_ABI=["function token0() view returns (address)","function token1() view returns (address)","function getReserves() view returns (uint112,uint112,uint32)","event Swap(address indexed sender,uint256 amount0In,uint256 amount1In,uint256 amount0Out,uint256 amount1Out,address indexed to)"];
-const TOKEN_ABI=["function symbol() view returns (string)","function decimals() view returns (uint8)"];
+const API="https://sobya-chain.snforem.workers.dev/api/dex/v1";
 const $=id=>document.getElementById(id);
-const provider=new ethers.JsonRpcProvider(RPC,undefined,{staticNetwork:true});
-const fmt=(v,d=5)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:d});
-const short=a=>a.slice(0,6)+"…"+a.slice(-4);
-const setStatus=(s,type="")=>{$("status").textContent=s;$("status").className="status "+type};
-const readMeta=async address=>{const c=new ethers.Contract(address,TOKEN_ABI,provider);const [symbol,decimals]=await Promise.all([c.symbol(),c.decimals()]);return{symbol,decimals:Number(decimals)}};
-async function findStartBlock(latest,cutoff){
- let lo=0,hi=latest;
- while(lo<hi){const mid=Math.floor((lo+hi)/2);const b=await provider.getBlock(mid);if(!b)throw Error("Could not read block timestamp");if(Number(b.timestamp)<cutoff)lo=mid+1;else hi=mid;}
- return lo;
-}
-async function readLogs(pair,start,end){
- const logs=[];const step=1500;
- for(let from=start;from<=end;from+=step){
-  const to=Math.min(end,from+step-1);
-  const part=await provider.getLogs({address:pair,topics:[SWAP_TOPIC],fromBlock:from,toBlock:to});
-  logs.push(...part);
- }
- return logs;
-}
+const fmt=(value,digits=5)=>Number(value).toLocaleString("en-US",{maximumFractionDigits:digits});
+const short=value=>value.slice(0,6)+"…"+value.slice(-4);
+const status=(message,type="")=>{$("status").textContent=message;$("status").className="status "+type};
 async function refresh(){
- const button=$("refresh");button.disabled=true;setStatus("Reading SOBYA Mainnet contracts and the last 24 hours of Swap events…");
+ const button=$("refresh");button.disabled=true;status("Fetching live market data from the SOBYA DEX Market Data API…");
  try{
-  const net=await provider.getNetwork();
-  if(net.chainId!==357812033857n)throw Error("RPC returned an unexpected network chain ID.");
-  const latest=await provider.getBlockNumber();
-  const latestBlock=await provider.getBlock(latest);
-  if(!latestBlock)throw Error("Could not read latest block.");
-  const cutoff=Number(latestBlock.timestamp)-86400;
-  const start=await findStartBlock(latest,cutoff);
-  const factory=new ethers.Contract(FACTORY,FACTORY_ABI,provider);
-  const count=Number(await factory.allPairsLength());
-  const addresses=await Promise.all(Array.from({length:count},(_,i)=>factory.allPairs(i)));
-  const markets=[];
-  for(const address of addresses){
-   const pair=new ethers.Contract(address,PAIR_ABI,provider);
-   const [token0,token1,reserves]=await Promise.all([pair.token0(),pair.token1(),pair.getReserves()]);
-   const [meta0,meta1]=await Promise.all([readMeta(token0),readMeta(token1)]);
-   const reserve0=Number(ethers.formatUnits(reserves[0],meta0.decimals));
-   const reserve1=Number(ethers.formatUnits(reserves[1],meta1.decimals));
-   const price01=reserve0>0?reserve1/reserve0:0;
-   markets.push({address:address.toLowerCase(),token0:token0.toLowerCase(),token1:token1.toLowerCase(),meta0,meta1,reserves,reserve0,reserve1,price01});
-  }
-  $("pairCount").textContent=String(count);
-  let totalSUsdVolume=0,marketTrades=0;
-  for(const market of markets){
-   if(market.address!==MARKET)continue;
-   const logs=await readLogs(market.address,start,latest);
-   const isSusd0=market.token0===SUSD;
-   const isSusd1=market.token1===SUSD;
-   if(!isSusd0&&!isSusd1)throw Error("Configured WSOBY/SUSD market does not contain the SUSD contract.");
-   for(const log of logs){
-    const parsed=new ethers.Interface(PAIR_ABI).parseLog(log);
-    const args=parsed.args;
-    const amount=isSusd0?(args.amount0In>0n?args.amount0In:args.amount0Out):(args.amount1In>0n?args.amount1In:args.amount1Out);
-    totalSUsdVolume+=Number(ethers.formatUnits(amount,18));
-   }
-   marketTrades=logs.length;
-  }
-  const active=markets.filter(m=>m.reserve0>0&&m.reserve1>0);
-  const market=markets.find(m=>m.address===MARKET);
-  if(market){
-   const wsobyIs0=market.token0===WSOBY;
-   const wsobyReserve=wsobyIs0?market.reserve0:market.reserve1;
-   const susdReserve=wsobyIs0?market.reserve1:market.reserve0;
-   $("price").textContent=wsobyReserve>0?fmt(susdReserve/wsobyReserve,8):"—";
-  }else $("price").textContent="—";
-  $("volume").textContent=fmt(totalSUsdVolume,4);
-  $("trades").textContent=String(marketTrades);
-  $("markets").innerHTML=active.length?active.map(m=>{
-   const p=m.token0===WSOBY&&m.token1===SUSD?m.price01:m.token0===SUSD&&m.token1===WSOBY?(m.price01>0?1/m.price01:0):m.price01;
-   const label=m.meta0.symbol+"/"+m.meta1.symbol;
-   const tradeCount=m.address===MARKET?marketTrades:"—";
-   return "<tr><td><span class=\"pair\">"+label+"</span><span class=\"address\">"+short(m.address)+"</span></td><td>"+(p?fmt(p,8)+" "+m.meta1.symbol+"/"+m.meta0.symbol:"—")+"</td><td>"+fmt(m.reserve0,4)+" "+m.meta0.symbol+"</td><td>"+fmt(m.reserve1,4)+" "+m.meta1.symbol+"</td><td>"+tradeCount+"</td></tr>";
-  }).join(""):"<tr><td colspan=\"5\">No funded markets were returned by the DEX factory.</td></tr>";
-  const stamp=new Date(Number(latestBlock.timestamp)*1000);
-  $("updated").textContent="Updated "+stamp.toLocaleString("en-US")+" · Block "+latest.toLocaleString("en-US");
-  setStatus("Live data loaded from SOBYA Mainnet. The 24-hour window starts at block "+start.toLocaleString("en-US")+".","ok");
+  const response=await fetch(API+"/markets",{headers:{accept:"application/json"},cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||data.error||"Market API returned HTTP "+response.status);
+  const volume=data.summary?.volume24h;
+  $("pairCount").textContent=String(data.summary?.activePairCount??"—");
+  $("volume").textContent=volume?.complete?fmt(volume.volume,4):"Unavailable";
+  $("trades").textContent=volume?.complete?String(volume.trades):"Unavailable";
+  $("price").textContent=data.summary?.wsobyPrice?.value?fmt(data.summary.wsobyPrice.value,8):"—";
+  const pairs=data.pairs||[];
+  $("markets").innerHTML=pairs.filter(p=>p.liquidityStatus==="funded").length
+   ?pairs.filter(p=>p.liquidityStatus==="funded").map(pair=>{
+     const label=pair.token0.symbol+"/"+pair.token1.symbol;
+     const price=pair.spotPrice?.token1PerToken0;
+     const trades=pair.address.toLowerCase()==="0xf540aa9f2231d30168f2684ca22586d84ebaf2f1"&&volume?.complete?volume.trades:"—";
+     return "<tr><td><span class=\"pair\">"+label+"</span><span class=\"address\">"+short(pair.address)+"</span></td><td>"+(price?fmt(price,8)+" "+pair.token1.symbol+"/"+pair.token0.symbol:"—")+"</td><td>"+fmt(pair.reserves.token0,4)+" "+pair.token0.symbol+"</td><td>"+fmt(pair.reserves.token1,4)+" "+pair.token1.symbol+"</td><td>"+trades+"</td></tr>";
+    }).join("")
+   :"<tr><td colspan=\"5\">No funded markets were returned by the DEX factory.</td></tr>";
+  const stamp=new Date(Number(data.timestamp)*1000);
+  $("updated").textContent="Updated "+stamp.toLocaleString("en-US")+" · Block "+Number(data.blockNumber).toLocaleString("en-US");
+  status("Live data loaded from SOBYA Mainnet through the public read-only market API.","ok");
  }catch(error){
   console.error(error);
-  setStatus("Live analytics could not be fully retrieved: "+(error.shortMessage||error.message||"RPC request failed")+". No estimated or placeholder trading figures are displayed.","error");
   $("updated").textContent="Data unavailable · retry later";
-  $("volume").textContent="Unavailable";$("trades").textContent="Unavailable";
-  $("markets").innerHTML="<tr><td colspan=\"5\">Market data could not be loaded from the SOBYA RPC endpoint.</td></tr>";
+  $("volume").textContent="Unavailable";$("trades").textContent="Unavailable";$("price").textContent="Unavailable";
+  $("markets").innerHTML="<tr><td colspan=\"5\">The public DEX Market Data API could not return complete on-chain market data.</td></tr>";
+  status("Live analytics unavailable: "+(error.message||"API request failed")+". No estimated or placeholder trading figures are displayed.","error");
  }finally{button.disabled=false;}
 }
 $("refresh").addEventListener("click",refresh);
