@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071326">
+<meta name="description" content="Public read-only API documentation for SOBYA DEX market data, spot prices, liquidity reserves and 24-hour volume.">
+<title>SOBYA DEX Market Data API</title>
+<style>
+:root{color-scheme:dark;--bg:#06101f;--panel:#102541;--line:#294765;--text:#f4f7ff;--muted:#9fb2cb;--cyan:#65e5ed}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1c4774 0,transparent 48%),linear-gradient(180deg,#071426,var(--bg) 65%);color:var(--text);font:15px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.wrap{width:min(960px,calc(100% - 30px));margin:auto;padding:24px 0 50px}
+header{display:flex;justify-content:space-between;gap:14px;align-items:center;border-bottom:1px solid #ffffff20;padding-bottom:18px}.brand{font-size:20px;font-weight:950;letter-spacing:.2em;color:var(--text)}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:var(--muted)}nav{display:flex;gap:15px;flex-wrap:wrap;font-size:13px}
+.hero{padding:36px 0 18px}.tag{font-size:10px;color:var(--cyan);font-weight:850;letter-spacing:.18em}h1{font-size:clamp(30px,6vw,46px);line-height:1.1;letter-spacing:-.04em;margin:10px 0}h1 span{color:var(--cyan)}p{color:var(--muted);margin:8px 0 16px}
+section{margin:24px 0}.panel{background:linear-gradient(145deg,#102541f2,#0a1a2df2);border:1px solid var(--line);border-radius:15px;padding:18px;margin:12px 0}h2{font-size:20px;margin:0 0 8px}h3{font-size:15px;margin:0 0 6px;color:#fff}.endpoint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.method{font-size:10px;font-weight:900;color:#071326;background:var(--cyan);border-radius:6px;padding:3px 7px}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{color:#b9edf1;overflow-wrap:anywhere}pre{overflow:auto;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px;color:#dce8f8;font-size:12px}
+ul{color:var(--muted);padding-left:20px}li{margin:5px 0}.notice{border-left:3px solid var(--cyan);padding:10px 14px;background:#0a2035;color:var(--muted);border-radius:0 10px 10px 0;font-size:13px}.foot{text-align:center;color:var(--muted);font-size:11px;border-top:1px solid #ffffff20;padding-top:18px;margin-top:35px}
+</style></head>
+<body><main class="wrap">
+<header><a class="brand" href="../../">SOBYA<small>DECENTRALIZED FINANCE</small></a><nav><a href="../">Trade</a><a href="../info/">Market analytics</a><a href="../../">Official website</a></nav></header>
+<div class="hero"><div class="tag">SOBYA MAINNET · API REFERENCE · V1</div><h1>Market Data <span>API</span></h1><p>Public, read-only JSON endpoints for SOBYA DEX markets. Data is sourced from SOBYA Mainnet contracts through the network's EVM JSON-RPC interface.</p><div class="notice">No API key is required. The API does not request wallet connections, sign transactions, submit trades, or provide payment services.</div></div>
+<section><h2>Base URL</h2><div class="panel"><code>https://sobya-chain.snforem.workers.dev</code></div></section>
+<section><h2>Endpoints</h2>
+<div class="panel"><div class="endpoint"><span class="method">GET</span><code>/api/dex/v1/health</code></div><p>Returns API availability, connected chain ID, and latest block number.</p><pre>{
+  "service": "sobya-dex-market-api",
+  "status": "online",
+  "chainId": 357812033857,
+  "blockNumber": 123456
+}</pre></div>
+<div class="panel"><div class="endpoint"><span class="method">GET</span><code>/api/dex/v1/markets</code></div><p>Returns the DEX factory's registered pairs, token metadata, current reserves, reserve-ratio spot prices, and rolling 24-hour WSOBY/SUSD activity.</p><pre>{
+  "schemaVersion": "1.0.0",
+  "exchange": "SOBYA DEX",
+  "network": {
+    "name": "SOBYA Mainnet",
+    "chainId": 357812033857,
+    "nativeToken": "SOBY"
+  },
+  "tradingType": "spot",
+  "derivatives": {
+    "offered": false,
+    "openInterest": null
+  },
+  "summary": {
+    "pairCount": 1,
+    "activePairCount": 1,
+    "primaryMarket": "WSOBY/SUSD",
+    "wsobyPrice": {
+      "value": "0.1",
+      "base": "WSOBY",
+      "quote": "SUSD",
+      "basis": "current_reserve_ratio"
+    },
+    "volume24h": {
+      "window": "rolling_24h",
+      "quoteToken": "SUSD",
+      "volume": "0",
+      "trades": 0,
+      "complete": true
+    }
+  },
+  "pairs": []
+}</pre><p class="sub">The response example is a schema illustration only; values above are not live market data.</p></div>
+<div class="panel"><div class="endpoint"><span class="method">GET</span><code>/api/dex/v1/pairs/{pairAddress}</code></div><p>Returns the current token metadata, reserves, and reserve-ratio price for a pair address registered in the factory.</p></div>
+<div class="panel"><div class="endpoint"><span class="method">GET</span><code>/api/dex/v1/docs</code></div><p>Returns the machine-readable API specification as JSON.</p></div>
+</section>
+<section><h2>Market methodology</h2><div class="panel"><ul>
+<li><strong>Spot price:</strong> calculated from current pool reserves. It is specific to that pool and is not a global or externally aggregated market price.</li>
+<li><strong>24-hour volume:</strong> sum of the SUSD-side input/output amount in each WSOBY/SUSD on-chain <code>Swap</code> event during the rolling 24-hour block-time window. Each event is counted once.</li>
+<li><strong>Volume denomination:</strong> SUSD. The API does not label this as independently verified USD volume.</li>
+<li><strong>Liquidity:</strong> displayed as each token's reserve balance; no estimated USD liquidity is supplied.</li>
+<li><strong>Derivatives:</strong> not offered. SOBYA DEX is spot-only and does not publish open interest.</li>
+<li><strong>Freshness:</strong> responses advertise a 15-second cache window.</li>
+</ul></div></section>
+<section><h2>Errors and availability</h2><div class="panel"><ul>
+<li><code>200</code> — request completed with on-chain data.</li>
+<li><code>404</code> — endpoint or factory pair not found.</li>
+<li><code>405</code> — method not allowed; the API is GET-only apart from CORS preflight.</li>
+<li><code>503</code> — chain/RPC data unavailable or the requested historical log scan exceeds the safe query range. No estimated volume is substituted.</li>
+</ul></div></section>
+<section><h2>Try the live endpoints</h2><ul>
+<li><a href="https://sobya-chain.snforem.workers.dev/api/dex/v1/health">API health</a></li>
+<li><a href="https://sobya-chain.snforem.workers.dev/api/dex/v1/markets">Live market snapshot</a></li>
+<li><a href="https://sobya-chain.snforem.workers.dev/api/dex/v1/docs">Machine-readable API specification</a></li>
+</ul><pre>curl https://sobya-chain.snforem.workers.dev/api/dex/v1/markets</pre></section>
+<footer class="foot">SOBYA DEX Market Data API · Version 1.0.0 · <a href="../info/">Market analytics</a></footer>
+</main></body></html>
