@@ -65,3 +65,32 @@ Before a purchase endpoint can be enabled, implementation and verification are s
 8. End-to-end tests on all payment rails and SOBYA payout.
 
 Do not set `SALE_ENABLED=true` or expose a payment address as an instruction to pay until every item above is complete and reviewed.
+
+## Public SOBYA DEX market-data API
+
+The same Worker exposes a separate, public, read-only market-data API. These routes do not use D1 and do not expose commerce, admin, signing, or payment functions.
+
+Base URL:
+
+`https://sobya-chain.snforem.workers.dev`
+
+Endpoints:
+
+- `GET /api/dex/v1/health` — API and chain connectivity status.
+- `GET /api/dex/v1/markets` — current factory markets, token metadata, reserves, reserve-ratio spot prices, and rolling 24-hour WSOBY/SUSD activity.
+- `GET /api/dex/v1/pairs/{pairAddress}` — market details for a pair registered in the factory.
+- `GET /api/dex/v1/docs` — machine-readable API specification.
+
+The market snapshot is read directly from SOBYA Mainnet using the public EVM JSON-RPC endpoint and the deployed SOBYA V2 Factory/Pair contracts. The 24-hour window is located using on-chain block timestamps. Volume is calculated from the SUSD-side amount in each WSOBY/SUSD `Swap` event, counted once per event, and is denominated in SUSD. It must not be labelled as independently verified USD volume. Prices are reserve ratios for the specific pool, not global prices.
+
+The API is GET-only and read-only, supports wildcard CORS for public market-data access, and returns HTTP 503 with `estimatedDataUsed: false` if the on-chain data cannot be retrieved. It does not invent or interpolate volume. Spot trading only; derivatives and open interest are not offered. Responses advertise a short cache window (15 seconds).
+
+Example:
+
+```sh
+curl https://sobya-chain.snforem.workers.dev/api/dex/v1/markets
+```
+
+The browser-facing documentation page is:
+
+`https://snforem-cpu.github.io/sobya-chain/dex/api/`
