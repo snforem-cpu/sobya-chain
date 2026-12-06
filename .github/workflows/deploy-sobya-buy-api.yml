@@ -45,3 +45,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify deployed DEX market-data endpoints
+        run: |
+          sleep 5
+          curl --fail --silent --show-error https://sobya-chain.snforem.workers.dev/api/dex/v1/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.status!=="online"||x.chainId!==357812033857)process.exit(1);console.log("DEX API health verified at block",x.blockNumber)})'
+          curl --fail --silent --show-error https://sobya-chain.snforem.workers.dev/api/dex/v1/markets | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.network?.chainId!==357812033857||x.summary?.volume24h?.complete!==true||!Array.isArray(x.pairs))process.exit(1);console.log("Live markets verified:",x.summary.activePairCount,"active pairs; 24h swaps:",x.summary.volume24h.trades)})'
