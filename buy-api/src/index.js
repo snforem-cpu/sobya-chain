@@ -375,7 +375,6 @@ export { wordAt, addressAt, decodeAbiString, decimalString, ratioString, buildDe
     }
     if (origin && origin !== allowed) return json({ error: "origin_not_allowed" }, 403, allowed);
 
-    const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
       return json({
         service: "sobya-buy-api",
