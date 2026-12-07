@@ -13,7 +13,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-11-26T08:41:27.904Z",
       "expiresAt": "2026-11-26T08:51:27.904Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -28,7 +28,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-11-26T08:44:01.801Z",
       "expiresAt": "2026-11-26T08:54:01.801Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -43,7 +43,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-11-28T17:23:05.583Z",
       "expiresAt": "2026-11-28T17:33:05.583Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -58,7 +58,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-12-04T15:11:21.309Z",
       "expiresAt": "2026-12-04T15:21:21.309Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -73,7 +73,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-12-04T15:11:39.539Z",
       "expiresAt": "2026-12-04T15:21:39.539Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -88,7 +88,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-12-05T05:04:48.488Z",
       "expiresAt": "2026-12-05T05:14:48.488Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -103,7 +103,7 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-12-05T06:07:09.037Z",
       "expiresAt": "2026-12-05T06:17:09.037Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     },
     {
@@ -118,12 +118,12 @@
       "exchangeFeeBps": 100,
       "createdAt": "2026-12-05T06:09:59.245Z",
       "expiresAt": "2026-12-05T06:19:59.245Z",
-      "status": "open",
+      "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     }
   ],
   "processedTransfers": [],
-  "lastUpdatedAt": "2026-12-05T08:02:13.314Z",
+  "lastUpdatedAt": "2026-12-07T16:55:48.789Z",
   "returnQuotes": [],
   "processedReturns": [],
   "lastScannedSobyBlock": 399313,
