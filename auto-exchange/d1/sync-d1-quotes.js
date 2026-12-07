@@ -18,7 +18,13 @@ async function gh(path, options = {}) {
 async function d1(path, options = {}) {
   const response = await fetch(apiBase + path, { ...options,
     headers: { authorization: "Bearer " + oidc, origin: "https://snforem-cpu.github.io", ...(options.body ? { "content-type": "application/json" } : {}) } });
-  const body = await response.json();
+  const raw = await response.text();
+  let body;
+  try { body = JSON.parse(raw); }
+  catch {
+    throw new Error("SOBYA D1 API returned non-JSON HTTP " + response.status +
+      " (" + (response.headers.get("content-type") || "unknown content type") + "): " + raw.slice(0, 240));
+  }
   if (!response.ok) throw new Error("SOBYA D1 API " + response.status + ": " + JSON.stringify(body));
   return body;
 }
