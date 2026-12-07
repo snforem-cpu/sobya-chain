@@ -1,7 +1,4 @@
-import { AUTO_EXCHANGE_POLICY } from "./config.js";
-
 const PRICE_SCALE = 10n ** 18n;
-const SOBY_SCALE = 10n ** 18n;
 
 export function parsePriceAtomic(value) {
   const s = String(value ?? "").trim();
@@ -18,43 +15,14 @@ export function formatPriceAtomic(value) {
 }
 
 /**
- * Applies the agreed inventory-relative price movement.
- * quantitySobyAtomic is the confirmed quantity sold (up) or returned (down).
- * The caller must invoke this only after a confirmed, successfully settled trade.
+ * Compatibility hook retained for the settlement workers.
+ * Confirmed trades update order status and balances only; the exchange rate
+ * remains fixed until an operator changes it through the manual price workflow.
  */
-export function calculateNextPrice({ currentPrice, quantitySobyAtomic, direction }) {
-  const price = typeof currentPrice === "bigint" ? currentPrice : parsePriceAtomic(currentPrice);
-  const quantity = BigInt(quantitySobyAtomic);
-  if (price <= 0n || quantity <= 0n) throw new TypeError("price and quantity must be positive");
-  if (direction !== "up" && direction !== "down") throw new TypeError('direction must be "up" or "down"');
-
-  const coefficient = BigInt(direction === "up"
-    ? AUTO_EXCHANGE_POLICY.upwardPriceCoefficient
-    : AUTO_EXCHANGE_POLICY.downwardPriceCoefficient);
-  const denominator = BigInt(AUTO_EXCHANGE_POLICY.priceImpactDenominator) *
-    BigInt(AUTO_EXCHANGE_POLICY.referenceInventorySoby) * SOBY_SCALE;
-  const adjustment = coefficient * quantity;
-  const numerator = direction === "up"
-    ? denominator + adjustment
-    : denominator - adjustment;
-  if (numerator <= 0n) throw new RangeError("inventory return would reduce price to zero or below");
-  return price * numerator / denominator;
-}
-
-export function applyConfirmedPriceChange({ ledger, quantitySobyAtomic, direction, settlementConfirmed }) {
-  if (!ledger || !Array.isArray(ledger.quotes)) throw new TypeError("ledger.quotes must be an array");
+export function applyConfirmedPriceChange({ ledger, settlementConfirmed }) {
+  if (!ledger || (!Array.isArray(ledger.quotes) && !Array.isArray(ledger.returnQuotes))) {
+    throw new TypeError("ledger quote collections are required");
+  }
   if (settlementConfirmed !== true) throw new Error("price can change only after confirmed settlement");
-  const currentPrice = ledger.currentPriceUsdtPerSoby;
-  if (currentPrice === undefined || currentPrice === null) throw new Error("ledger price snapshot is required for legacy settlement accounting");
-  const nextPriceAtomic = calculateNextPrice({ currentPrice, quantitySobyAtomic, direction });
-  return {
-    ...ledger,
-    currentPriceUsdtPerSoby: formatPriceAtomic(nextPriceAtomic),
-    lastPriceChange: {
-      direction,
-      quantitySobyAtomic: BigInt(quantitySobyAtomic).toString(),
-      previousPrice: String(currentPrice),
-      newPrice: formatPriceAtomic(nextPriceAtomic)
-    }
-  };
+  return ledger;
 }
