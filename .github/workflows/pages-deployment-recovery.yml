@@ -1,0 +1,58 @@
+name: Recover stuck GitHub Pages deployment
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect and cancel the stuck Pages deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pages_deployment_id = "91f89f3ff9d1e198d194982ffbb8428a8b6a1f04";
+
+            let before;
+            try {
+              before = await github.request(
+                "GET /repos/{owner}/{repo}/pages/deployments/{pages_deployment_id}",
+                { owner, repo, pages_deployment_id }
+              );
+              core.info("Pages deployment status before recovery: " + JSON.stringify(before.data));
+            } catch (error) {
+              core.setFailed("Could not read Pages deployment status: " + error.message);
+              return;
+            }
+
+            if (before.data.status !== "succeed" && before.data.status !== "deployment_cancelled" && before.data.status !== "deployment_failed") {
+              try {
+                await github.request(
+                  "POST /repos/{owner}/{repo}/pages/deployments/{pages_deployment_id}/cancel",
+                  { owner, repo, pages_deployment_id }
+                );
+                core.info("Requested cancellation of the stuck Pages deployment.");
+              } catch (error) {
+                core.warning("Pages deployment cancellation request returned: " + error.message);
+              }
+            } else {
+              core.info("Deployment is already terminal; no cancellation needed.");
+            }
+
+            try {
+              const after = await github.request(
+                "GET /repos/{owner}/{repo}/pages/deployments/{pages_deployment_id}",
+                { owner, repo, pages_deployment_id }
+              );
+              core.info("Pages deployment status after recovery: " + JSON.stringify(after.data));
+            } catch (error) {
+              core.warning("Could not re-read Pages deployment status: " + error.message);
+            }
