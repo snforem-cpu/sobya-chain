@@ -201,8 +201,14 @@ export default {
       const auth = request.headers.get("Authorization") || "";
       if (!(await verifyGitHubOidc(auth.startsWith("Bearer ") ? auth.slice(7) : "")))
         return response({error:"Unauthorized"},401,ORIGIN);
-      const result = await env.DB.prepare("SELECT * FROM exchange_quotes WHERE status IN ('open','paid','returned','refund_waiting_funds','payout_waiting_funds','settled','refunded','review') ORDER BY created_at").all();
-      return response({quotes:(result.results || []).map(quoteForLedger)},200,ORIGIN);
+      try {
+        const result = await env.DB.prepare("SELECT * FROM exchange_quotes WHERE status IN ('open','paid','returned','refund_waiting_funds','payout_waiting_funds','settled','refunded','review') ORDER BY created_at").all();
+        return response({quotes:(result.results || []).map(quoteForLedger)},200,ORIGIN);
+      } catch (error) {
+        const detail = String(error?.message || error);
+        console.error("D1 open-quotes query failed:", detail);
+        return response({error:"Could not read exchange quote state",detail},500,ORIGIN);
+      }
     }
     if (url.pathname === "/internal/sync-ledger" && request.method === "POST") {
       const auth = request.headers.get("Authorization") || "";
