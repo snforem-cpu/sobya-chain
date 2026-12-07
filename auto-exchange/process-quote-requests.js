@@ -1,4 +1,4 @@
-import { readLiveDexPrice } from "./dex-price.js";
+import { readManualPrice } from "./manual-price.js";
 import { readFile } from "node:fs/promises";
 import { createQuote, parseQuoteIssueBody, formatUsdtAtomic } from "./quote-ledger.js";
 import { AUTO_EXCHANGE_POLICY } from "./config.js";
@@ -71,7 +71,7 @@ function quoteComment(q) {
     "- **Exact USDT payment:** **" + formatUsdtAtomic(q.paymentAmountAtomic) + " USDT**",
     "- **Quoted SOBY amount (after 1% exchange fee, before network fee):** **" + formatSobyAtomic(q.payoutAmountAtomic) + " SOBY**",
     "- **SOBYA network fee:** deducted from the SOBY payout; the final net amount is recorded after confirmation.",
-    "- **DEX TWAP price:** " + q.quotedPrice + " SUSD/SOBY (SUSD is SOBYA’s dollar-denominated protocol unit; the quote uses the live pair TWAP).",
+    "- **Fixed Auto Exchange rate:** " + q.quotedPrice + " USDT/SOBY (manually configured by SOBYA; not updated automatically).",
     "- **Deposit network:** Ethereum Mainnet",
     "- **USDT contract:** \`" + q.tokenAddress + "\`",
     "- **Deposit address:** \`" + q.depositAddress + "\`",
@@ -88,7 +88,7 @@ let metadata = await getLedgerMetadata();
 let ledgerSha = metadata.sha;
 const pending = await listPendingIssues();
 const needsNewQuote = pending.some(issue => !ledger.quotes.some(q => q.requestIssueNumber === issue.number));
-const marketPrice = needsNewQuote ? await readLiveDexPrice() : null;
+const configuredPrice = needsNewQuote ? await readManualPrice() : null;
 let changed = false;
 const errors = [];
 
@@ -98,7 +98,7 @@ for (const issue of pending) {
     const fields = parseQuoteIssueBody(issue.body || "");
     const result = createQuote({
       ledger, issueNumber: issue.number, sender: fields.sender,
-      requestedAmount: fields.requestedAmount, priceUsdtPerSoby: marketPrice.price, now: new Date()
+      requestedAmount: fields.requestedAmount, priceUsdtPerSoby: configuredPrice, now: new Date()
     });
     ledger = result.ledger;
     changed = true;
