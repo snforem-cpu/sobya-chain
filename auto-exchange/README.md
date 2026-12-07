@@ -11,26 +11,15 @@ Independent project under `auto-exchange/`. It does not modify `buy/`, `dex/`, e
 - The same EVM address is used on both chains; balances and transactions are separate.
 
 ## Recorded commercial policy
-- Opening price: 0.005 USDT per SOBY.
-- Reference inventory: 1,000,000 SOBY (not a claim about current wallet balance).
+- Current manually configured rate: **0.099967485680581341 USDT per SOBY**.
+- The rate was set from the SOBYA DEX WSOBY/SUSD pool reference supplied by the project operator on 2026-12-07. It is a manually selected reference, not an automatically refreshed market feed.
 - Exchange fee: 1% (100 bps), separate from network fees.
-- Network fees are charged to the customer by deducting the estimated network cost from the outgoing asset: SOBYA gas from the SOBY payout, and Ethereum gas converted to USDT using the fresh Chainlink ETH/USD mainnet feed from the USDT refund. The refund path fails closed if the feed is invalid or older than one hour.
-- Directional coefficients: 100 upward / 25 downward (4:1).
-- Coefficients are basis points (BPS), scaled by trade quantity relative to the 1,000,000 SOBY reference inventory.
-- Quote validity: 10 minutes.
-- No fixed maximum price; time alone does not move price.
-- A price change is permitted only after the corresponding trade/stock return is confirmed and settled.
+- Quote validity: 10 minutes. Every issued quote stores its own exact rate and payout amount for the full validity period.
+- The rate is stored in the Auto Exchange D1 database. It does not read DEX reserves, a market oracle, TWAP, or any external SOBY price source.
+- Confirmed buys, confirmed returns, elapsed time, and inventory changes do not alter the rate. Only the authenticated manual-price workflow can change it.
+- The manual-price workflow is available through GitHub Actions → **Set SOBYA Auto Exchange Price**. It accepts a positive decimal with up to 18 places and updates the D1 price state.
+- Ethereum gas conversion for USDT refunds may still use the Chainlink ETH/USD feed solely to calculate network costs; that feed is not used to determine the SOBY exchange rate.
 
-## Dynamic price formula
-
-Let P be the current price in USDT/SOBY and Q the confirmed quantity in SOBY:
-
-- After a confirmed SOBY sale: `Pnew = Pold × (1 + 100/10000 × Q/1,000,000)`.
-- After a confirmed SOBY stock return: `Pnew = Pold × (1 - 25/10000 × Q/1,000,000)`.
-
-All calculations use integer fixed-point arithmetic (18 decimal places), not JavaScript floating-point math. The upward coefficient is four times the downward coefficient. Example for 10,000 SOBY: sale increases price by 0.01%; stock return decreases it by 0.0025%. Price never changes merely because time passes.
-
-The pure price engine is in `pricing.js`. New quotes read `ledger.currentPriceUsdtPerSoby`, falling back to the opening price until a confirmed price update is recorded. Existing quotes retain their original `quotedPrice` and payout amount for their full ten-minute validity.
 
 ## Durable quote requests and unique payment amounts
 - Customers submit a GitHub Issue using `.github/ISSUE_TEMPLATE/auto-exchange-quote.yml`.
