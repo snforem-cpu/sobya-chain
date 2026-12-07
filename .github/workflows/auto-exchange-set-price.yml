@@ -61,7 +61,7 @@ jobs:
               owner, repo, path: "auto-exchange/ledger.json", branch: "main",
               sha: ledgerFile.data.sha,
               message: "Record manually configured SOBYA Auto Exchange rate",
-              content: Buffer.from(JSON.stringify(ledger, null, 2) + "\\n").toString("base64")
+              content: Buffer.from(JSON.stringify(ledger, null, 2) + "\n").toString("base64")
             });
             core.notice("SOBYA Auto Exchange fixed rate updated to " + result.price + " USDT per SOBY.");
             core.setOutput("price", result.price);
