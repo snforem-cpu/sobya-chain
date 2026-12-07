@@ -17,7 +17,7 @@ Independent project under `auto-exchange/`. It does not modify `buy/`, `dex/`, e
 - Quote validity: 10 minutes. Every issued quote stores its own exact rate and payout amount for the full validity period.
 - The rate is stored in the Auto Exchange D1 database. It does not read DEX reserves, a market oracle, TWAP, or any external SOBY price source.
 - Confirmed buys, confirmed returns, elapsed time, and inventory changes do not alter the rate. Only the authenticated manual-price workflow can change it.
-- The manual-price workflow is available through GitHub Actions → **Set SOBYA Auto Exchange Price**. It accepts a positive decimal with up to 18 places and updates the D1 price state.
+- The manual-price workflow is available through GitHub Actions → **Set SOBYA Auto Exchange Price**. It accepts a positive decimal with up to 18 places, updates the D1 price state, and mirrors the selected rate into `ledger.json` for audit.
 - Ethereum gas conversion for USDT refunds may still use the Chainlink ETH/USD feed solely to calculate network costs; that feed is not used to determine the SOBY exchange rate.
 
 
