@@ -9,7 +9,7 @@ function fixture({ failFirstBroadcast = false } = {}) {
   const quote = { orderId: "return-1", sender: wallet, status: "returned",
     returnTxHash: hash, returnBlockNumber: 100, paymentAmountAtomic: "2000000000000000000",
     payoutAmountAtomic: "9900000" };
-  const ledger = { returnQuotes: [quote], currentPriceUsdtPerSoby: "0.005" };
+  const ledger = { returnQuotes: [quote], currentPriceUsdtPerSoby: "0.099967485680581341" };
   let saves = 0;
   let broadcasts = 0;
   const saveLedger = async () => "sha-" + (++saves);
@@ -50,17 +50,16 @@ function fixture({ failFirstBroadcast = false } = {}) {
       } })
     }
   };
-  const applyConfirmedPriceChange = ({ ledger: l, direction, settlementConfirmed }) => {
-    assert.equal(direction, "down");
+  const applyConfirmedPriceChange = ({ ledger: l, settlementConfirmed }) => {
     assert.equal(settlementConfirmed, true);
-    return { ...l, currentPriceUsdtPerSoby: "0.00499" };
+    return l;
   };
   const getEthUsdPrice = async () => "200000000000";
   return { quote, ledger, saveLedger, ethereum, usdt, signer, applyConfirmedPriceChange,
     getEthUsdPrice, get broadcasts() { return broadcasts; } };
 }
 
-test("refund persists deterministic signed intent, verifies Transfer event, confirms, and reprices", async () => {
+test("refund persists deterministic signed intent and settles without changing the manual price", async () => {
   const f = fixture();
   const result = await executeReturnRefund({ ...f, ledgerSha: "start",
     refundRecipient: wallet, amount: 9900000n, ethereumConfirmations: 12 });
@@ -69,7 +68,7 @@ test("refund persists deterministic signed intent, verifies Transfer event, conf
   assert.equal(result.ledger.returnQuotes[0].refundNonce, 4);
   assert.match(result.ledger.returnQuotes[0].refundTxHash, /^0x[0-9a-f]{64}$/);
   assert.equal(result.ledger.returnQuotes[0].refundTransaction.chainId, 1);
-  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.00499");
+  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.099967485680581341");
   assert.equal(result.ledger.returnQuotes[0].actualRefundAmountAtomic, "9899999");
   assert.equal(result.ledger.returnQuotes[0].estimatedNetworkFeeUsdtAtomic, "1");
   assert.equal(f.broadcasts, 1);
@@ -112,17 +111,16 @@ test("successful receipt without exact USDT Transfer event is held for review", 
   assert.equal(result.review, true);
   assert.equal(result.completed, false);
   assert.equal(result.ledger.returnQuotes[0].status, "review");
-  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.005");
+  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.099967485680581341");
 });
 
-test("return too large to preserve a positive price is rejected before refund", async () => {
+test("large return amounts do not trigger an automatic price-limit rejection", async () => {
   const f = fixture();
   f.quote.paymentAmountAtomic = (500_000_000n * 10n ** 18n).toString();
-  await assert.rejects(
-    executeReturnRefund({ ...f, ledgerSha: "start", refundRecipient: wallet,
-      amount: 9900000n, ethereumConfirmations: 12 }),
-    /reduce price to zero or below/
-  );
+  const result = await executeReturnRefund({ ...f, ledgerSha: "start", refundRecipient: wallet,
+    amount: 9900000n, ethereumConfirmations: 12 });
+  assert.equal(result.completed, true);
+  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.099967485680581341");
 });
 
 test("an old prepared refund without a deterministic transaction intent is not retried", async () => {
