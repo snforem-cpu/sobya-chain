@@ -1,3 +1,4 @@
+import { statusRank } from "./status-rank.js";
 const ORIGIN = "https://snforem-cpu.github.io";
 const INVENTORY = "0xebdb899fFE84a89e1d576964b640491c135651AD".toLowerCase();
 const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7".toLowerCase();
@@ -203,7 +204,7 @@ export default {
       if (!(await verifyGitHubOidc(auth.startsWith("Bearer ") ? auth.slice(7) : "")))
         return response({error:"Unauthorized"},401,ORIGIN);
       try {
-        const result = await env.DB.prepare("SELECT * FROM exchange_quotes WHERE status IN ('open','paid','returned','refund_waiting_funds','payout_waiting_funds','settled','refunded','review') ORDER BY created_at").all();
+        const result = await env.DB.prepare("SELECT * FROM exchange_quotes WHERE status IN ('open','paid','returned','refund_waiting_funds','payout_waiting_funds','payout_prepared','payout_broadcast','refund_prepared','refund_broadcast','settled','refunded','expired','review') ORDER BY created_at").all();
         return response({quotes:(result.results || []).map(quoteForLedger)},200,ORIGIN);
       } catch (error) {
         const detail = String(error?.message || error);
@@ -223,10 +224,11 @@ export default {
       for (const q of [...updates.map(q => ({...q,direction:"buy"})), ...returns.map(q => ({...q,direction:"return"}))]) {
         if (typeof q.orderId !== "string" || !["buy","return"].includes(q.direction) ||
             !allowedStatuses.has(q.status)) continue;
-        statements.push(env.DB.prepare("UPDATE exchange_quotes SET status=?1,payment_tx_hash=?2,settlement_tx_hash=?3,last_error=?4,updated_at=?5 WHERE order_id=?6 AND direction=?7")
+        const currentStatusRank = "CASE status WHEN 'open' THEN 0 WHEN 'expired' THEN 1 WHEN 'paid' THEN 2 WHEN 'returned' THEN 2 WHEN 'payout_waiting_funds' THEN 3 WHEN 'refund_waiting_funds' THEN 3 WHEN 'payout_prepared' THEN 4 WHEN 'refund_prepared' THEN 4 WHEN 'review' THEN 4.5 WHEN 'payout_broadcast' THEN 5 WHEN 'refund_broadcast' THEN 5 WHEN 'settled' THEN 7 WHEN 'refunded' THEN 7 ELSE -1 END";
+        statements.push(env.DB.prepare("UPDATE exchange_quotes SET status=CASE WHEN ?8 >= " + currentStatusRank + " THEN ?1 ELSE status END,payment_tx_hash=COALESCE(?2,payment_tx_hash),settlement_tx_hash=COALESCE(?3,settlement_tx_hash),last_error=COALESCE(?4,last_error),updated_at=?5 WHERE order_id=?6 AND direction=?7")
           .bind(q.status, q.depositTxHash || q.returnTxHash || null, q.payoutTxHash || q.refundTxHash || null,
             q.payoutReviewReason || q.refundWaitReason || q.payoutWaitReason || null,
-            new Date().toISOString(), q.orderId, q.direction));
+            new Date().toISOString(), q.orderId, q.direction, statusRank(q.status)));
       }
       if (statements.length) await env.DB.batch(statements);
       return response({updated:statements.length},200,ORIGIN);
