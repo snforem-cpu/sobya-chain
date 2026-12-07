@@ -11,26 +11,15 @@ Independent project under `auto-exchange/`. It does not modify `buy/`, `dex/`, e
 - The same EVM address is used on both chains; balances and transactions are separate.
 
 ## Recorded commercial policy
-- Opening price: 0.005 USDT per SOBY.
-- Reference inventory: 1,000,000 SOBY (not a claim about current wallet balance).
+- Current manually configured rate: **0.099967485680581341 USDT per SOBY**.
+- The rate was set from the SOBYA DEX WSOBY/SUSD pool reference supplied by the project operator on 2026-12-07. It is a manually selected reference, not an automatically refreshed market feed.
 - Exchange fee: 1% (100 bps), separate from network fees.
-- Network fees are charged to the customer by deducting the estimated network cost from the outgoing asset: SOBYA gas from the SOBY payout, and Ethereum gas converted to USDT using the fresh Chainlink ETH/USD mainnet feed from the USDT refund. The refund path fails closed if the feed is invalid or older than one hour.
-- Directional coefficients: 100 upward / 25 downward (4:1).
-- Coefficients are basis points (BPS), scaled by trade quantity relative to the 1,000,000 SOBY reference inventory.
-- Quote validity: 10 minutes.
-- No fixed maximum price; time alone does not move price.
-- A price change is permitted only after the corresponding trade/stock return is confirmed and settled.
+- Quote validity: 10 minutes. Every issued quote stores its own exact rate and payout amount for the full validity period.
+- The rate is stored in the Auto Exchange D1 database. It does not read DEX reserves, a market oracle, TWAP, or any external SOBY price source.
+- Confirmed buys, confirmed returns, elapsed time, and inventory changes do not alter the rate. Only the authenticated manual-price workflow can change it.
+- The manual-price workflow is available through GitHub Actions → **Set SOBYA Auto Exchange Price**. It accepts a positive decimal with up to 18 places and updates the D1 price state.
+- Ethereum gas conversion for USDT refunds may still use the Chainlink ETH/USD feed solely to calculate network costs; that feed is not used to determine the SOBY exchange rate.
 
-## Dynamic price formula
-
-Let P be the current price in USDT/SOBY and Q the confirmed quantity in SOBY:
-
-- After a confirmed SOBY sale: `Pnew = Pold × (1 + 100/10000 × Q/1,000,000)`.
-- After a confirmed SOBY stock return: `Pnew = Pold × (1 - 25/10000 × Q/1,000,000)`.
-
-All calculations use integer fixed-point arithmetic (18 decimal places), not JavaScript floating-point math. The upward coefficient is four times the downward coefficient. Example for 10,000 SOBY: sale increases price by 0.01%; stock return decreases it by 0.0025%. Price never changes merely because time passes.
-
-The pure price engine is in `pricing.js`. New quotes read `ledger.currentPriceUsdtPerSoby`, falling back to the opening price until a confirmed price update is recorded. Existing quotes retain their original `quotedPrice` and payout amount for their full ten-minute validity.
 
 ## Durable quote requests and unique payment amounts
 - Customers submit a GitHub Issue using `.github/ISSUE_TEMPLATE/auto-exchange-quote.yml`.
@@ -53,7 +42,7 @@ The issue queue and committed JSON ledger are durable GitHub records. This is no
 - The return quote reserves a unique exact SOBY atomic amount, fixes the refund price for ten minutes, and calculates the USDT refund after the same 1% fee.
 - The return worker scans confirmed native SOBY transfers to the inventory wallet on SOBYA EVM, matching exact sender, recipient, amount, chain, quote window, and transaction replay key.
 - After two SOBYA confirmations, the worker estimates Ethereum gas, reads a fresh Chainlink ETH/USD mainnet price, converts the buffered gas cost into USDT atomic units, and deducts that network fee from the gross refund. It checks USDT inventory for the net amount and the separate ETH gas reserve, then reserves the Ethereum nonce in the GitHub ledger and sends the net USDT refund. If inventory or ETH gas is insufficient, the order remains in a retryable funding-wait state and resumes automatically on a later run after funds arrive; it does not reserve a nonce while waiting.
-- It marks the return settled and applies the 25-bps downward price movement only after 12 Ethereum confirmations and an exact USDT `Transfer` event from the inventory wallet to the customer's quoted address.
+- It marks the return settled only after 12 Ethereum confirmations and an exact USDT `Transfer` event from the inventory wallet to the customer's quoted address; it does not change the manual rate.
 - The return quote and refund workflows use GitHub Issues, GitHub Actions, and the same committed JSON ledger; they do not require a separate server.
 
 ## Operational activation state
@@ -63,7 +52,7 @@ The issue queue and committed JSON ledger are durable GitHub records. This is no
 - At the preflight, the inventory wallet held 1,000,000 native SOBY, 0 USDT, and 0 ETH. The zero Ethereum balances do not block receiving USDT for initial purchases or sending native SOBY on SOBYA; they do block the reverse USDT refund route.
 - Customers must request a fresh quote and send only the exact USDT amount to the quoted Ethereum address before the 10-minute expiry. Never send USDT without a valid quote. The payout worker requires 12 Ethereum confirmations, exact token/sender/recipient/amount matching, and replay protection.
 - SOBY payouts wait for 2 SOBYA confirmations. Before broadcast, the worker estimates gas, deducts the buffered SOBYA network-fee budget from the gross quoted SOBY payout, and requires the gross amount in the inventory wallet. The customer receives the net SOBY amount. A zero gas price is accepted for SOBYA because its RPC reports zero; negative fee values remain rejected.
-- A successful confirmed SOBY payout records the receipt and applies the upward price movement once to the persisted ledger.
+- A successful confirmed SOBY payout records the receipt; it does not change the manually configured rate.
 - The return worker uses the same shared activation gates and signing key as the SOBY payout worker. Insufficient USDT or Ethereum gas is handled by the retryable funding-wait state before nonce reservation; no refund is falsely marked complete.
 - If execution stops after a payout/refund nonce is durably reserved or a transaction is broadcast, the order is held for manual reconciliation and is not blindly resent. Insufficient balances before nonce reservation are recorded as retryable funding-wait states.
 - The private key is not placed in frontend files, Git history, or workflow output. The read-only preflight reports only whether its derived address matches; it never prints the key.

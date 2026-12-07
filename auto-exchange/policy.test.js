@@ -1,24 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AUTO_EXCHANGE_POLICY, getDirectionalPriceCoefficient } from "./config.js";
+import { AUTO_EXCHANGE_POLICY } from "./config.js";
 
 test("exchange fee and quote validity remain configured independently of the market price", () => {
-  assert.equal(AUTO_EXCHANGE_POLICY.referenceInventorySoby, 1_000_000);
   assert.equal(AUTO_EXCHANGE_POLICY.exchangeFeeBps, 100);
   assert.equal(AUTO_EXCHANGE_POLICY.quoteValiditySeconds, 600);
 });
 
-test("upward and downward coefficients are 100 and 25 with 4:1 asymmetry", () => {
-  assert.equal(getDirectionalPriceCoefficient("up"), 100);
-  assert.equal(getDirectionalPriceCoefficient("down"), 25);
-  assert.equal(getDirectionalPriceCoefficient("up") / getDirectionalPriceCoefficient("down"), 4);
-  assert.equal(AUTO_EXCHANGE_POLICY.priceImpactDenominator, 10_000);
-});
-
-test("price has no configured ceiling and does not move with time alone", () => {
-  assert.equal(AUTO_EXCHANGE_POLICY.maxPrice, null);
-  assert.equal(AUTO_EXCHANGE_POLICY.timeOnlyPriceChanges, false);
-  assert.equal(AUTO_EXCHANGE_POLICY.priceChangesRequireConfirmedTrades, true);
+test("exchange price is manually fixed and never changes automatically", () => {
+  assert.equal(AUTO_EXCHANGE_POLICY.pricingMode, "manual-fixed");
 });
 
 test("the same inventory EVM address is configured for Ethereum and SOBYA", () => {

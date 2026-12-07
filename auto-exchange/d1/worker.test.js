@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "./worker.js";
 
-function database({ price = "0.005", includeState = true } = {}) {
+function database({ price = "0.099967485680581341", includeState = true, order = null } = {}) {
   const rows = [];
   return {
     rows,
@@ -11,7 +11,8 @@ function database({ price = "0.005", includeState = true } = {}) {
       const statement = {
         bind(...values) { args = values; return statement; },
         async first() {
-          if (sql.includes("exchange_state")) return includeState ? { current_price_usdt_per_soby: price } : null;
+          if (sql.includes("exchange_state")) return includeState ? { current_price_usdt_per_soby: price, updated_at: "2026-12-07T00:00:00.000Z" } : null;
+          if (sql.includes("exchange_quotes WHERE order_id")) return order;
           if (sql.includes("COUNT(*)")) return { total: 0 };
           return null;
         },
@@ -39,15 +40,16 @@ test("health endpoint returns online without exposing internals", async () => {
   assert.deepEqual(await response.json(), { service: "SOBYA Auto Exchange API", status: "ok" });
 });
 
-test("price endpoint reads the configured exchange price from D1 state", async () => {
-  const response = await call("/v1/price", { env: { DB: database({ price: "0.0075" }) } });
+test("price endpoint returns the manually configured fixed rate and metadata", async () => {
+  const response = await call("/v1/price", { env: { DB: database() } });
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.price, "0.0075");
+  assert.equal(body.price, "0.099967485680581341");
+  assert.equal(body.pricingMode, "manual");
+  assert.equal(body.updatedAt, "2026-12-07T00:00:00.000Z");
   assert.equal(body.feeBps, 100);
   assert.equal(body.quoteValiditySeconds, 600);
   assert.equal("priceSource" in body, false);
-  assert.equal("quoteUnit" in body, false);
   assert.equal("twapSeconds" in body, false);
 });
 
@@ -107,6 +109,39 @@ test("accepts fractional USDT buy amounts and SOBY return amounts", async () => 
   const returned = await returnResponse.json();
   assert.equal(returned.paymentAmount, "0.500000000000000001");
   assert.equal(returned.paymentAmountAtomic, "500000000000000001");
+});
+
+test("price endpoint fails closed when the manual price state is missing", async () => {
+  const response = await call("/v1/price", { env: { DB: database({ includeState: false }) } });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Manual exchange price is not configured/);
+});
+
+test("public order endpoint returns only safe status fields", async () => {
+  const order = {
+    order_id: "SOBYA-0123456789ABCDEF0123456789ABCDEF",
+    direction: "buy", status: "settled",
+    expires_at: "2026-12-07T00:10:00.000Z",
+    updated_at: "2026-12-07T00:05:00.000Z"
+  };
+  const response = await call("/v1/order/" + order.order_id, { env: { DB: database({ order }) } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    orderId: order.order_id, direction: "buy", status: "settled",
+    expiresAt: order.expires_at, updatedAt: order.updated_at
+  });
+});
+
+test("public order endpoint returns 404 for an unknown order", async () => {
+  const response = await call("/v1/order/SOBYA-0123456789ABCDEF0123456789ABCDEF");
+  assert.equal(response.status, 404);
+});
+
+test("manual price update endpoint rejects requests without GitHub OIDC", async () => {
+  const response = await call("/internal/set-price", {
+    method: "POST", body: { price: "0.1" }
+  });
+  assert.equal(response.status, 401);
 });
 
 test("quote creation fails when the D1 exchange price state is not initialized", async () => {

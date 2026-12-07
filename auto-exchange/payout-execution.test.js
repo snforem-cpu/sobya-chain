@@ -11,7 +11,7 @@ function fixture(overrides = {}) {
     chainId: 1, paymentAmountAtomic: "1000000", payoutAmountAtomic: "100000",
     createdAt: "2026-11-25T10:00:00.000Z", expiresAt: "2026-11-25T10:10:00.000Z"
   };
-  const ledger = { quotes: [quote], priceState: { marker: "unchanged" } };
+  const ledger = { quotes: [quote], currentPriceUsdtPerSoby: "0.099967485680581341" };
   const saves = [];
   const sobya = {
     estimateGas: async () => 21_000n,
@@ -41,10 +41,9 @@ function fixture(overrides = {}) {
       saves.push({ snapshot: structuredClone(nextLedger), message });
       return "sha-" + saves.length;
     },
-    applyConfirmedPriceChange: ({ ledger: current, quantitySobyAtomic, settlementConfirmed }) => {
-      assert.ok(["49600", "100000"].includes(quantitySobyAtomic));
+    applyConfirmedPriceChange: ({ ledger: current, settlementConfirmed }) => {
       assert.equal(settlementConfirmed, true);
-      return { ...current, priceState: { marker: "changed-after-confirmation" } };
+      return current;
     },
     ...overrides
   };
@@ -88,7 +87,7 @@ test("executes and persists prepared, broadcast, and confirmed settlement lifecy
   assert.equal(result.ledger.quotes[0].payoutFeePaidAtomic, "42000");
   assert.equal(result.ledger.quotes[0].payoutNetAmountAtomic, "49600");
   assert.equal(result.ledger.quotes[0].payoutNetworkFeeBudgetAtomic, "50400");
-  assert.equal(result.ledger.priceState.marker, "changed-after-confirmation");
+  assert.equal(result.ledger.currentPriceUsdtPerSoby, "0.099967485680581341");
   assert.deepEqual(saves.map(x => x.snapshot.quotes[0].status),
     ["payout_prepared", "payout_broadcast", "settled"]);
 });

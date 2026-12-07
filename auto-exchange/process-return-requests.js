@@ -1,4 +1,4 @@
-import { readLiveDexPrice } from "./dex-price.js";
+import { readManualPrice } from "./manual-price.js";
 import { readFile } from "node:fs/promises";
 import { createReturnQuote, parseReturnIssueBody, formatSobyAtomic, formatUsdtAtomic } from "./return-ledger.js";
 import { AUTO_EXCHANGE_POLICY } from "./config.js";
@@ -49,7 +49,7 @@ function quoteComment(q) {
     "- **Exact SOBY return:** **" + formatSobyAtomic(q.paymentAmountAtomic) + " SOBY**",
     "- **Quoted USDT refund (after 1% exchange fee, before network fee):** **" + formatUsdtAtomic(q.payoutAmountAtomic) + " USDT**",
     "- **Ethereum network fee:** deducted from this refund using a fresh Chainlink ETH/USD price; the final net USDT is recorded after confirmation.",
-    "- **DEX TWAP price:** " + q.quotedPrice + " SUSD/SOBY (SUSD is SOBYA’s dollar-denominated protocol unit; the quote uses the live pair TWAP).",
+    "- **Fixed Auto Exchange rate:** " + q.quotedPrice + " USDT/SOBY (manually configured by SOBYA; not updated automatically).",
     "- **Return network:** SOBYA EVM",
     "- **Return address:** \`" + q.depositAddress + "\`",
     "- **Valid until:** " + q.expiresAt, "",
@@ -62,7 +62,7 @@ let metadata = await request("/contents/auto-exchange/ledger.json?ref=main");
 let ledgerSha = metadata.sha;
 const pending = await listPendingIssues();
 const needsNewQuote = pending.some(issue => !ledger.returnQuotes.some(q => q.requestIssueNumber === issue.number));
-const marketPrice = needsNewQuote ? await readLiveDexPrice() : null;
+const configuredPrice = needsNewQuote ? await readManualPrice() : null;
 let changed = false;
 const errors = [];
 for (const issue of pending) {
@@ -70,7 +70,7 @@ for (const issue of pending) {
   try {
     const fields = parseReturnIssueBody(issue.body || "");
     const result = createReturnQuote({ ledger, issueNumber: issue.number,
-      sender: fields.sender, requestedAmount: fields.requestedAmount, priceUsdtPerSoby: marketPrice.price, now: new Date() });
+      sender: fields.sender, requestedAmount: fields.requestedAmount, priceUsdtPerSoby: configuredPrice, now: new Date() });
     ledger.returnQuotes = result.ledger.returnQuotes;
     changed = true;
   } catch (error) { errors.push({ issueNumber: issue.number, message: String(error.message || error) }); }
