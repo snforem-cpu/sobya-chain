@@ -56,6 +56,36 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy
+      - name: Smoke-test deployed fixed-price API
+        if: steps.credentials.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          API_URL: https://sobya-buy-api.snforem.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.API_URL;
+          const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+          let lastError = null;
+          for (let attempt = 1; attempt <= 12; attempt++) {
+            try {
+              const healthResponse = await fetch(base + "/health", { cache: "no-store" });
+              const health = await healthResponse.json();
+              if (!healthResponse.ok || health.status !== "ok") throw new Error("Health endpoint did not return status=ok");
+              const priceResponse = await fetch(base + "/v1/price", { cache: "no-store" });
+              const price = await priceResponse.json();
+              if (!priceResponse.ok || price.pricingMode !== "manual" ||
+                  typeof price.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(price.price) ||
+                  /^0(?:\\.0*)?$/.test(price.price)) {
+                throw new Error("Fixed-price endpoint returned an invalid response: " + JSON.stringify(price));
+              }
+              console.log("Auto Exchange API is healthy; manual fixed rate: " + price.price + " USDT/SOBY");
+              process.exit(0);
+            } catch (error) {
+              lastError = error;
+              await delay(2000);
+            }
+          }
+          throw new Error("Auto Exchange API smoke test failed: " + String(lastError));
+          NODE
       - name: Configure private D1 sync token
         if: steps.credentials.outputs.available == 'true' && steps.credentials.outputs.sync_token == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: auto-exchange
