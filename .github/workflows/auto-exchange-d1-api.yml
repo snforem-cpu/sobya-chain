@@ -73,8 +73,8 @@ jobs:
               const priceResponse = await fetch(base + "/v1/price", { cache: "no-store" });
               const price = await priceResponse.json();
               if (!priceResponse.ok || price.pricingMode !== "manual" ||
-                  typeof price.price !== "string" || !/^\\d+(?:\\.\\d{1,18})?$/.test(price.price) ||
-                  /^0(?:\\.0*)?$/.test(price.price)) {
+                  typeof price.price !== "string" || !/^\d+(?:\.\d{1,18})?$/.test(price.price) ||
+                  /^0(?:\.0*)?$/.test(price.price)) {
                 throw new Error("Fixed-price endpoint returned an invalid response: " + JSON.stringify(price));
               }
               console.log("Auto Exchange API is healthy; manual fixed rate: " + price.price + " USDT/SOBY");
