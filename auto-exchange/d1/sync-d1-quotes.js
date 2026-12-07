@@ -6,6 +6,15 @@ const repository = process.env.GH_REPOSITORY;
 const token = process.env.GH_TOKEN;
 if (!oidc || !repository || !token) throw new Error("GitHub OIDC token, repository, and GitHub token are required");
 const api = "https://api.github.com/repos/" + repository;
+try {
+  const claims = JSON.parse(Buffer.from(oidc.split(".")[1], "base64url").toString("utf8"));
+  console.log("D1 bridge OIDC identity:", JSON.stringify({
+    issuer: claims.iss, audience: claims.aud, repository: claims.repository,
+    ref: claims.ref, workflow: claims.workflow_ref
+  }));
+} catch {
+  throw new Error("GitHub OIDC identity token is malformed");
+}
 const ghHeaders = { accept: "application/vnd.github+json", authorization: "Bearer " + token,
   "x-github-api-version": "2022-11-28" };
 async function gh(path, options = {}) {
