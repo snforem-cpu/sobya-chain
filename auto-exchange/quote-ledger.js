@@ -41,7 +41,7 @@ export function createQuote({ ledger, issueNumber, sender, requestedAmount, pric
   if (!/^0x[0-9a-fA-F]{40}$/.test(sender)) throw new TypeError("invalid EVM sender address");
   const existing = ledger.quotes.find(q => q.requestIssueNumber === issueNumber);
   if (existing) return { ledger, existing };
-  if (priceUsdtPerSoby === undefined || priceUsdtPerSoby === null) throw new TypeError("live SOBYA DEX TWAP price is required");
+  if (priceUsdtPerSoby === undefined || priceUsdtPerSoby === null) throw new TypeError("manually configured Auto Exchange price is required");
   const quotedPrice = String(priceUsdtPerSoby);
   parsePriceAtomic(quotedPrice);
   const requestedAmountAtomic = parseUsdtAtomic(requestedAmount);
@@ -61,8 +61,8 @@ export function createQuote({ ledger, issueNumber, sender, requestedAmount, pric
     uniqueMarkerAtomic: allocated.markerAtomic,
     payoutAmountAtomic: calculateOpeningQuote(allocated.paymentAmountAtomic, quotedPrice).toString(),
     quotedPrice,
-    priceSource: "SOBYA DEX TWAP",
-    quoteUnit: "SUSD",
+    priceSource: "Manually configured fixed rate",
+    quoteUnit: "USDT",
     exchangeFeeBps: AUTO_EXCHANGE_POLICY.exchangeFeeBps,
     createdAt: created.toISOString(),
     expiresAt: expires.toISOString(),
