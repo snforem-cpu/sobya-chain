@@ -43,10 +43,11 @@
     <h1>Exchange with SOBYA</h1>
     <p class="subtitle">Connect your wallet. Choose an amount. Confirm the transfer securely in MetaMask.</p>
     <div class="ratebar" aria-label="Exchange terms">
-      <div class="rate"><span>Current rate</span><strong id="rate">Loading…</strong></div>
+      <div class="rate"><span>Fixed rate</span><strong id="rate">Loading…</strong></div>
       <div class="rate"><span>Exchange fee</span><strong>1%</strong></div>
       <div class="rate"><span>Quote validity</span><strong>10 minutes</strong></div>
     </div>
+    <p class="subtitle">The SOBY rate is set manually by SOBYA and does not automatically follow DEX prices.</p>
   </section>
 
   <section class="walletbar">
@@ -59,7 +60,7 @@
       <div class="pair">USDT <span aria-hidden="true">→</span> SOBY</div>
       <h2>Buy SOBY</h2>
       <p>Pay USDT on Ethereum and receive SOBY in your connected wallet.</p>
-      <label class="field"><span>Amount of USDT</span><input id="buyAmount" type="number" min="0.000001" step="0.000001" placeholder="e.g. 10"></label>
+      <label class="field"><span>Amount of USDT</span><input id="buyAmount" type="text" inputmode="decimal" autocomplete="off" maxlength="80" placeholder="e.g. 10"></label>
       <button class="btn" id="buyQuote" type="button">Get buy quote</button>
       <div class="quote" id="buyQuoteBox" aria-live="polite"></div>
     </article>
@@ -67,7 +68,7 @@
       <div class="pair">SOBY <span aria-hidden="true">→</span> USDT</div>
       <h2>Return SOBY</h2>
       <p>Return SOBY on SOBYA Mainnet and receive USDT on Ethereum.</p>
-      <label class="field"><span>Amount of SOBY</span><input id="returnAmount" type="number" min="0.000000000000000001" step="any" placeholder="e.g. 100"></label>
+      <label class="field"><span>Amount of SOBY</span><input id="returnAmount" type="text" inputmode="decimal" autocomplete="off" maxlength="80" placeholder="e.g. 100"></label>
       <button class="btn" id="returnQuote" type="button">Get return quote</button>
       <div class="quote" id="returnQuoteBox" aria-live="polite"></div>
     </article>
@@ -225,24 +226,16 @@
     return Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:max||6}):String(value);
   }
   async function loadPrice(){
-    const cacheKey='sobya-auto-exchange-last-confirmed-price';
     const validPrice=value=>typeof value==='string'&&/^\d+(?:\.\d{1,18})?$/.test(value)&&Number.isFinite(Number(value))&&Number(value)>0;
-    let lastConfirmedPrice=null;
-    try{
-      const cached=localStorage.getItem(cacheKey);
-      if(validPrice(cached)) lastConfirmedPrice=cached;
-    }catch(error){console.warn('Could not read cached exchange price:',error);}
-    $('rate').textContent=lastConfirmedPrice ? lastConfirmedPrice+' USDT / SOBY' : 'Last confirmed price unavailable';
+    $('rate').textContent='Loading fixed rate…';
     try{
       const data=await apiRequest('/v1/price');
-      if(data&&validPrice(data.price)){
-        $('rate').textContent=data.price+' USDT / SOBY';
-        try{localStorage.setItem(cacheKey,data.price);}catch(error){console.warn('Could not cache confirmed exchange price:',error);}
-      }else{
-        console.warn('Price endpoint returned no valid confirmed price; retaining the last known price.');
-      }
+      if(!data||data.pricingMode!=='manual'||!validPrice(data.price))
+        throw new Error('The manually configured SOBY rate is unavailable or invalid.');
+      $('rate').textContent=data.price+' USDT / SOBY';
     }catch(error){
-      console.warn('Price endpoint unavailable; retaining the last known price:',error);
+      $('rate').textContent='Fixed rate unavailable';
+      console.error('Could not load the configured fixed exchange rate:',error);
     }
   }
   function quoteMarkup(q,direction){
@@ -253,7 +246,7 @@
     return '<strong>Quote ready</strong><br>Order: <strong>'+q.orderId+'</strong><br>'+
       inputLabel+': <strong>'+q.paymentAmount+' '+(direction==='buy'?'USDT':'SOBY')+'</strong><br>'+
       outputLabel+': <strong>'+q.payoutAmount+' '+outputUnit+'</strong><br>'+
-      'Rate: '+q.quotedPrice+' USDT / SOBY · Fee: 1%<br>'+
+      'Rate: '+q.quotedPrice+' USDT / SOBY · Fee: '+(Number(q.exchangeFeeBps||100)/100)+'%<br>'+
       'Send on: '+network+'<br>Recipient: <span class="muted">'+q.depositAddress+'</span><br>'+
       'Valid until: '+new Date(q.expiresAt).toLocaleTimeString()+
       '<br><button class="btn primary" type="button" id="'+direction+'Pay">Continue in MetaMask</button>';
@@ -274,7 +267,7 @@
     const amount=normalizeAmount($(direction==='buy'?'buyAmount':'returnAmount').value,direction);
     const q=await apiRequest('/v1/quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({direction,sender:address,amount})});
     if(q.sender&&q.sender.toLowerCase()!==address.toLowerCase())throw new Error('The quote wallet does not match your connected account.');
-    if(!q.orderId||!validAddress(q.depositAddress)||!q.paymentAmountAtomic||!q.expiresAt)throw new Error('The quote response is incomplete. No payment was sent.');
+    if(!q.orderId||q.direction!==direction||!validAddress(q.depositAddress)||!q.paymentAmountAtomic||!q.payoutAmountAtomic||!q.quotedPrice||!q.expiresAt||!Number.isFinite(Date.parse(q.expiresAt)))throw new Error('The quote response is incomplete or invalid. No payment was sent.');
     activeQuotes[direction]=q;
     const box=$(direction==='buy'?'buyQuoteBox':'returnQuoteBox');
     box.innerHTML=quoteMarkup(q,direction);box.classList.add('visible');
@@ -356,7 +349,7 @@
       }
       if(!address||!signer)throw new Error('Wallet is not connected. Tap Connect MetaMask, approve the connection, then request the quote again.');
       button.textContent='Requesting quote…';
-      say('Requesting your live quote. Please wait…');
+      say('Requesting your quote using the manually configured fixed rate. Please wait…');
       await requestQuote(direction);
     }catch(error){
       console.error('SOBYA quote request failed:',error);
