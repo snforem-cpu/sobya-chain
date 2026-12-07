@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { reconcileLedgerWithD1 } from "./reconcile-ledger.js";
 
 const apiBase = process.env.SOBYA_AUTO_EXCHANGE_API_URL || "https://sobya-buy-api.snforem.workers.dev";
 const oidc = process.env.GITHUB_OIDC_TOKEN;
@@ -41,19 +42,13 @@ const ledgerFile = await gh("/contents/auto-exchange/ledger.json?ref=main");
 const ledger = JSON.parse(Buffer.from(ledgerFile.content, "base64").toString("utf8"));
 if (!Array.isArray(ledger.quotes) || !Array.isArray(ledger.returnQuotes)) throw new Error("Invalid exchange ledger schema");
 const remote = await d1("/internal/open-quotes");
-let changed = false;
 for (const quote of remote.quotes || []) {
-  const collection = quote.chainId === 1 ? ledger.quotes : ledger.returnQuotes;
-  if (!collection.some(existing => existing.orderId === quote.orderId)) {
-    const mapped = { ...quote };
-    if (quote.chainId === 1) {
-      if (!/^0x[0-9a-fA-F]{40}$/.test(mapped.tokenAddress || "")) throw new Error("D1 buy quote has invalid USDT token address");
-      mapped.depositTxHash = undefined;
-    }
-    collection.push(mapped);
-    changed = true;
+  if (Number(quote.chainId) === 1 && !/^0x[0-9a-fA-F]{40}$/.test(quote.tokenAddress || "")) {
+    throw new Error("D1 buy quote has invalid USDT token address");
   }
 }
+const reconciliation = reconcileLedgerWithD1(ledger, remote.quotes || []);
+const changed = reconciliation.changed;
 let ledgerSha = ledgerFile.sha;
 if (changed) {
   ledger.lastUpdatedAt = new Date().toISOString();
@@ -65,5 +60,7 @@ if (changed) {
 }
 const sync = await d1("/internal/sync-ledger", { method: "POST",
   body: JSON.stringify({ quotes: ledger.quotes, returnQuotes: ledger.returnQuotes }) });
-console.log("D1 quote bridge complete. Imported " + (changed ? "new" : "no new") +
-  " reservations; synchronized " + sync.updated + " order states.");
+console.log("D1 quote bridge complete. Imported " + reconciliation.importedCount +
+  " reservations, reconciled " + reconciliation.reconciledCount +
+  " existing states, expired " + reconciliation.expiredCount +
+  " stale open quotes; synchronized " + sync.updated + " order states.");
