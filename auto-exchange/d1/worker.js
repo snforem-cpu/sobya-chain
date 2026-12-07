@@ -75,7 +75,8 @@ async function verifyGitHubOidc(token) {
       (Number.isFinite(claims.iat) && claims.iat > now + 30)) return false;
   const allowed = new Set([
     "snforem-cpu/sobya-chain/.github/workflows/auto-exchange-payout.yml@refs/heads/main",
-    "snforem-cpu/sobya-chain/.github/workflows/auto-exchange-return-refund.yml@refs/heads/main"
+    "snforem-cpu/sobya-chain/.github/workflows/auto-exchange-return-refund.yml@refs/heads/main",
+    "snforem-cpu/sobya-chain/.github/workflows/auto-exchange-set-price.yml@refs/heads/main"
   ]);
   if (!allowed.has(claims.workflow_ref)) return false;
   const jwksResponse = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
@@ -211,24 +212,47 @@ export default {
             q.payoutReviewReason || q.refundWaitReason || q.payoutWaitReason || null,
             new Date().toISOString(), q.orderId, q.direction));
       }
-      if (body.currentPriceUsdtPerSoby !== undefined) {
-        const price = String(body.currentPriceUsdtPerSoby);
-        if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price))
-          return response({error:"Invalid current exchange price"},400,ORIGIN);
-        statements.push(env.DB.prepare("UPDATE exchange_state SET current_price_usdt_per_soby=?1,updated_at=?2 WHERE id=1")
-          .bind(price,new Date().toISOString()));
-      }
       if (statements.length) await env.DB.batch(statements);
       return response({updated:statements.length},200,ORIGIN);
     }
-    // The live price is public read-only data. Allow direct browser navigation
-    // (which sends no Origin header), while only granting browser CORS access
-    // to the official GitHub Pages origin. Quote creation remains origin-locked.
+    if (url.pathname === "/internal/set-price" && request.method === "POST") {
+      const auth = request.headers.get("Authorization") || "";
+      if (!(await verifyGitHubOidc(auth.startsWith("Bearer ") ? auth.slice(7) : "")))
+        return response({error:"Unauthorized"},401,ORIGIN);
+      try {
+        const body = await request.json();
+        const price = String(body.price ?? "").trim();
+        if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price))
+          return response({error:"Price must be a positive decimal with up to 18 places"},400,ORIGIN);
+        priceAtomic(price);
+        const updatedAt = new Date().toISOString();
+        await env.DB.prepare("UPDATE exchange_state SET current_price_usdt_per_soby=?1,updated_at=?2 WHERE id=1")
+          .bind(price,updatedAt).run();
+        return response({price,pricingMode:"manual",updatedAt},200,ORIGIN);
+      } catch (error) {
+        return response({error:String(error.message || error)},400,ORIGIN);
+      }
+    }
+    // The configured manual rate is public read-only data. No DEX, oracle, or
+    // TWAP query is performed by this endpoint.
     if (url.pathname === "/v1/price" && request.method === "GET") {
-      const row = await env.DB.prepare("SELECT current_price_usdt_per_soby FROM exchange_state WHERE id=1").first();
-      return response({price:row?.current_price_usdt_per_soby || "0.005",quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin || ORIGIN);
+      const row = await env.DB.prepare("SELECT current_price_usdt_per_soby,updated_at FROM exchange_state WHERE id=1").first();
+      if (!row || !row.current_price_usdt_per_soby)
+        return response({error:"Manual exchange price is not configured"},503,origin || ORIGIN);
+      try { priceAtomic(row.current_price_usdt_per_soby); }
+      catch { return response({error:"Configured exchange price is invalid"},503,origin || ORIGIN); }
+      return response({price:row.current_price_usdt_per_soby,pricingMode:"manual",updatedAt:row.updated_at,
+        quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin || ORIGIN);
     }
     if (!origin) return response({error:"Origin not allowed"},403,ORIGIN);
+    const orderMatch = url.pathname.match(/^\\/v1\\/order\\/(SOBYA-[A-F0-9]{32})$/);
+    if (orderMatch && request.method === "GET") {
+      const row = await env.DB.prepare("SELECT order_id,direction,status,expires_at,updated_at FROM exchange_quotes WHERE order_id=?1")
+        .bind(orderMatch[1]).first();
+      if (!row) return response({error:"Order not found"},404,origin);
+      return response({orderId:row.order_id,direction:row.direction,status:row.status,
+        expiresAt:row.expires_at,updatedAt:row.updated_at},200,origin);
+    }
     if (url.pathname === "/v1/quote" && request.method === "POST") {
       try { return await createQuote(request,env); }
       catch (error) { return response({error:String(error.message || error)},400,origin); }
