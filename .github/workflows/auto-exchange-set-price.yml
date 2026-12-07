@@ -1,0 +1,51 @@
+name: Set SOBYA Auto Exchange Price
+
+on:
+  workflow_dispatch:
+    inputs:
+      price:
+        description: "Manual fixed rate in USDT per SOBY (up to 18 decimal places)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sobya-auto-exchange-manual-price
+  cancel-in-progress: false
+
+jobs:
+  set-price:
+    if: github.repository == 'snforem-cpu/sobya-chain' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate and set the manual fixed rate
+        uses: actions/github-script@v7
+        env:
+          SOBY_PRICE: ${{ inputs.price }}
+          API_URL: https://sobya-buy-api.snforem.workers.dev
+        with:
+          script: |
+            const price = String(process.env.SOBY_PRICE || "").trim();
+            if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price)) {
+              core.setFailed("Enter a positive decimal price with up to 18 decimal places.");
+              return;
+            }
+            const token = await core.getIDToken("sobya-auto-exchange");
+            const response = await fetch(process.env.API_URL + "/internal/set-price", {
+              method: "POST",
+              headers: {
+                authorization: "Bearer " + token,
+                "content-type": "application/json"
+              },
+              body: JSON.stringify({ price })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              core.setFailed("Could not update the manual rate: " + (result.error || response.status));
+              return;
+            }
+            core.notice("SOBYA Auto Exchange fixed rate updated to " + result.price + " USDT per SOBY.");
+            core.setOutput("price", result.price);
