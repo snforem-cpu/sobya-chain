@@ -184,6 +184,7 @@ async function createQuote(request, env) {
 export default {
   async fetch(request, env) {
     const origin = corsOrigin(request);
+    try {
     if (request.method === "OPTIONS") {
       if (!origin) return new Response(null,{status:403});
       return new Response(null,{status:204,headers:{
@@ -273,5 +274,10 @@ export default {
       catch (error) { return response({error:String(error.message || error)},400,origin); }
     }
     return response({error:"Not found"},404,origin || ORIGIN);
+    } catch (error) {
+      const detail = String(error?.message || error).slice(0,240);
+      console.error("Unhandled Auto Exchange API error:", detail);
+      return response({error:"Internal API error",detail},500,origin || ORIGIN);
+    }
   }
 };
