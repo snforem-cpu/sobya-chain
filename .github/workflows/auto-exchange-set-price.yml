@@ -29,7 +29,7 @@ jobs:
         with:
           script: |
             const price = String(process.env.SOBY_PRICE || "").trim();
-            if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price)) {
+            if (!/^\d+(?:\.\d{1,18})?$/.test(price) || /^0(?:\.0*)?$/.test(price)) {
               core.setFailed("Enter a positive decimal price with up to 18 decimal places.");
               return;
             }
