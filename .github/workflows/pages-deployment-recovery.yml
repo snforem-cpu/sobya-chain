@@ -3,7 +3,7 @@ name: Recover stuck GitHub Pages deployment
 on:
   push:
     branches:
-      - recovery/pages-deployment-status
+      - main
 
 permissions:
   contents: read
