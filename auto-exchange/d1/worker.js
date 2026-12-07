@@ -79,9 +79,18 @@ async function verifyGitHubOidc(token) {
     "snforem-cpu/sobya-chain/.github/workflows/auto-exchange-set-price.yml@refs/heads/main"
   ]);
   if (!allowed.has(claims.workflow_ref)) return false;
-  const jwksResponse = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
-  if (!jwksResponse.ok) return false;
-  const jwks = await jwksResponse.json();
+  let jwks;
+  try {
+    const jwksResponse = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
+    if (!jwksResponse.ok) {
+      console.error("GitHub OIDC JWKS request failed with HTTP", jwksResponse.status);
+      return false;
+    }
+    jwks = await jwksResponse.json();
+  } catch (error) {
+    console.error("GitHub OIDC JWKS retrieval failed:", String(error));
+    return false;
+  }
   const jwk = (jwks.keys || []).find(key => key.kid === header.kid && key.kty === "RSA");
   if (!jwk) return false;
   try {
