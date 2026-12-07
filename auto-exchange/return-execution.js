@@ -1,6 +1,5 @@
 import { Transaction } from "ethers";
 import { calculateRequiredPayoutBalance } from "./payout-policy.js";
-import { calculateNextPrice } from "./pricing.js";
 import { AUTO_EXCHANGE_POLICY } from "./config.js";
 
 const ETH_SCALE = 10n ** 18n;
@@ -125,11 +124,6 @@ export async function executeReturnRefund({
   let maxFeePerGas;
   if (!recovering) {
     if (typeof getEthUsdPrice !== "function") throw new Error("ETH/USD fee pricing adapter is required");
-    calculateNextPrice({
-      currentPrice: ledger.currentPriceUsdtPerSoby,
-      quantitySobyAtomic: quote.paymentAmountAtomic,
-      direction: "down"
-    });
     const estimatedGas = await usdt.transfer.estimateGas(refundRecipient, amount);
     const gasLimit = (estimatedGas * 12_000n + 9_999n) / 10_000n;
     const feeData = await ethereum.getFeeData();
