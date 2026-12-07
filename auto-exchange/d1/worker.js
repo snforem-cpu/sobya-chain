@@ -222,7 +222,7 @@ export default {
       try {
         const body = await request.json();
         const price = String(body.price ?? "").trim();
-        if (!/^\\d+(?:\\.\\d{1,18})?$/.test(price) || /^0(?:\\.0*)?$/.test(price))
+        if (!/^\d+(?:\.\d{1,18})?$/.test(price) || /^0(?:\.0*)?$/.test(price))
           return response({error:"Price must be a positive decimal with up to 18 places"},400,ORIGIN);
         priceAtomic(price);
         const updatedAt = new Date().toISOString();
@@ -233,8 +233,8 @@ export default {
         return response({error:String(error.message || error)},400,ORIGIN);
       }
     }
-    // The configured manual rate is public read-only data. No DEX, oracle, or
-    // TWAP query is performed by this endpoint.
+    // This endpoint serves the manually configured fixed rate only. It never
+    // queries DEX reserves, a market oracle, an RPC endpoint, or TWAP.
     if (url.pathname === "/v1/price" && request.method === "GET") {
       const row = await env.DB.prepare("SELECT current_price_usdt_per_soby,updated_at FROM exchange_state WHERE id=1").first();
       if (!row || !row.current_price_usdt_per_soby)
@@ -245,7 +245,7 @@ export default {
         quoteValiditySeconds:QUOTE_TTL_SECONDS,feeBps:FEE_BPS},200,origin || ORIGIN);
     }
     if (!origin) return response({error:"Origin not allowed"},403,ORIGIN);
-    const orderMatch = url.pathname.match(/^\\/v1\\/order\\/(SOBYA-[A-F0-9]{32})$/);
+    const orderMatch = url.pathname.match(/^\/v1\/order\/(SOBYA-[A-F0-9]{32})$/);
     if (orderMatch && request.method === "GET") {
       const row = await env.DB.prepare("SELECT order_id,direction,status,expires_at,updated_at FROM exchange_quotes WHERE order_id=?1")
         .bind(orderMatch[1]).first();
