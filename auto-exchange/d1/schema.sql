@@ -1,5 +1,5 @@
--- Canonical Auto Exchange D1 schema. The quote price is stored in D1,
--- independently of DEX TWAP or SUSD.
+-- Canonical Auto Exchange D1 schema. The manually configured fixed quote price
+-- is stored in D1 and is independent of DEX TWAP or other market feeds.
 
 CREATE TABLE IF NOT EXISTS exchange_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
