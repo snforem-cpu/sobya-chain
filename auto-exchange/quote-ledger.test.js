@@ -29,7 +29,7 @@ test("creates quote with unique payment amount and ten-minute expiry", () => {
   assert.equal(Date.parse(result.quote.expiresAt)-Date.parse(result.quote.createdAt), 600000);
   assert.equal(result.ledger.quotes.length, 1);
 });
-test("creates quote using the supplied live DEX TWAP rather than the ledger snapshot", () => {
+test("creates quote using the manually configured fixed price rather than the ledger snapshot", () => {
   const result = createQuote({
     ledger: { ...empty, currentPriceUsdtPerSoby: "0.005" },
     issueNumber: 43, sender, requestedAmount: "10", priceUsdtPerSoby: "0.0050005", now: new Date("2026-11-25T10:00:00Z")
@@ -37,8 +37,8 @@ test("creates quote using the supplied live DEX TWAP rather than the ledger snap
   assert.equal(result.quote.quotedPrice, "0.0050005");
   assert.equal(result.quote.payoutAmountAtomic, "1979802217778222177782");
 });
-test("a new quote cannot be created without a live DEX price", () => {
-  assert.throws(() => createQuote({ ledger: empty, issueNumber: 99, sender, requestedAmount: "1" }), /live SOBYA DEX TWAP price is required/);
+test("a new quote cannot be created without a configured manual price", () => {
+  assert.throws(() => createQuote({ ledger: empty, issueNumber: 99, sender, requestedAmount: "1" }), /manually configured Auto Exchange price is required/);
 });
 test("reprocessing the same issue is idempotent", () => {
   const first = createQuote({ledger:empty,issueNumber:7,sender,requestedAmount:"5",priceUsdtPerSoby:"0.005",now:new Date("2026-11-25T10:00:00Z")});
