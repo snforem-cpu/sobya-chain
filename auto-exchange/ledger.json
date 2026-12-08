@@ -330,10 +330,40 @@
       "expiresAt": "2026-12-05T05:31:27.939Z",
       "status": "expired",
       "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
+    },
+    {
+      "orderId": "SOBYA-031F4CCBE6BF40DF9EBD48BD0192F2B3",
+      "sender": "0x15f94a243ed60536db51aa993a67d3f2ea03f60f",
+      "depositAddress": "0xebdb899ffe84a89e1d576964b640491c135651ad",
+      "chainId": 1,
+      "requestedAmountAtomic": "5000000",
+      "paymentAmountAtomic": "5000001",
+      "payoutAmountAtomic": "49516109726080031337",
+      "quotedPrice": "0.099967485680581341",
+      "exchangeFeeBps": 100,
+      "createdAt": "2026-12-08T05:23:29.853Z",
+      "expiresAt": "2026-12-08T05:33:29.853Z",
+      "status": "open",
+      "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
+    },
+    {
+      "orderId": "SOBYA-5EF27A426E8047B29892C77522E546B2",
+      "sender": "0x15f94a243ed60536db51aa993a67d3f2ea03f60f",
+      "depositAddress": "0xebdb899ffe84a89e1d576964b640491c135651ad",
+      "chainId": 1,
+      "requestedAmountAtomic": "500000",
+      "paymentAmountAtomic": "500001",
+      "payoutAmountAtomic": "4951619885505971248",
+      "quotedPrice": "0.099967485680581341",
+      "exchangeFeeBps": 100,
+      "createdAt": "2026-12-08T05:29:52.754Z",
+      "expiresAt": "2026-12-08T05:39:52.754Z",
+      "status": "open",
+      "tokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
     }
   ],
   "processedTransfers": [],
-  "lastUpdatedAt": "2026-12-07T16:56:08.303Z",
+  "lastUpdatedAt": "2026-12-08T11:17:21.504Z",
   "returnQuotes": [
     {
       "orderId": "SOBYA-02C277031F5E4AA49CC957202D246992",
@@ -348,6 +378,20 @@
       "createdAt": "2026-11-28T16:41:44.774Z",
       "expiresAt": "2026-11-28T16:51:44.774Z",
       "status": "expired"
+    },
+    {
+      "orderId": "SOBYA-D372D675D50F4CAE8FF0A8A6A21CAAB7",
+      "sender": "0x15f94a243ed60536db51aa993a67d3f2ea03f60f",
+      "depositAddress": "0xebdb899ffe84a89e1d576964b640491c135651ad",
+      "chainId": 357812033857,
+      "requestedAmountAtomic": "20000000000000000000",
+      "paymentAmountAtomic": "20000000000000000001",
+      "payoutAmountAtomic": "1979356",
+      "quotedPrice": "0.099967485680581341",
+      "exchangeFeeBps": 100,
+      "createdAt": "2026-12-08T05:31:54.360Z",
+      "expiresAt": "2026-12-08T05:41:54.360Z",
+      "status": "open"
     }
   ],
   "processedReturns": [],
