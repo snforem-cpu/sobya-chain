@@ -1,0 +1,103 @@
+# SOBYA ↔ Osmosis IBC integration
+
+## Objective
+
+Enable holders to move SOBYA ecosystem assets from SOBYA to Osmosis and trade them there against assets with existing Osmosis liquidity, then return the assets to SOBYA. Native SOBY remains the chain's gas and staking coin. This document is an implementation and release gate; it does not authorize mainnet transactions, validator restarts, software upgrades, or liquidity movements.
+
+## Findings from the current `main` source
+
+- SOBYA already wires IBC core, ICS-20 transfer, Tendermint light clients, and the transfer routers.
+- The IBC transfer stack already wraps ICS-20 with Cosmos EVM's ERC-20 v1 and v2 middleware.
+- Cosmos EVM's ICS-20 precompile is included in SOBYA's default active precompile set at `0x0000000000000000000000000000000000000802`. The production-genesis initializer also includes this address. This proves source/genesis intent, not the active parameters of the running mainnet.
+- The ERC-20 module is wired into the app and its genesis module is registered. The current production-genesis initializer does not explicitly seed WSOBY or SUSD token-pair mappings.
+- `x/erc20` does not register REST routes in Cosmos EVM v0.6.0. Therefore an HTTP `/cosmos/erc20/v1/token_pairs` response of `UNIMPLEMENTED` is not evidence that the module or mappings are absent. Query the module over its supported gRPC/query interface or inspect state with an authorized node query.
+- The live REST observations supplied during this investigation showed no IBC clients and no channels, and only a localhost connection. There is no live SOBYA↔Osmosis path demonstrated by those observations.
+
+## Intended asset path
+
+### 1. WSOBY and SUSD token-pair registration
+
+The ICS-20 precompile can transfer an ERC-20 by first converting it into the corresponding Cosmos coin when an enabled `x/erc20` token pair exists. The ERC-20 IBC middleware converts a received registered coin back to its ERC-20 representation when the packet reaches SOBYA.
+
+Before registering either contract, verify on the running chain:
+
+- `x/erc20` global conversion is enabled.
+- Whether `PermissionlessRegistration` is enabled; otherwise registration requires the configured governance authority.
+- The exact token-pair denom generated for each contract and the pair's owner/enabled state.
+- The registered contract address, decimals, and balances match the deployed contracts.
+
+Candidate contracts from the repository's current deployment record:
+
+- WSOBY: `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c`
+- SUSD: `0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363`
+
+Do not map WSOBY to native `asobya` merely because WSOBY is redeemable 1:1 for native SOBY. WSOBY is a separate ERC-20 wrapper contract; its IBC denom and accounting must remain explicit so the same underlying SOBY is not counted twice.
+
+SUSD must also retain its own denomination and supply controls. Its contract restricts mint/burn to the configured vault. The IBC conversion path must escrow the user's existing SUSD in the ERC-20 module account and issue the corresponding bank representation; the return path must release the escrowed SUSD and burn the bank representation. No bridge path may mint additional SUSD or bypass the vault.
+
+The current WSOBY and SUSD contracts expose standard ERC-20 `transfer` / `transferFrom` methods and 18 decimals. That is a useful compatibility prerequisite, not a completed interoperability test.
+
+### 2. ICS-20 transfer path
+
+Use the ICS-20 precompile at `0x0000000000000000000000000000000000000802` for EVM-originated transfers of registered ERC-20s. The transfer call requires the source port/channel, denom, amount, sender, Osmosis receiver, timeout, and memo.
+
+Do not send a production transfer until all of these are proven:
+
+- The precompile address is active in the live EVM parameters.
+- The selected transfer channel is OPEN and its connection/client are OPEN and healthy.
+- The token pair is registered and enabled.
+- A local two-chain test proves send, receive, acknowledgement error, timeout/refund, and return transfer.
+- The packet amount, ERC-20 escrow, bank representation, and total supply reconcile exactly at each stage.
+
+### 3. Osmosis connection and asset listing
+
+The network operators must establish a Tendermint client, connection, and ICS-20 channel between `sobya-1` and `osmosis-1`, with a functioning relayer on both directions. A channel on only one chain is not enough; both channel ends and both clients must be healthy.
+
+After the channel is proven:
+
+1. Register SOBYA chain metadata and the relevant asset metadata in the Cosmos Chain Registry, including the IBC channel pair.
+2. Ensure a supported wallet can add SOBYA and sign the required transfers.
+3. Submit/verify the corresponding Osmosis asset configuration. The Osmosis assetlist automation detects registered assets with IBC connections; frontend appearance still depends on metadata and transfer validation.
+4. Verify deposit and withdrawal from the Osmosis interface with a small test amount before enabling general use.
+
+An unverified asset may be available with the frontend's unverified-assets setting enabled. Verified/default visibility has separate liquidity and market-depth requirements.
+
+## Liquidity and market access
+
+IBC transports assets; it does not create a trading market. For SOBY to be swappable into USDC, USDT, ATOM, OSMO, or another asset on Osmosis, there must be a usable pool or route with real quote-side liquidity.
+
+The intended low-capital approach is to evaluate a conservative allocation from assets already held outside the existing SOBYA DEX pool. Do not assume the historical wallet reserve or old pool balances are still available. First read the live balances, LP ownership, pool reserves, SUSD supply/debt, and vault collateral. Never withdraw from the existing DEX pool or move reserve-backed SUSD without a separate impact and solvency calculation.
+
+Moving assets from the existing pool to Osmosis redistributes liquidity; it does not create new liquidity. If no quote asset can be supplied, the Osmosis listing may exist but users will not have a meaningful route into other currencies.
+
+## Required implementation and test work
+
+### Code/test work
+
+- Add a reproducible read-only mainnet preflight for live EVM chain ID, active ICS-20 precompile, IBC clients/connections/channels, ERC-20 module params, and token-pair state. The preflight must use supported gRPC/JSON-RPC interfaces; do not treat the unimplemented ERC-20 REST route as a failed module.
+- Add local two-chain integration tests using the same Cosmos EVM/IBC versions as the node. Test WSOBY and SUSD independently.
+- Test the complete lifecycle: ERC-20 → bank representation → IBC voucher on Osmosis → return packet → original ERC-20 release.
+- Include failed acknowledgement and timeout/refund tests, replay protection, decimals, fee handling, and exact escrow/supply invariants.
+- Add a release checklist for the relayer, client/connection/channel health, asset registry, wallet chain suggestion, and Osmosis deposit/withdraw/swap UI.
+
+### Mainnet/operator work
+
+These steps cannot be completed by a repository commit alone:
+
+- Query the live `x/erc20` params and token-pair state.
+- Confirm live EVM active static precompile parameters.
+- Upgrade/restart validators only if a reviewed coordinated software upgrade is required.
+- Create and maintain the IBC clients, connection, channel, and relayer.
+- Submit any required governance proposal for ERC-20 module parameters or registration.
+- Publish the chain/asset registry changes and test the Osmosis UI.
+- Approve a specific liquidity allocation after reviewing the effect on SOBYA DEX and SUSD backing.
+
+## Version and security gate
+
+The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an ERC-20 IBC refund-reconversion fix and is documented upstream as a state-breaking coordinated upgrade. Do not change the dependency version as an isolated code edit. Review the complete release notes, migration path, SDK/CometBFT compatibility, and validator coordination before deciding on an upgrade.
+
+## Completion criteria
+
+This integration is complete only when a real, low-value WSOBY and SUSD transfer succeeds from SOBYA to Osmosis and back, all token/bank escrow invariants reconcile, Osmosis can route a swap into at least one external quote asset, and the deposit/withdraw flows work from the supported wallet and Osmosis UI.
+
+A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
