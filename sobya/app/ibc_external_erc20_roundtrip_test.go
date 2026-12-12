@@ -18,7 +18,7 @@ import (
 	simutils "github.com/cosmos/cosmos-sdk/testutil/sims"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/evm/contracts"
-	"github.com/cosmos/evm/x/erc20/types"
+	erc20types "github.com/cosmos/evm/x/erc20/types"
 	"github.com/cosmos/evm/x/vm/statedb"
 	evmibctesting "github.com/cosmos/evm/testutil/ibc"
 	transfertypes "github.com/cosmos/ibc-go/v10/modules/apps/transfer/types"
@@ -112,7 +112,7 @@ func TestSOBYAExternalERC20IBCRoundTrip(t *testing.T) {
 	timeout := clienttypes.NewHeight(1, 110)
 
 	// The two cases exercise independent token-pair registrations and IBC
-	// traces. They use the same audited upstream ERC-20 test fixture; they are
+	// traces. They use the same upstream-provided ERC-20 test fixture; they are
 	// transport/middleware tests, not deployments of the production WSOBY or
 	// vault-controlled SUSD bytecode.
 	for _, asset := range []struct {
