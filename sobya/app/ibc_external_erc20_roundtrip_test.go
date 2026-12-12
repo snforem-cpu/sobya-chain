@@ -71,21 +71,25 @@ func deploySOBYAIBCFixture(t *testing.T, chain *evmibctesting.TestChain, name, s
 	require.NoError(t, err)
 	chain.NextBlock()
 
+	// Use one cached context for registration and minting, then commit both
+	// writes together before the IBC transfer starts.
+	ctx = chain.GetContext()
 	govAddress := authtypes.NewModuleAddress("gov").String()
-	_, err = testApp.Erc20Keeper.RegisterERC20(chain.GetContext(), &erc20types.MsgRegisterERC20{
+	_, err = testApp.Erc20Keeper.RegisterERC20(ctx, &erc20types.MsgRegisterERC20{
 		Signer:         govAddress,
 		Erc20Addresses: []string{contractAddress.Hex()},
 	})
 	require.NoError(t, err)
 
 	amount := big.NewInt(1_000_000)
-	stateDB = statedb.New(chain.GetContext(), testApp.EVMKeeper, statedb.NewEmptyTxConfig())
+	stateDB = statedb.New(ctx, testApp.EVMKeeper, statedb.NewEmptyTxConfig())
 	_, err = testApp.EVMKeeper.CallEVM(
-		chain.GetContext(), stateDB, tokenABI, erc20types.ModuleAddress,
+		ctx, stateDB, tokenABI, erc20types.ModuleAddress,
 		contractAddress, true, false, nil, "mint",
 		common.BytesToAddress(owner.Bytes()), amount,
 	)
 	require.NoError(t, err)
+	chain.NextBlock()
 
 	return sobyaIBCFixture{
 		contract: contractAddress,
