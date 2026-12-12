@@ -18,6 +18,7 @@ import (
 	simutils "github.com/cosmos/cosmos-sdk/testutil/sims"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/evm/contracts"
+	"github.com/cosmos/evm/precompiles/ics20"
 	erc20types "github.com/cosmos/evm/x/erc20/types"
 	"github.com/cosmos/evm/x/vm/statedb"
 	evmibctesting "github.com/cosmos/evm/testutil/ibc"
@@ -125,29 +126,42 @@ func TestSOBYAExternalERC20IBCRoundTrip(t *testing.T) {
 		t.Run(asset.symbol, func(t *testing.T) {
 			fixture := deploySOBYAIBCFixture(t, chainA, asset.name, asset.symbol, senderAddress)
 
-			// Convert the fixture ERC-20 into its registered Cosmos bank denom.
-			_, err := appA.Erc20Keeper.ConvertERC20(chainA.GetContext(), &erc20types.MsgConvertERC20{
-				ContractAddress: fixture.contract.Hex(),
-				Amount:          sdkmath.NewIntFromBigInt(amount),
-				Receiver:        senderAddress.String(),
-				Sender:          senderEVM.Hex(),
-			})
-			require.NoError(t, err)
-
-			send := transfertypes.NewMsgTransfer(
+			// Exercise the real ICS-20 EVM precompile: it must convert the
+			// sender's external ERC-20 balance into its bank representation and
+			// dispatch the IBC packet without a separate ConvertERC20 transaction.
+			precompile := ics20.NewPrecompile(
+				appA.BankKeeper,
+				*appA.StakingKeeper,
+				appA.TransferKeeper,
+				appA.IBCKeeper.ChannelKeeper,
+				appA.Erc20Keeper,
+			)
+			ctxA := chainA.GetContext()
+			stateDB := statedb.New(ctxA, appA.EVMKeeper, statedb.NewEmptyTxConfig())
+			_, err := appA.EVMKeeper.CallEVM(
+				ctxA,
+				stateDB,
+				precompile.ABI,
+				senderEVM,
+				precompile.Address(),
+				true,
+				false,
+				nil,
+				"transfer",
 				transfertypes.PortID,
 				path.EndpointA.ChannelID,
-				sdk.NewCoin(fixture.denom, amount),
-				senderAddress.String(),
+				fixture.denom,
+				amount.BigInt(),
+				senderEVM,
 				receiverAddress.String(),
 				timeout,
-				0,
+				uint64(0),
 				"",
 			)
-			result, err := chainA.SendMsgsWithSender(sender, send)
 			require.NoError(t, err)
-			packet, err := evmibctesting.ParsePacketFromEvents(result.Events)
+			packet, err := evmibctesting.ParsePacketFromEvents(ctxA.EventManager().Events().ToABCIEvents())
 			require.NoError(t, err)
+			chainA.NextBlock()
 			require.NoError(t, path.RelayPacket(packet))
 
 			voucherDenom := transfertypes.NewDenom(
