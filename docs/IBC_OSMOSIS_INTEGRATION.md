@@ -100,6 +100,40 @@ bash scripts/probe-ibc-readiness.sh
 
 Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
 
+## SOBYA two-chain regression test
+
+`sobya/app/ibc_external_erc20_roundtrip_test.go` starts two in-process SOBYA applications using the same app wiring and the upstream Cosmos EVM v0.6.0 IBC test coordinator. It independently exercises two external ERC-20 test fixtures labelled WSOBY and SUSD: ERC-20-to-bank conversion, ICS-20 send, counterparty voucher creation, reverse transfer, source-side ERC-20 restoration, and escrow release.
+
+Important scope boundary: these are upstream minter/burner ERC-20 test fixtures, not the deployed WSOBY or vault-controlled SUSD production bytecode. This test validates the shared Cosmos EVM ERC-20/ICS-20 transport path and the SOBYA app wiring; it does not validate SUSD vault authorization, actual deployed contract compatibility, production balances, or an Osmosis relayer/pool. A separate contract-specific test using the actual SOBYA contract artifacts and a separate Osmosis counterpart test are still required.
+
+The targeted CI command is:
+
+```bash
+cd sobya
+go test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip
+
+These steps cannot be completed by a repository commit alone:
+
+- Query the live `x/erc20` params and token-pair state.
+- Confirm live EVM active static precompile parameters.
+- Upgrade/restart validators only if a reviewed coordinated software upgrade is required.
+- Create and maintain the IBC clients, connection, channel, and relayer.
+- Submit any required governance proposal for ERC-20 module parameters or registration.
+- Publish the chain/asset registry changes and test the Osmosis UI.
+- Approve a specific liquidity allocation after reviewing the effect on SOBYA DEX and SUSD backing.
+
+## Version and security gate
+
+The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an ERC-20 IBC refund-reconversion fix and is documented upstream as a state-breaking coordinated upgrade. Do not change the dependency version as an isolated code edit. Review the complete release notes, migration path, SDK/CometBFT compatibility, and validator coordination before deciding on an upgrade.
+
+## Completion criteria
+
+This integration is complete only when a real, low-value WSOBY and SUSD transfer succeeds from SOBYA to Osmosis and back, all token/bank escrow invariants reconcile, Osmosis can route a swap into at least one external quote asset, and the deposit/withdraw flows work from the supported wallet and Osmosis UI.
+
+A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
+ -count=1 -v
+```
+
 ## Mainnet/operator work
 
 These steps cannot be completed by a repository commit alone:
