@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	dbm "github.com/cosmos/cosmos-db"
+	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -27,6 +28,11 @@ import (
 	ibctesting "github.com/cosmos/ibc-go/v10/testing"
 	feemarkettypes "github.com/cosmos/evm/x/feemarket/types"
 )
+
+// GetTxConfig adapts SOBYA's TxConfig accessor to ibc-go's TestingApp interface.
+func (app *App) GetTxConfig() client.TxConfig {
+	return app.TxConfig()
+}
 
 func setupSOBYAIBCApp() (ibctesting.TestingApp, map[string]json.RawMessage) {
 	opts := simutils.AppOptionsMap{
