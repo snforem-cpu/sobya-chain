@@ -1,0 +1,36 @@
+name: SOBYA Two-Chain ERC20 IBC Round-Trip
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "sobya/app/**"
+      - "sobya/go.mod"
+      - "sobya/go.sum"
+      - ".github/workflows/ibc-two-chain-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ibc-round-trip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: sobya/go.mod
+          cache: true
+          cache-dependency-path: sobya/go.sum
+
+      - name: Run two-chain external ERC20 round-trip test
+        working-directory: sobya
+        env:
+          GOMAXPROCS: 2
+        run: go test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip$' -count=1 -v
