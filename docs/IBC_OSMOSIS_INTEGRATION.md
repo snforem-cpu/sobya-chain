@@ -100,6 +100,14 @@ bash scripts/probe-ibc-readiness.sh
 
 Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
 
+## Production contract compatibility review (source-level)
+
+The repository's `contracts/src/WSOBY.sol` and `contracts/src/SUSD.sol` both expose the ERC-20 surface required by Cosmos EVM's external-token conversion path: `name()`, `symbol()`, `decimals()`, `balanceOf()`, and boolean-returning `transfer()`. Both use 18 decimals. The IBC conversion path escrows an existing token balance by calling `transfer` into the ERC-20 module account and releases it with `transfer` on return; it does not need to call token `mint` or `burn`.
+
+This is important for SUSD: its `mint` and `burnFrom` remain restricted to the one-time configured vault. The IBC path must not request or receive vault authority, and the transport flow described here does not require that authority. For WSOBY, the IBC path locks existing wrapped tokens; it does not mint new WSOBY or call `withdraw` to release native SOBY.
+
+This is a source-level compatibility review only. It does not substitute for a test against the exact deployed bytecode and live token-pair mappings on Mainnet.
+
 ## SOBYA two-chain regression test
 
 `sobya/app/ibc_external_erc20_roundtrip_test.go` starts two in-process SOBYA applications using the same app wiring and the upstream Cosmos EVM v0.6.0 IBC test coordinator. It independently exercises two external ERC-20 test fixtures labelled WSOBY and SUSD: ERC-20-to-bank conversion, ICS-20 send, counterparty voucher creation, reverse transfer, source-side ERC-20 restoration, and escrow release.
