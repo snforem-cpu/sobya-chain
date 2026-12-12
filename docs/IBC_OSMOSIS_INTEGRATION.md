@@ -94,11 +94,11 @@ Run `scripts/probe-ibc-readiness.sh` from a trusted host with `sobyad`, `curl`, 
 SOBYA_RPC_URL=https://sobya-rpc.nodesafe-dapp.xyz \\
 SOBYA_REST_URL=https://sobya-api.nodesafe-dapp.xyz \\
 SOBYA_EVM_RPC_URL=https://sobya-evm-rpc.nodesafe-dapp.xyz \\
-SOBYA_GRPC_ADDR=https://sobya-grpc.nodesafe-dapp.xyz \\
+SOBYA_GRPC_ADDR=sobya-grpc.nodesafe-dapp.xyz:443 \\
 bash scripts/probe-ibc-readiness.sh
 ```
 
-Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
+Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The gRPC address is a host:port target and TLS is used by default; set `SOBYA_GRPC_INSECURE=true` only for a trusted plaintext gRPC endpoint. The script supplies the required `--chain-id` flag on module queries. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
 
 ## Production contract compatibility review (source-level)
 
