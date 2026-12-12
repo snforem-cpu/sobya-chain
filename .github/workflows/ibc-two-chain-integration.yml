@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sobya-ibc-roundtrip-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ibc-round-trip:
     runs-on: ubuntu-latest
