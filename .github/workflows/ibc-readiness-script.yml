@@ -1,0 +1,37 @@
+name: SOBYA IBC Readiness Script Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/probe-ibc-readiness.sh"
+      - ".github/workflows/ibc-readiness-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-read-only-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Bash syntax
+        run: bash -n scripts/probe-ibc-readiness.sh
+
+      - name: Enforce read-only behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eiq 'sobyad[[:space:]]+tx|eth_send(Transaction|RawTransaction)|/cosmos/[^ ]*/tx/' scripts/probe-ibc-readiness.sh; then
+            echo "FAIL: transaction/broadcast command found in read-only probe" >&2
+            exit 1
+          fi
+          grep -q 'query_cli evm params' scripts/probe-ibc-readiness.sh
+          grep -q 'query_cli erc20 token-pairs' scripts/probe-ibc-readiness.sh
+          grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
+          echo "PASS: probe uses read-only queries and contains no transaction submission command."
