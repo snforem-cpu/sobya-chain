@@ -39,7 +39,12 @@ json_rpc() {
     -H 'content-type: application/json' --data "$1"
 }
 query_cli() {
-  "$SOBYAD" query "$@" --grpc-addr "$SOBYA_GRPC_ADDR" --output json
+  local -a args
+  args=(query "$@" --chain-id "$EXPECTED_COSMOS_CHAIN_ID" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)
+  if [[ "${SOBYA_GRPC_INSECURE:-false}" == "true" ]]; then
+    args+=(--grpc-insecure)
+  fi
+  "$SOBYAD" "${args[@]}"
 }
 
 echo "== SOBYA node identity =="
