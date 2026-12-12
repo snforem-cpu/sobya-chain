@@ -33,5 +33,7 @@ jobs:
           fi
           grep -q 'query_cli evm params' scripts/probe-ibc-readiness.sh
           grep -q 'query_cli erc20 token-pairs' scripts/probe-ibc-readiness.sh
+          grep -q 'args=(query "$@" --chain-id "$EXPECTED_COSMOS_CHAIN_ID" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)' scripts/probe-ibc-readiness.sh
+          grep -q 'SOBYA_GRPC_INSECURE' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
           echo "PASS: probe uses read-only queries and contains no transaction submission command."
