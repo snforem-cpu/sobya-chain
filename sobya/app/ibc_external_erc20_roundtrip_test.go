@@ -16,8 +16,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	simutils "github.com/cosmos/cosmos-sdk/testutil/sims"
-	"github.com/cosmos/cosmos-sdk/x/auth/types"
-	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/evm/contracts"
 	"github.com/cosmos/evm/x/erc20/types"
 	"github.com/cosmos/evm/x/vm/statedb"
@@ -71,7 +70,7 @@ func deploySOBYAIBCFixture(t *testing.T, chain *evmibctesting.TestChain, name, s
 	require.NoError(t, err)
 	chain.NextBlock()
 
-	govAddress := types.NewModuleAddress("gov").String()
+	govAddress := authtypes.NewModuleAddress("gov").String()
 	_, err = testApp.Erc20Keeper.RegisterERC20(chain.GetContext(), &erc20types.MsgRegisterERC20{
 		Signer:         govAddress,
 		Erc20Addresses: []string{contractAddress.Hex()},
