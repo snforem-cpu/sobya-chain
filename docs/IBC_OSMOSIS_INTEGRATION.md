@@ -17,7 +17,9 @@ Enable holders to move SOBYA ecosystem assets from SOBYA to Osmosis and trade th
 
 ### 1. WSOBY and SUSD token-pair registration
 
-The ICS-20 precompile can transfer an ERC-20 by first converting it into the corresponding Cosmos coin when an enabled `x/erc20` token pair exists. The ERC-20 IBC middleware converts a received registered coin back to its ERC-20 representation when the packet reaches SOBYA.
+`x/erc20` v0.6.0 registers an external ERC-20 with `MsgRegisterERC20`. Registration creates a distinct bank denomination of the form `erc20:<contract-address>` and an `OWNER_EXTERNAL` token pair; it does **not** map that contract onto native `asobya`, and it does not create a swap pool. The `RegisterERC20` message is permissionless only when the live `PermissionlessRegistration` parameter is true; otherwise it requires the governance authority. Query the live state with the node's CLI over gRPC: `sobyad query erc20 params` and `sobyad query erc20 token-pairs` (the REST route is not registered in v0.6.0).
+
+For an ERC-20 IBC transfer, the ICS-20 EVM precompile looks up the registered pair. If the sender lacks enough bank-denom balance, it converts only the shortfall from ERC-20 into the bank representation, then sends that denom through ICS-20. On receipt at SOBYA, the ERC-20 middleware converts a matching registered external-token denom back to the original ERC-20. If the pair is missing/disabled or global ERC-20 conversion is disabled, the precompile falls back to a normal bank-coin IBC transfer; it does not magically convert an arbitrary contract.
 
 Before registering either contract, verify on the running chain:
 
@@ -28,8 +30,10 @@ Before registering either contract, verify on the running chain:
 
 Candidate contracts from the repository's current deployment record:
 
-- WSOBY: `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c`
-- SUSD: `0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363`
+- WSOBY: `0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c` → expected bank denom `erc20:0x9669a3d516B3423d90F1Ce81eAcF0B363369E09c`.
+- SUSD: `0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363` → expected bank denom `erc20:0xf111e9FFd085fC5Bf678Bc3200E531B956A6D363`.
+
+The address casing in the canonical denom should be taken from the node's returned `token_pairs` state, not reconstructed for a transaction.
 
 Do not map WSOBY to native `asobya` merely because WSOBY is redeemable 1:1 for native SOBY. WSOBY is a separate ERC-20 wrapper contract; its IBC denom and accounting must remain explicit so the same underlying SOBY is not counted twice.
 
@@ -39,7 +43,7 @@ The current WSOBY and SUSD contracts expose standard ERC-20 `transfer` / `transf
 
 ### 2. ICS-20 transfer path
 
-Use the ICS-20 precompile at `0x0000000000000000000000000000000000000802` for EVM-originated transfers of registered ERC-20s. The transfer call requires the source port/channel, denom, amount, sender, Osmosis receiver, timeout, and memo.
+Use the ICS-20 precompile at `0x0000000000000000000000000000000000000802` for EVM-originated transfers. Native SOBY can be transferred as `asobya` through ordinary ICS-20 without an ERC-20 pair. WSOBY and SUSD require their own enabled `OWNER_EXTERNAL` pairs if users are to transfer their ERC-20 balances through the precompile; the resulting bank denoms are separate from `asobya`. The transfer call requires the source port/channel, denom, amount, sender, Osmosis receiver, timeout, and memo.
 
 Do not send a production transfer until all of these are proven:
 
@@ -74,13 +78,19 @@ Moving assets from the existing pool to Osmosis redistributes liquidity; it does
 
 ### Code/test work
 
-- Add a reproducible read-only mainnet preflight for live EVM chain ID, active ICS-20 precompile, IBC clients/connections/channels, ERC-20 module params, and token-pair state. The preflight must use supported gRPC/JSON-RPC interfaces; do not treat the unimplemented ERC-20 REST route as a failed module.
-- Add local two-chain integration tests using the same Cosmos EVM/IBC versions as the node. Test WSOBY and SUSD independently.
+- A read-only preflight script is provided at `scripts/probe-ibc-readiness.sh`. It checks the live chain/EVM IDs, active ICS-20 precompile, IBC clients/connections/channels, ERC-20 module params, and WSOBY/SUSD token-pair state using gRPC/JSON-RPC; it does not submit transactions.
+- Cosmos EVM v0.6.0 already contains a two-chain IBC integration suite at `evmd/tests/ibc/ics20_erc20_conversion_test.go`, built around its two-chain IBC coordinator. SOBYA does not currently contain an equivalent app-specific two-chain test. Port/adapt this pattern against the SOBYA `App` and its exact app wiring before treating upstream tests as proof of SOBYA behavior. Test WSOBY and SUSD independently.
 - Test the complete lifecycle: ERC-20 → bank representation → IBC voucher on Osmosis → return packet → original ERC-20 release.
 - Include failed acknowledgement and timeout/refund tests, replay protection, decimals, fee handling, and exact escrow/supply invariants.
 - Add a release checklist for the relayer, client/connection/channel health, asset registry, wallet chain suggestion, and Osmosis deposit/withdraw/swap UI.
 
-### Mainnet/operator work
+### Read-only verification commands
+
+The `x/erc20` query service is gRPC-enabled and the module CLI exposes `sobyad query erc20 params` and `sobyad query erc20 token-pairs`. Its REST route registration is intentionally a no-op in Cosmos EVM v0.6.0; `UNIMPLEMENTED` from `/cosmos/erc20/...` is therefore expected. The gRPC service method is `/cosmos.evm.erc20.v1.Query/TokenPairs`.
+
+Run `scripts/probe-ibc-readiness.sh` from a trusted host with `sobyad`, `curl`, and `jq` installed, supplying the public RPC/REST/EVM-RPC/gRPC endpoints through environment variables. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
+
+## Mainnet/operator work
 
 These steps cannot be completed by a repository commit alone:
 
