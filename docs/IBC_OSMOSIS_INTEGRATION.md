@@ -95,7 +95,7 @@ SOBYA_RPC_URL=https://sobya-rpc.nodesafe-dapp.xyz \\
 SOBYA_REST_URL=https://sobya-api.nodesafe-dapp.xyz \\
 SOBYA_EVM_RPC_URL=https://sobya-evm-rpc.nodesafe-dapp.xyz \\
 SOBYA_GRPC_ADDR=https://sobya-grpc.nodesafe-dapp.xyz \\
-./scripts/probe-ibc-readiness.sh
+bash scripts/probe-ibc-readiness.sh
 ```
 
 Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
