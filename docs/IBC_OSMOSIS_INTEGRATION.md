@@ -110,7 +110,7 @@ This is a source-level compatibility review only. It does not substitute for a t
 
 ## SOBYA two-chain regression test
 
-`sobya/app/ibc_external_erc20_roundtrip_test.go` starts two in-process SOBYA applications using the same app wiring and the upstream Cosmos EVM v0.6.0 IBC test coordinator. It independently exercises two external ERC-20 test fixtures labelled WSOBY and SUSD: ERC-20-to-bank conversion, ICS-20 send, counterparty voucher creation, reverse transfer, source-side ERC-20 restoration, and escrow release.
+`sobya/app/ibc_external_erc20_roundtrip_test.go` starts two in-process SOBYA applications using the same app wiring and the upstream Cosmos EVM v0.6.0 IBC test coordinator. It independently exercises two external ERC-20 test fixtures labelled WSOBY and SUSD: the ICS-20 EVM precompile's automatic ERC-20-to-bank conversion and send, counterparty voucher creation, reverse transfer, source-side ERC-20 restoration, and escrow release.
 
 Important scope boundary: these are upstream minter/burner ERC-20 test fixtures, not the deployed WSOBY or vault-controlled SUSD production bytecode. This test validates the shared Cosmos EVM ERC-20/ICS-20 transport path and the SOBYA app wiring; it does not validate SUSD vault authorization, actual deployed contract compatibility, production balances, or an Osmosis relayer/pool. A separate contract-specific test using the actual SOBYA contract artifacts and a separate Osmosis counterpart test are still required.
 
