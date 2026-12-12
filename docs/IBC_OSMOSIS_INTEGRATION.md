@@ -88,7 +88,17 @@ Moving assets from the existing pool to Osmosis redistributes liquidity; it does
 
 The `x/erc20` query service is gRPC-enabled and the module CLI exposes `sobyad query erc20 params` and `sobyad query erc20 token-pairs`. Its REST route registration is intentionally a no-op in Cosmos EVM v0.6.0; `UNIMPLEMENTED` from `/cosmos/erc20/...` is therefore expected. The gRPC service method is `/cosmos.evm.erc20.v1.Query/TokenPairs`.
 
-Run `scripts/probe-ibc-readiness.sh` from a trusted host with `sobyad`, `curl`, and `jq` installed, supplying the public RPC/REST/EVM-RPC/gRPC endpoints through environment variables. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
+Run `scripts/probe-ibc-readiness.sh` from a trusted host with `sobyad`, `curl`, and `jq` installed. Example for the current public endpoints:
+
+```bash
+SOBYA_RPC_URL=https://sobya-rpc.nodesafe-dapp.xyz \\
+SOBYA_REST_URL=https://sobya-api.nodesafe-dapp.xyz \\
+SOBYA_EVM_RPC_URL=https://sobya-evm-rpc.nodesafe-dapp.xyz \\
+SOBYA_GRPC_ADDR=https://sobya-grpc.nodesafe-dapp.xyz \\
+./scripts/probe-ibc-readiness.sh
+```
+
+Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
 
 ## Mainnet/operator work
 
