@@ -157,6 +157,19 @@ func TestSOBYAExternalERC20IBCRoundTrip(t *testing.T) {
 			voucherBalance := appB.BankKeeper.GetBalance(chainB.GetContext(), receiverAddress, voucherDenom)
 			require.Equal(t, amount, voucherBalance.Amount, "destination must receive the exact IBC voucher amount")
 
+			// Receiving an IBC voucher must create the module-owned ERC-20
+			// extension mapping, while the source remains an externally owned pair.
+			sourcePairID := appA.Erc20Keeper.GetTokenPairID(chainA.GetContext(), fixture.denom)
+			sourcePair, found := appA.Erc20Keeper.GetTokenPair(chainA.GetContext(), sourcePairID)
+			require.True(t, found)
+			require.Equal(t, erc20types.OWNER_EXTERNAL, sourcePair.ContractOwner)
+
+			voucherPairID := appB.Erc20Keeper.GetTokenPairID(chainB.GetContext(), voucherDenom)
+			voucherPair, found := appB.Erc20Keeper.GetTokenPair(chainB.GetContext(), voucherPairID)
+			require.True(t, found, "counterparty IBC voucher must have an ERC-20 extension pair")
+			require.Equal(t, voucherDenom, voucherPair.Denom)
+			require.Equal(t, erc20types.OWNER_MODULE, voucherPair.ContractOwner)
+
 			// Return the voucher over the same channel. The source-side ERC-20
 			// middleware must restore the original external ERC-20 representation.
 			returnMsg := transfertypes.NewMsgTransfer(
