@@ -10,6 +10,15 @@ on:
       - "sobya/**"
       - "go.mod"
       - "go.sum"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/probe-ibc-readiness.sh"
+      - ".github/workflows/ibc-live-readiness.yml"
+      - "sobya/**"
+      - "go.mod"
+      - "go.sum"
   workflow_dispatch:
 
 permissions:
