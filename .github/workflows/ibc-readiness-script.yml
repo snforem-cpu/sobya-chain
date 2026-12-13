@@ -33,7 +33,12 @@ jobs:
           fi
           grep -q 'query_cli evm params' scripts/probe-ibc-readiness.sh
           grep -q 'query_cli erc20 token-pairs' scripts/probe-ibc-readiness.sh
-          grep -q 'args=(query "$@" --chain-id "$EXPECTED_COSMOS_CHAIN_ID" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)' scripts/probe-ibc-readiness.sh
+          grep -q 'grpc-addr = "$SOBYA_GRPC_ADDR"' scripts/probe-ibc-readiness.sh
+          grep -q '"$SOBYAD" --home "$QUERY_HOME" query' scripts/probe-ibc-readiness.sh
+          if grep -Eq 'args=\(query .*--grpc-addr|query .*--grpc-addr|--chain-id' scripts/probe-ibc-readiness.sh; then
+            echo "FAIL: unsupported query flags are passed on the command line" >&2
+            exit 1
+          fi
           grep -q 'SOBYA_GRPC_INSECURE' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
           echo "PASS: probe uses read-only queries and contains no transaction submission command."
