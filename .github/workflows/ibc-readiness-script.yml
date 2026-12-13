@@ -35,6 +35,10 @@ jobs:
           grep -q 'query_cli erc20 token-pairs' scripts/probe-ibc-readiness.sh
           grep -q 'grpc-addr = "$SOBYA_GRPC_ADDR"' scripts/probe-ibc-readiness.sh
           grep -q '"$SOBYAD" --home "$QUERY_HOME" query' scripts/probe-ibc-readiness.sh
+          if grep -Eq 'query .*--output|query .*--grpc-addr|query .*--chain-id' scripts/probe-ibc-readiness.sh; then
+            echo "FAIL: query subcommand receives unsupported flags" >&2
+            exit 1
+          fi
           if grep -Eq 'args=\(query .*--grpc-addr|query .*--grpc-addr|--chain-id' scripts/probe-ibc-readiness.sh; then
             echo "FAIL: unsupported query flags are passed on the command line" >&2
             exit 1
