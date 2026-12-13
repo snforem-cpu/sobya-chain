@@ -2,9 +2,14 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/big"
+	"math/rand"
+	"time"
 	"testing"
 
+	abci "github.com/cometbft/cometbft/abci/types"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/ethereum/go-ethereum/accounts/abi"
@@ -105,10 +110,56 @@ func deploySOBYAIBCFixture(t *testing.T, chain *evmibctesting.TestChain, name, s
 	}
 }
 
+// sendSOBYACosmosMsgs replaces the upstream test fee helper for IBC SDK messages.
+// Cosmos EVM v0.6.0 hard-codes aatom in FeeCoins(); SOBYA requires asobya.
+// This changes only the test transaction fee denomination, not production code.
+func sendSOBYACosmosMsgs(chain *evmibctesting.TestChain, msgs ...sdk.Msg) (*abci.ExecTxResult, error) {
+	chain.Coordinator.UpdateTimeForChain(chain)
+	sender := chain.SenderAccount
+	seq := sender.GetSequence()
+	defer func() { _ = sender.SetSequence(seq + 1) }()
+
+	tx, err := simutils.GenSignedMockTx(
+		rand.New(rand.NewSource(time.Now().UnixNano())), chain.TxConfig, msgs,
+		sdk.NewCoins(sdk.NewCoin(BaseDenom, sdkmath.NewInt(10_000_000_000_000_000))),
+		simutils.DefaultGenTxGas, chain.ChainID,
+		[]uint64{sender.GetAccountNumber()}, []uint64{seq}, chain.SenderPrivKey,
+	)
+	if err != nil { return nil, err }
+	txBytes, err := chain.TxConfig.TxEncoder()(tx)
+	if err != nil { return nil, err }
+	ctx := chain.GetContext()
+	res, err := chain.App.FinalizeBlock(&abci.RequestFinalizeBlock{
+		Height: chain.App.LastBlockHeight() + 1, Time: chain.ProposedHeader.GetTime(),
+		NextValidatorsHash: chain.NextVals.Hash(), Txs: [][]byte{txBytes},
+		ProposerAddress: ctx.BlockHeader().ProposerAddress,
+	})
+	if err != nil { return nil, err }
+	if len(res.TxResults) != 1 { return nil, fmt.Errorf("expected one transaction result, got %d", len(res.TxResults)) }
+	txResult := res.TxResults[0]
+	if _, err = chain.App.Commit(); err != nil { return txResult, err }
+	chain.LatestCommittedHeader = chain.CurrentTMClientHeader()
+	chain.TrustedValidators[uint64(chain.ProposedHeader.Height)] = chain.NextVals
+	chain.Vals = chain.NextVals
+	chain.NextVals = ibctesting.ApplyValSetChanges(chain, chain.Vals, res.ValidatorUpdates)
+	chain.Vals.IncrementProposerPriority(1)
+	chain.ProposedHeader = cmtproto.Header{
+		ChainID: chain.ChainID, Height: chain.App.LastBlockHeight() + 1,
+		AppHash: chain.App.LastCommitID().Hash, Time: chain.ProposedHeader.Time,
+		ValidatorsHash: chain.Vals.Hash(), NextValidatorsHash: chain.NextVals.Hash(),
+		ProposerAddress: chain.Vals.Proposer.Address,
+	}
+	if txResult.Code != 0 { return txResult, fmt.Errorf("%s/%d: %q", txResult.Codespace, txResult.Code, txResult.Log) }
+	chain.Coordinator.IncrementTime()
+	return txResult, nil
+}
 func TestSOBYAExternalERC20IBCRoundTrip(t *testing.T) {
 	coordinator := evmibctesting.NewCoordinator(t, 2, 0, setupSOBYAIBCApp)
 	chainA := coordinator.GetChain(evmibctesting.GetEvmChainID(1))
 	chainB := coordinator.GetChain(evmibctesting.GetEvmChainID(2))
+	// Upstream FeeCoins() is fixed to aatom; SOBYA IBC SDK messages must pay asobya.
+	chainA.SendMsgsOverride = func(msgs ...sdk.Msg) (*abci.ExecTxResult, error) { return sendSOBYACosmosMsgs(chainA, msgs...) }
+	chainB.SendMsgsOverride = func(msgs ...sdk.Msg) (*abci.ExecTxResult, error) { return sendSOBYACosmosMsgs(chainB, msgs...) }
 	appA := chainA.App.(*App)
 	appB := chainB.App.(*App)
 
