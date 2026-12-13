@@ -38,15 +38,25 @@ json_rpc() {
   curl --fail --silent --show-error --max-time 15 "$SOBYA_EVM_RPC_URL" \
     -H 'content-type: application/json' --data "$1"
 }
+# Configure gRPC through the standard Cosmos client.toml instead of passing
+# --grpc-addr to "query". SOBYA's generated Cobra query commands do not expose
+# that flag as a query argument; client config is read by the root command.
+QUERY_HOME="$(mktemp -d)"
+mkdir -p "$QUERY_HOME/config"
+cleanup_query_home() { rm -rf "$QUERY_HOME"; }
+trap cleanup_query_home EXIT
+cat >"$QUERY_HOME/config/client.toml" <<EOF
+chain-id = "$EXPECTED_COSMOS_CHAIN_ID"
+keyring-backend = "os"
+output = "json"
+node = "$SOBYA_RPC_URL"
+broadcast-mode = "sync"
+grpc-addr = "$SOBYA_GRPC_ADDR"
+grpc-insecure = ${SOBYA_GRPC_INSECURE:-false}
+EOF
+
 query_cli() {
-  local -a args
-  # The Cosmos SDK query command does not define --chain-id. The expected
-  # chain ID is independently verified from CometBFT status above.
-  args=(query "$@" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)
-  if [[ "${SOBYA_GRPC_INSECURE:-false}" == "true" ]]; then
-    args+=(--grpc-insecure)
-  fi
-  "$SOBYAD" "${args[@]}"
+  "$SOBYAD" --home "$QUERY_HOME" query "$@" --output json
 }
 
 echo "== SOBYA node identity =="
