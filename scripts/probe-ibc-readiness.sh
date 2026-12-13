@@ -56,7 +56,8 @@ grpc-insecure = ${SOBYA_GRPC_INSECURE:-false}
 EOF
 
 query_cli() {
-  "$SOBYAD" --home "$QUERY_HOME" query "$@" --output json
+  # Output format is set in client.toml; this CLI build exposes no query flags.
+  "$SOBYAD" --home "$QUERY_HOME" query "$@"
 }
 
 echo "== SOBYA node identity =="
