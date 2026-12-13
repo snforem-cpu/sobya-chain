@@ -1,6 +1,14 @@
 name: SOBYA Two-Chain ERC20 IBC Round-Trip
 
 on:
+  push:
+    branches:
+      - feat/ibc-osmosis-integration-readiness
+    paths:
+      - "sobya/app/**"
+      - "sobya/go.mod"
+      - "sobya/go.sum"
+      - ".github/workflows/ibc-two-chain-integration.yml"
   pull_request:
     branches:
       - main
