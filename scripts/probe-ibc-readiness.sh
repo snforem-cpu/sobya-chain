@@ -40,7 +40,9 @@ json_rpc() {
 }
 query_cli() {
   local -a args
-  args=(query "$@" --chain-id "$EXPECTED_COSMOS_CHAIN_ID" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)
+  # The Cosmos SDK query command does not define --chain-id. The expected
+  # chain ID is independently verified from CometBFT status above.
+  args=(query "$@" --grpc-addr "$SOBYA_GRPC_ADDR" --output json)
   if [[ "${SOBYA_GRPC_INSECURE:-false}" == "true" ]]; then
     args+=(--grpc-insecure)
   fi
