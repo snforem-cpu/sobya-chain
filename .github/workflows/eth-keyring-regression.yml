@@ -7,10 +7,12 @@ on:
       - feat/ibc-osmosis-integration-readiness
     paths:
       - 'sobya/**'
+      - 'scripts/probe-ibc-readiness.sh'
       - '.github/workflows/eth-keyring-regression.yml'
   pull_request:
     paths:
       - 'sobya/**'
+      - 'scripts/probe-ibc-readiness.sh'
       - '.github/workflows/eth-keyring-regression.yml'
   workflow_dispatch:
 
@@ -51,3 +53,32 @@ jobs:
       - name: Build SOBYA daemon with production build tags
         working-directory: sobya
         run: go build -mod=readonly ./cmd/sobyad
+
+  live-mainnet-readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: sobya/go.mod
+          cache: true
+          cache-dependency-path: sobya/go.sum
+
+      - name: Build SOBYA query CLI
+        working-directory: sobya
+        run: go build -mod=readonly -o /tmp/sobyad ./cmd/sobyad
+
+      - name: Run read-only live mainnet probe
+        env:
+          SOBYAD: /tmp/sobyad
+          SOBYA_RPC_URL: https://sobya-rpc.nodesafe-dapp.xyz
+          SOBYA_REST_URL: https://sobya-api.nodesafe-dapp.xyz
+          SOBYA_EVM_RPC_URL: https://sobya-evm-rpc.nodesafe-dapp.xyz
+          SOBYA_GRPC_ADDR: sobya-grpc.nodesafe-dapp.xyz:443
+          SOBYA_CHAIN_ID: sobya-1
+          SOBYA_EVM_CHAIN_ID: "357812033857"
+        run: bash scripts/probe-ibc-readiness.sh
