@@ -23,6 +23,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/snapshot"
 	"github.com/cosmos/cosmos-sdk/server"
 	cosmosevmserver "github.com/cosmos/evm/server"
+	evmcli "github.com/cosmos/evm/x/vm/client/cli"
+	erc20cli "github.com/cosmos/evm/x/erc20/client/cli"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	authcmd "github.com/cosmos/cosmos-sdk/x/auth/client/cli"
@@ -163,6 +165,8 @@ func queryCommand() *cobra.Command {
 	}
 
 	cmd.AddCommand(
+		evmcli.GetQueryCmd(),
+		erc20cli.GetQueryCmd(),
 		rpc.WaitTxCmd(),
 		rpc.ValidatorCommand(),
 		server.QueryBlockCmd(),
