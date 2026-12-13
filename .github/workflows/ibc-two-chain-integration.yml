@@ -37,4 +37,5 @@ jobs:
         working-directory: sobya
         env:
           GOMAXPROCS: 2
-        run: go test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip$' -count=1 -v
+        run: go test -tags=test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip
+ -count=1 -v
