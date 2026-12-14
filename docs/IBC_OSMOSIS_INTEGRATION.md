@@ -50,7 +50,7 @@ Do not send a production transfer until all of these are proven:
 - The standard `transfer` port is bound and transfer send/receive are enabled in the live module parameters.
 - The selected transfer channel is OPEN and its connection/client are OPEN and healthy on both chains.
 - A local two-chain native `asobya` test proves send, receive, voucher creation, return transfer, and voucher burn.
-- The packet amount, source debit, destination voucher, and restored source balance reconcile exactly.
+- The packet amount, source debit, destination voucher, and restored source balance reconcile after accounting for transaction and relayer fees.
 - Separate ERC-20 tests cover WSOBY/SUSD escrow and conversion only if those optional assets are later enabled.
 
 ### 3. Osmosis connection and asset listing
