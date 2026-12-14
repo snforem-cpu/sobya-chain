@@ -45,8 +45,25 @@ echo "INFO: native $SOBYA_BASE_DENOM transfer uses the standard ICS-20 bank path
 echo "INFO: WSOBY/SUSD ERC-20 token-pair registration is not required for native SOBY."
 
 clients="$(rest_get ibc/core/client/v1/client_states)"
+client_params="$(rest_get ibc/core/client/v1/params)"
+transfer_params="$(rest_get ibc/apps/transfer/v1/params)"
 connections="$(rest_get ibc/core/connection/v1/connections)"
 channels="$(rest_get ibc/core/channel/v1/channels)"
+
+allowed_clients="$(jq -c '.params.allowed_clients // .params.allowedClients // []' <<<"$client_params")"
+if jq -e --argjson allowed "$allowed_clients" '($allowed | index("*") != null) or ($allowed | index("07-tendermint") != null)' >/dev/null <<<"{}"; then
+  echo "PASS: 07-tendermint clients are permitted by live AllowedClients=$allowed_clients"
+else
+  echo "BLOCKER: live AllowedClients does not include 07-tendermint (or wildcard): $allowed_clients" >&2
+  echo "INFO: this requires the configured IBC governance authority to update client parameters; validators do not need to operate the relayer."
+fi
+
+send_enabled="$(jq -r '.params.send_enabled // .params.sendEnabled // "unknown"' <<<"$transfer_params")"
+receive_enabled="$(jq -r '.params.receive_enabled // .params.receiveEnabled // "unknown"' <<<"$transfer_params")"
+echo "INFO: transfer module send_enabled=$send_enabled receive_enabled=$receive_enabled"
+if [[ "$send_enabled" == "false" || "$receive_enabled" == "false" ]]; then
+  echo "BLOCKER: native ICS-20 transfer is disabled by live transfer module parameters." >&2
+fi
 
 client_count="$(jq -r '(.client_states // .identified_clients // []) | length' <<<"$clients")"
 connection_count="$(jq -r '(.connections // []) | length' <<<"$connections")"
