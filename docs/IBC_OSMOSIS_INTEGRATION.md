@@ -47,9 +47,8 @@ Native SOBY is the first target. It is a Cosmos bank coin (`asobya`) and uses th
 
 Do not send a production transfer until all of these are proven:
 
-- The precompile address is active in the live EVM parameters.
-- The selected transfer channel is OPEN and its connection/client are OPEN and healthy.
-- The token pair is registered and enabled.
+- The standard `transfer` port is bound and transfer send/receive are enabled in the live module parameters.
+- The selected transfer channel is OPEN and its connection/client are OPEN and healthy on both chains.
 - A local two-chain native `asobya` test proves send, receive, voucher creation, return transfer, and voucher burn.
 - The packet amount, source debit, destination voucher, and restored source balance reconcile exactly.
 - Separate ERC-20 tests cover WSOBY/SUSD escrow and conversion only if those optional assets are later enabled.
@@ -79,9 +78,10 @@ Moving assets from the existing pool to Osmosis redistributes liquidity; it does
 
 ### Code/test work
 
-- A read-only preflight script is provided at `scripts/probe-ibc-readiness.sh`. It checks the live chain/EVM IDs, active ICS-20 precompile, IBC clients/connections/channels, ERC-20 module params, and WSOBY/SUSD token-pair state using gRPC/JSON-RPC; it does not submit transactions.
-- Cosmos EVM v0.6.0 already contains a two-chain IBC integration suite at `evmd/tests/ibc/ics20_erc20_conversion_test.go`, built around its two-chain IBC coordinator. SOBYA does not currently contain an equivalent app-specific two-chain test. Port/adapt this pattern against the SOBYA `App` and its exact app wiring before treating upstream tests as proof of SOBYA behavior. Test WSOBY and SUSD independently.
-- Test the complete lifecycle: ERC-20 → bank representation → IBC voucher on Osmosis → return packet → original ERC-20 release.
+- A read-only preflight script is provided at `scripts/probe-ibc-readiness.sh`. It checks the live SOBYA chain identity and whether an external IBC client, open connection, and open `transfer` channel are visible. It does not require optional ERC-20 mappings and does not submit transactions.
+- `sobya/app/ibc_native_soby_roundtrip_test.go` exercises native `asobya` send, voucher receipt, return transfer, and voucher burn across two in-process SOBYA apps using standard ICS-20. This is the primary regression test for the user's native SOBY objective.
+- `sobya/app/ibc_external_erc20_roundtrip_test.go` separately exercises optional ERC-20 middleware fixtures. It does not deploy the production WSOBY/SUSD bytecode.
+- Test the complete native lifecycle: `asobya` → IBC voucher → return packet → restored `asobya`. Keep optional ERC-20 escrow/return tests separate.
 - Include failed acknowledgement and timeout/refund tests, replay protection, decimals, fee handling, and exact escrow/supply invariants.
 - Add a release checklist for the relayer, client/connection/channel health, asset registry, wallet chain suggestion, and Osmosis deposit/withdraw/swap UI.
 
@@ -121,8 +121,8 @@ go test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip
 
 These steps cannot be completed by a repository commit alone:
 
-- Query the live `x/erc20` params and token-pair state.
-- Confirm live EVM active static precompile parameters.
+- Query the live IBC client, connection, channel, and transfer-module parameters for the native `asobya` path.
+- Query `x/erc20` params, token-pair state, and active EVM precompile parameters only if WSOBY or SUSD ERC-20 transfers are separately being enabled.
 - Upgrade/restart validators only if a reviewed coordinated software upgrade is required.
 - Create and maintain the IBC clients, connection, channel, and relayer.
 - Submit any required governance proposal for ERC-20 module parameters or registration.
@@ -159,6 +159,6 @@ The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an E
 
 ## Completion criteria
 
-This integration is complete only when a real, low-value WSOBY and SUSD transfer succeeds from SOBYA to Osmosis and back, all token/bank escrow invariants reconcile, Osmosis can route a swap into at least one external quote asset, and the deposit/withdraw flows work from the supported wallet and Osmosis UI.
+The native SOBY integration is complete only when a real, low-value `asobya` transfer succeeds from SOBYA to Osmosis and back, voucher/source balances reconcile, Osmosis can route a swap into at least one external quote asset, and deposit/withdraw work from a supported wallet and Osmosis UI. WSOBY and SUSD transfers are separate optional milestones and must preserve their own token-pair, escrow, and supply invariants.
 
 A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
