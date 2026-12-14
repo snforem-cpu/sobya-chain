@@ -107,51 +107,29 @@ This is important for SUSD: its `mint` and `burnFrom` remain restricted to the o
 
 This is a source-level compatibility review only. It does not substitute for a test against the exact deployed bytecode and live token-pair mappings on Mainnet.
 
-## SOBYA two-chain regression test
+## SOBYA two-chain regression tests
 
-`sobya/app/ibc_external_erc20_roundtrip_test.go` starts two in-process SOBYA applications using the same app wiring and the upstream Cosmos EVM v0.6.0 IBC test coordinator. It independently exercises two external ERC-20 test fixtures labelled WSOBY and SUSD: the ICS-20 EVM precompile's automatic ERC-20-to-bank conversion and send, counterparty voucher creation, reverse transfer, source-side ERC-20 restoration, and escrow release.
+`sobya/app/ibc_native_soby_roundtrip_test.go` exercises native `asobya` send, voucher receipt, return transfer, and voucher burn across two in-process SOBYA applications using standard ICS-20. This is the primary regression test for the native SOBY objective and does not require WSOBY/SUSD ERC-20 token-pair registrations or the EVM ICS-20 precompile.
 
-Important scope boundary: these are upstream minter/burner ERC-20 test fixtures, not the deployed WSOBY or vault-controlled SUSD production bytecode. This test validates the shared Cosmos EVM ERC-20/ICS-20 transport path and the SOBYA app wiring; it does not validate SUSD vault authorization, actual deployed contract compatibility, production balances, or an Osmosis relayer/pool. A separate contract-specific test using the actual SOBYA contract artifacts and a separate Osmosis counterpart test are still required.
+`sobya/app/ibc_external_erc20_roundtrip_test.go` separately exercises optional ERC-20 middleware fixtures labelled WSOBY and SUSD. These fixtures are not the deployed WSOBY or vault-controlled SUSD production bytecode and do not establish live-mainnet compatibility.
 
-The targeted CI command is:
+The targeted CI command runs both paths:
 
 ```bash
 cd sobya
-go test -mod=readonly ./app -run '^TestSOBYAExternalERC20IBCRoundTrip
-
-These steps cannot be completed by a repository commit alone:
-
-- Query the live IBC client, connection, channel, and transfer-module parameters for the native `asobya` path.
-- Query `x/erc20` params, token-pair state, and active EVM precompile parameters only if WSOBY or SUSD ERC-20 transfers are separately being enabled.
-- Upgrade/restart validators only if a reviewed coordinated software upgrade is required.
-- Create and maintain the IBC clients, connection, channel, and relayer.
-- Submit any required governance proposal for ERC-20 module parameters or registration.
-- Publish the chain/asset registry changes and test the Osmosis UI.
-- Approve a specific liquidity allocation after reviewing the effect on SOBYA DEX and SUSD backing.
-
-## Version and security gate
-
-The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an ERC-20 IBC refund-reconversion fix and is documented upstream as a state-breaking coordinated upgrade. Do not change the dependency version as an isolated code edit. Review the complete release notes, migration path, SDK/CometBFT compatibility, and validator coordination before deciding on an upgrade.
-
-## Completion criteria
-
-The native SOBY integration is complete only when a real, low-value `asobya` transfer succeeds from SOBYA to Osmosis and back, voucher/source balances reconcile, Osmosis can route a swap into at least one external quote asset, and deposit/withdraw work from a supported wallet and Osmosis UI. WSOBY and SUSD transfers are separate optional milestones and must preserve their own token-pair, escrow, and supply invariants.
-
-A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
- -count=1 -v
+go test -tags=test -mod=readonly ./app -run '^TestSOBYA(NativeSOBY|ExternalERC20)IBCRoundTrip$' -count=1 -v
 ```
 
 ## Mainnet/operator work
 
 These steps cannot be completed by a repository commit alone:
 
-- Query the live `x/erc20` params and token-pair state.
-- Confirm live EVM active static precompile parameters.
-- Upgrade/restart validators only if a reviewed coordinated software upgrade is required.
-- Create and maintain the IBC clients, connection, channel, and relayer.
-- Submit any required governance proposal for ERC-20 module parameters or registration.
-- Publish the chain/asset registry changes and test the Osmosis UI.
-- Approve a specific liquidity allocation after reviewing the effect on SOBYA DEX and SUSD backing.
+- Verify the live native IBC transfer module parameters and the SOBYA-side client, connection, and transfer channel.
+- Have the network operators establish and maintain the matching Osmosis client, connection, channel, and relayer in both directions.
+- Verify packet acknowledgements, timeout/refund behavior, and a low-value native `asobya` round trip before public use.
+- Publish the chain/asset registry metadata and validate wallet deposit/withdraw flows.
+- Query `x/erc20` parameters, token-pair state, and EVM precompile parameters only if WSOBY or SUSD transfers are separately being enabled.
+- Approve any liquidity allocation only after reviewing live balances, LP ownership, pool reserves, SUSD supply, and vault collateral. No existing DEX liquidity or reserve-backed SUSD is to be moved without a separate impact and solvency review.
 
 ## Version and security gate
 
