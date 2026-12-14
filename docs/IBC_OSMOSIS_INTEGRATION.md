@@ -13,6 +13,20 @@ Enable holders to move native SOBY (`asobya`) from SOBYA to Osmosis through stan
 - `x/erc20` does not register REST routes in Cosmos EVM v0.6.0. Therefore an HTTP `/cosmos/erc20/v1/token_pairs` response of `UNIMPLEMENTED` is not evidence that the module or mappings are absent. Query the module over its supported gRPC/query interface or inspect state with an authorized node query.
 - The live REST observations supplied during this investigation showed no IBC clients and no channels, and only a localhost connection. There is no live SOBYA↔Osmosis path demonstrated by those observations.
 
+## Do validators need to operate or authorize the IBC setup?
+
+The IBC protocol does not require a validator to run Hermes or personally create the client, connection, or channel. A separately controlled account can submit the standard IBC messages, and an independently operated relayer can submit the counterparty handshake and packet updates. Those transactions are still included in blocks and finalized by SOBYA's validator consensus; this is not a way to bypass consensus.
+
+The deciding chain-specific permission is the live IBC client parameter `AllowedClients`. If it contains `*` or `07-tendermint`, a normal signer can create the Tendermint client without a governance parameter change. If it excludes `07-tendermint`, the configured IBC governance authority must update that parameter first. This is a governance-authority requirement, not a requirement for validators to operate the relayer. The live parameter must be queried; do not infer it from source defaults.
+
+The read-only probe now queries:
+
+- `/ibc/core/client/v1/params` for `AllowedClients` and whether `07-tendermint` (or `*`) is permitted.
+- `/ibc/apps/transfer/v1/params` for the live ICS-20 `send_enabled` and `receive_enabled` switches.
+- Existing client, connection, and channel state to determine whether the SOBYA side of the path is already established.
+
+No transactions are submitted by this probe. An independent signer and relayer still need funded fees, reliable RPC access, valid counterparty configuration for Osmosis, and permission to submit normal transactions. The relayer's account does not need validator keys. Validators remain necessary only as the consensus set that processes all chain transactions.
+
 ## Intended asset path
 
 ### 1. Optional WSOBY and SUSD ERC-20 token-pair registration
