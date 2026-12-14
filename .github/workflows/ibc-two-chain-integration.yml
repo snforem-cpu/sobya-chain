@@ -41,10 +41,9 @@ jobs:
           cache: true
           cache-dependency-path: sobya/go.sum
 
-      - name: Run two-chain external ERC20 round-trip test
+      - name: Run native and optional ERC20 two-chain round-trip tests
         working-directory: sobya
         env:
           GOMAXPROCS: 2
         run: |
-          go test -tags=test -mod=readonly ./app -run '^TestSOBYA(NativeSOBY|ExternalERC20)IBCRoundTrip
- -count=1 -v
+          go test -tags=test -mod=readonly ./app -run '^TestSOBYA(NativeSOBY|ExternalERC20)IBCRoundTrip$' -count=1 -v
