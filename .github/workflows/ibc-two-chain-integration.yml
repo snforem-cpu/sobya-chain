@@ -1,4 +1,4 @@
-name: SOBYA Two-Chain ERC20 IBC Round-Trip
+name: SOBYA Native and ERC20 IBC Round-Trip
 
 on:
   push:
