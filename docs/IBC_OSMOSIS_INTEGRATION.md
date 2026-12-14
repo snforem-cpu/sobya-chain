@@ -80,6 +80,36 @@ After the channel is proven:
 
 An unverified asset may be available with the frontend's unverified-assets setting enabled. Verified/default visibility has separate liquidity and market-depth requirements.
 
+## Independent signer and relayer execution runbook
+
+The latest read-only Mainnet probe observed `AllowedClients=["*"]`, `send_enabled=true`, and `receive_enabled=true`. Therefore the live client allow-list does not require a governance change to create a `07-tendermint` client, and the native transfer module is not disabled. This does not create any IBC state: the same probe observed zero clients, zero external open connections, and zero transfer channels.
+
+### Roles and keys
+
+- **Independent transaction signer:** a normal SOBYA account with enough native `asobya` for transaction fees. It signs ordinary IBC create-client, connection-handshake, channel-handshake, and (later) test-transfer transactions. It is not a validator key and does not need validator consensus privileges.
+- **Osmosis-side signer:** an account able to submit the matching IBC handshake messages on Osmosis and pay its fees. This can be a separately controlled operations account.
+- **Hermes relayer:** a continuously running process with RPC access to both chains and funded relayer accounts. It relays client updates, connection/channel handshake messages where configured, packets, acknowledgements, and timeout proofs. It must never hold validator consensus keys.
+- **Validators:** continue normal consensus and include valid transactions in blocks. No validator needs to run Hermes or disclose validator keys. A transaction cannot bypass consensus.
+
+### Ordered execution gates
+
+1. Collect and verify trusted SOBYA and Osmosis CometBFT RPC endpoints, REST/gRPC endpoints supported by the chosen Hermes release, chain IDs (`sobya-1` and `osmosis-1`), genesis hashes, current heights, and chain timing/unbonding parameters. Do not guess endpoints or trusting periods.
+2. Provision a dedicated operations signer on each chain. Fund only the estimated transaction and relayer fees. Keep seed phrases and private keys outside the repository, CI logs, chat, and relayer configuration committed to Git.
+3. Configure a mutually reachable Hermes instance with both chain IDs, RPC endpoints, account key names, address prefixes, gas settings, and chain-specific trusting-period settings. Pin and record the Hermes release used; validate the configuration before starting it.
+4. Create a Tendermint light client for the counterparty on each chain (client type `07-tendermint`). Verify both clients are active and their latest heights advance. Stop if either client is frozen, expired, or cannot verify headers.
+5. Complete the connection handshake on both chains (INIT, TRY, ACK, CONFIRM) and verify both connection ends are `OPEN` and reference the intended counterparty clients.
+6. Complete the channel handshake on port `transfer` on both chains using unordered ordering and version `ics20-1`. Verify both channel ends are `OPEN`, their connection hops reference the new connection, and the counterparty port/channel identifiers match.
+7. Start Hermes packet relaying and verify client updates, packet commitments, acknowledgements, and relayer health in both directions. Keep the relayer online; IBC does not relay packets by itself.
+8. Only after all previous gates pass, submit a separately approved low-value native `asobya` transfer to a controlled Osmosis address. Verify voucher denom, acknowledgement, balances, return transfer, voucher burn, and fee-adjusted reconciliation.
+9. Only after a successful round trip, publish the channel identifiers and asset metadata, then separately evaluate a real quote-asset liquidity route. IBC channel creation alone does not create a swap market.
+
+### Stop conditions and authority boundary
+
+- If the live `AllowedClients` excludes `07-tendermint`, stop and request the configured IBC parameter/governance authority to update it; do not attempt to bypass the restriction.
+- If the independent signer cannot submit ordinary IBC messages because of an account-level or chain-level authorization rule, identify the exact authority required before proceeding. This is distinct from asking validators to operate the relayer.
+- Do not use validator consensus keys for transaction signing or relaying. Do not disable transfer safety checks, change consensus settings, upgrade the chain, or move DEX/SUSD reserve assets as part of this procedure.
+- No production transaction is authorized by this document. Each Mainnet handshake and test transfer requires an explicit operator-approved execution window and a reviewed transaction plan.
+
 ## Liquidity and market access
 
 IBC transports assets; it does not create a trading market. For SOBY to be swappable into USDC, USDT, ATOM, OSMO, or another asset on Osmosis, there must be a usable pool or route with real quote-side liquidity.
