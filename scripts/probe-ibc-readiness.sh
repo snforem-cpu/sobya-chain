@@ -11,6 +11,7 @@ for name in "${required[@]}"; do
 done
 
 EXPECTED_COSMOS_CHAIN_ID="${SOBYA_CHAIN_ID:-sobya-1}"
+SOBYA_BASE_DENOM="${SOBYA_BASE_DENOM:-asobya}"
 for tool in curl jq; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "FAIL: required command not found: $tool" >&2
