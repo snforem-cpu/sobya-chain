@@ -2,7 +2,7 @@
 
 ## Objective
 
-Enable holders to move SOBYA ecosystem assets from SOBYA to Osmosis and trade them there against assets with existing Osmosis liquidity, then return the assets to SOBYA. Native SOBY remains the chain's gas and staking coin. This document is an implementation and release gate; it does not authorize mainnet transactions, validator restarts, software upgrades, or liquidity movements.
+Enable holders to move native SOBY (`asobya`) from SOBYA to Osmosis through standard ICS-20, trade it against assets with existing Osmosis liquidity, and return it to SOBYA. WSOBY and SUSD are optional separate ERC-20 assets; neither is required to make native SOBY transferable. This document is an implementation and release gate; it does not authorize mainnet transactions, validator restarts, software upgrades, or liquidity movements.
 
 ## Findings from the current `main` source
 
@@ -15,7 +15,7 @@ Enable holders to move SOBYA ecosystem assets from SOBYA to Osmosis and trade th
 
 ## Intended asset path
 
-### 1. WSOBY and SUSD token-pair registration
+### 1. Optional WSOBY and SUSD ERC-20 token-pair registration
 
 `x/erc20` v0.6.0 registers an external ERC-20 with `MsgRegisterERC20`. Registration creates a distinct bank denomination of the form `erc20:<contract-address>` and an `OWNER_EXTERNAL` token pair; it does **not** map that contract onto native `asobya`, and it does not create a swap pool. The `RegisterERC20` message is permissionless only when the live `PermissionlessRegistration` parameter is true; otherwise it requires the governance authority. Query the live state with the node's CLI over gRPC: `sobyad query erc20 params` and `sobyad query erc20 token-pairs` (the REST route is not registered in v0.6.0).
 
@@ -41,17 +41,18 @@ SUSD must also retain its own denomination and supply controls. Its contract res
 
 The current WSOBY and SUSD contracts expose standard ERC-20 `transfer` / `transferFrom` methods and 18 decimals. That is a useful compatibility prerequisite, not a completed interoperability test.
 
-### 2. ICS-20 transfer path
+### 2. Required native SOBY ICS-20 transfer path
 
-Use the ICS-20 precompile at `0x0000000000000000000000000000000000000802` for EVM-originated transfers. Native SOBY can be transferred as `asobya` through ordinary ICS-20 without an ERC-20 pair. WSOBY and SUSD require their own enabled `OWNER_EXTERNAL` pairs if users are to transfer their ERC-20 balances through the precompile; the resulting bank denoms are separate from `asobya`. The transfer call requires the source port/channel, denom, amount, sender, Osmosis receiver, timeout, and memo.
+Native SOBY is the first target. It is a Cosmos bank coin (`asobya`) and uses the standard `ibc-transfer` ICS-20 `MsgTransfer` path. It does not require an ERC-20 token pair, WSOBY registration, SUSD registration, or the EVM ICS-20 precompile. The ICS-20 precompile at `0x0000000000000000000000000000000000000802` is relevant only when an EVM contract/user is transferring ERC-20 balances. WSOBY and SUSD require their own enabled `OWNER_EXTERNAL` pairs for that separate route, and their bank denoms remain distinct from `asobya`. The transfer call requires the source port/channel, denom, amount, sender, Osmosis receiver, timeout, and memo.
 
 Do not send a production transfer until all of these are proven:
 
 - The precompile address is active in the live EVM parameters.
 - The selected transfer channel is OPEN and its connection/client are OPEN and healthy.
 - The token pair is registered and enabled.
-- A local two-chain test proves send, receive, acknowledgement error, timeout/refund, and return transfer.
-- The packet amount, ERC-20 escrow, bank representation, and total supply reconcile exactly at each stage.
+- A local two-chain native `asobya` test proves send, receive, voucher creation, return transfer, and voucher burn.
+- The packet amount, source debit, destination voucher, and restored source balance reconcile exactly.
+- Separate ERC-20 tests cover WSOBY/SUSD escrow and conversion only if those optional assets are later enabled.
 
 ### 3. Osmosis connection and asset listing
 
@@ -88,17 +89,15 @@ Moving assets from the existing pool to Osmosis redistributes liquidity; it does
 
 The `x/erc20` query service is gRPC-enabled and the module CLI exposes `sobyad query erc20 params` and `sobyad query erc20 token-pairs`. Its REST route registration is intentionally a no-op in Cosmos EVM v0.6.0; `UNIMPLEMENTED` from `/cosmos/erc20/...` is therefore expected. The gRPC service method is `/cosmos.evm.erc20.v1.Query/TokenPairs`.
 
-Run `scripts/probe-ibc-readiness.sh` from a trusted host with `sobyad`, `curl`, and `jq` installed. Example for the current public endpoints:
+Run `scripts/probe-ibc-readiness.sh` from a trusted host with `curl` and `jq` installed:
 
 ```bash
 SOBYA_RPC_URL=https://sobya-rpc.nodesafe-dapp.xyz \\
 SOBYA_REST_URL=https://sobya-api.nodesafe-dapp.xyz \\
-SOBYA_EVM_RPC_URL=https://sobya-evm-rpc.nodesafe-dapp.xyz \\
-SOBYA_GRPC_ADDR=sobya-grpc.nodesafe-dapp.xyz:443 \\
 bash scripts/probe-ibc-readiness.sh
 ```
 
-Set `SOBYAD` if the node binary is not named `sobyad` or is not on `PATH`. The gRPC address is a host:port target and TLS is used by default; set `SOBYA_GRPC_INSECURE=true` only for a trusted plaintext gRPC endpoint. The script supplies the required `--chain-id` flag on module queries. The script is read-only and reports missing mappings or IBC links as blockers; it never registers tokens or sends packets.
+The script is read-only. It reports missing external IBC clients, connections, or transfer channels as blockers. It intentionally does not require `sobyad`, gRPC, EVM RPC, or ERC-20 token-pair registrations for the native SOBY path.
 
 ## Production contract compatibility review (source-level)
 
@@ -136,7 +135,7 @@ The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an E
 
 ## Completion criteria
 
-This integration is complete only when a real, low-value WSOBY and SUSD transfer succeeds from SOBYA to Osmosis and back, all token/bank escrow invariants reconcile, Osmosis can route a swap into at least one external quote asset, and the deposit/withdraw flows work from the supported wallet and Osmosis UI.
+The native SOBY integration is complete only when a real, low-value `asobya` transfer succeeds from SOBYA to Osmosis and back, voucher/source balances reconcile, Osmosis can route a swap into at least one external quote asset, and deposit/withdraw work from a supported wallet and Osmosis UI. WSOBY and SUSD transfers are separate optional milestones and must preserve their own token-pair, escrow, and supply invariants.
 
 A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
  -count=1 -v
