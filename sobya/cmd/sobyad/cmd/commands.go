@@ -189,6 +189,10 @@ func txCommand() *cobra.Command {
 	}
 
 	cmd.AddCommand(
+		// Cosmos EVM's x/erc20 tx CLI is not included by this custom root
+		// command. Register it explicitly so operators can submit the
+		// permissionless MsgRegisterERC20 transaction when authorized.
+		erc20cli.NewTxCmd(),
 		authcmd.GetSignCommand(),
 		authcmd.GetSignBatchCommand(),
 		authcmd.GetMultiSignCommand(),
