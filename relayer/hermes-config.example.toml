@@ -1,0 +1,66 @@
+[global]
+log_level = 'info'
+
+[mode]
+[mode.clients]
+enabled = true
+refresh = true
+misbehaviour = true
+
+[mode.connections]
+enabled = true
+
+[mode.channels]
+enabled = true
+
+[mode.packets]
+enabled = true
+clear_interval = 100
+clear_on_start = true
+tx_confirmation = true
+
+# Candidate production configuration. No private keys or mnemonics are stored here.
+# SOBYA gas price follows the repository's enforced app.toml policy; confirm the
+# live validator minimum with BonyNode before any transaction is broadcast.
+# Osmosis gas price follows its Chain Registry fixed_min_gas_price.
+[[chains]]
+id = 'sobya-1'
+type = 'CosmosSdk'
+rpc_addr = 'https://sobya-rpc.bonynode.online:443'
+grpc_addr = 'https://sobya-grpc.bonynode.online:443'
+event_source = { mode = 'push', url = 'wss://sobya-rpc.bonynode.online/websocket', batch_delay = '500ms' }
+rpc_timeout = '10s'
+account_prefix = 'sobya'
+key_name = 'sobya-ops'
+store_prefix = 'ibc'
+default_gas = 500000
+max_gas = 4000000
+gas_price = { price = 1000000000, denom = 'asobya' }
+gas_multiplier = 1.1
+max_msg_num = 30
+max_tx_size = 2097152
+clock_drift = '5s'
+max_block_time = '30s'
+trusting_period = '7days'
+address_type = { derivation = 'cosmos' }
+
+[[chains]]
+id = 'osmosis-1'
+type = 'CosmosSdk'
+rpc_addr = 'https://rpc.osmosis.zone:443'
+grpc_addr = 'https://grpc.osmosis.zone:443'
+event_source = { mode = 'push', url = 'wss://rpc.osmosis.zone/websocket', batch_delay = '500ms' }
+rpc_timeout = '10s'
+account_prefix = 'osmo'
+key_name = 'osmosis-ops'
+store_prefix = 'ibc'
+default_gas = 500000
+max_gas = 4000000
+gas_price = { price = 0.03, denom = 'uosmo' }
+gas_multiplier = 1.1
+max_msg_num = 30
+max_tx_size = 2097152
+clock_drift = '5s'
+max_block_time = '30s'
+trusting_period = '7days'
+address_type = { derivation = 'cosmos' }
