@@ -38,6 +38,12 @@ jobs:
           grep -q '07-tendermint' scripts/probe-ibc-readiness.sh
           grep -q 'sync_info.catching_up' scripts/probe-ibc-readiness.sh
           grep -q 'catching_up=false' scripts/probe-ibc-readiness.sh
+          false_value="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<< '{"result":{"sync_info":{"catching_up":false}}}')"
+          true_value="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<< '{"result":{"sync_info":{"catching_up":true}}}')"
+          [[ "$false_value" == "false" && "$true_value" == "true" ]] || {
+            echo "FAIL: catching_up boolean parsing regressed (false=$false_value true=$true_value)" >&2
+            exit 1
+          }
           grep -q 'ibc/core/connection/v1/connections' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
           grep -q 'open_transfer_channels' scripts/probe-ibc-readiness.sh
