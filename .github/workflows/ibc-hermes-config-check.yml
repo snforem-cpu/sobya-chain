@@ -43,9 +43,9 @@ jobs:
         run: hermes --config relayer/hermes-config.example.toml config validate
       - name: Check both chains without signing or broadcasting (BonyNode)
         run: hermes --config relayer/hermes-config.example.toml health-check
-      - name: Compare NodeSafe as SOBYA RPC fallback
+      - name: Compare BonyNode as SOBYA RPC fallback
         run: |
           set -euo pipefail
           cp relayer/hermes-config.example.toml /tmp/hermes-nodesafe.toml
-          sed -i 's/bonynode.online/nodesafe-dapp.xyz/g' /tmp/hermes-nodesafe.toml
+          sed -i 's/nodesafe-dapp.xyz/bonynode.online/g' /tmp/hermes-nodesafe.toml
           hermes --config /tmp/hermes-nodesafe.toml health-check
