@@ -112,11 +112,34 @@ The latest read-only Mainnet probe observed `AllowedClients=["*"]`, `send_enable
 
 ## Liquidity and market access
 
-IBC transports assets; it does not create a trading market. For SOBY to be swappable into USDC, USDT, ATOM, OSMO, or another asset on Osmosis, there must be a usable pool or route with real quote-side liquidity.
+IBC transports assets; it does not create a trading market. For SOBY to be swappable into USDC, USDT, ATOM, OSMO, or another asset on Osmosis, there must be a usable route and real quote-side liquidity at every conversion step.
 
-The intended low-capital approach is to evaluate a conservative allocation from assets already held outside the existing SOBYA DEX pool. Do not assume the historical wallet reserve or old pool balances are still available. First read the live balances, LP ownership, pool reserves, SUSD supply/debt, and vault collateral. Never withdraw from the existing DEX pool or move reserve-backed SUSD without a separate impact and solvency calculation.
+### Non-negotiable constraint: reuse existing SOBYA assets
 
-Moving assets from the existing pool to Osmosis redistributes liquidity; it does not create new liquidity. If no quote asset can be supplied, the Osmosis listing may exist but users will not have a meaningful route into other currencies.
+The project objective is to avoid a new capital deposit and evaluate reuse of the existing SOBYA DEX assets. This does **not** mean the same token units can simultaneously remain in the SOBYA pool and fund an independent Osmosis pool.
+
+There are only three honest designs:
+
+1. **Reallocate a portion of existing WSOBY/SUSD:** withdraw a measured amount from the current SOBYA pool or another verified project-controlled balance, transfer it through the appropriate IBC path, and use it on Osmosis. This avoids a new deposit but reduces the source pool's depth by the amount moved. No withdrawal or transfer is authorized by this document.
+2. **Cross-chain intent / solver route:** keep the SOBYA pool intact and let a solver execute the SOBY↔SUSD leg against the existing SOBYA DEX while settling the user's other-chain asset on Osmosis. This preserves the source pool, but the solver must have inventory or a committed counterparty/market-maker to pay the destination asset before or while the source leg settles. It is not a zero-liquidity design; it relocates inventory and introduces solver, settlement, pricing, timeout, and counterparty risks.
+3. **Use SUSD as the Osmosis quote asset:** transfer existing SUSD through the ERC-20 IBC middleware (after live token-pair and deployed-bytecode checks) and pair it with SOBY on Osmosis. This can create a SOBY/SUSD market using existing project assets, but it does not by itself make SUSD redeemable for USDC/USDT. A separate SUSD↔USDC/USDT route with real external quote liquidity or a legally and operationally enforceable redemption facility is still required.
+
+Do not describe the existing 70,000 USD custody certificate as on-chain USDC liquidity or as freely redeemable collateral. The certificate supports the stated SUSD reserve claim; it is not itself a transferable quote asset on Osmosis.
+
+### Mandatory pre-move accounting
+
+Before choosing design 1 or 3, obtain fresh on-chain values and reconcile:
+
+- SOBYA DEX pair reserves, LP total supply, and the project's actual LP token balance/ownership.
+- WSOBY and SUSD contract balances held by the pool, vault, and project-controlled accounts.
+- SUSD total supply, vault debt, escrowed collateral, and the reserve/custody terms applicable to circulating SUSD.
+- The exact proposed transfer amount, expected IBC voucher denom, fees, and remaining SOBYA DEX reserves/depth after withdrawal.
+
+Show the before/after reserve ratios and price impact for representative trades. Never assume the historical wallet reserve or old pool balances are still available. Never withdraw from the existing DEX pool or move reserve-backed SUSD without a separate impact and solvency calculation **and explicit user approval**.
+
+### Decision gate
+
+The implementation must first complete the native SOBY IBC channel and round-trip. Then test the selected quote-asset route on a local two-chain environment. Only after the route, escrow accounting, and return path are proven should a small, explicitly approved mainnet test be planned. A channel, asset listing, or voucher alone is not evidence of a live swap market.
 
 ## Required implementation and test work
 
