@@ -1,0 +1,41 @@
+name: SOBYA and Osmosis IBC Endpoint Preflight (read-only)
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/probe-ibc-two-chain-endpoints.sh"
+      - ".github/workflows/ibc-two-chain-endpoint-preflight.yml"
+  push:
+    branches:
+      - feat/ibc-osmosis-integration-readiness
+    paths:
+      - "scripts/probe-ibc-two-chain-endpoints.sh"
+      - ".github/workflows/ibc-two-chain-endpoint-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sobya-osmosis-endpoint-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  endpoint-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate read-only script syntax and safety
+        run: |
+          set -euo pipefail
+          bash -n scripts/probe-ibc-two-chain-endpoints.sh
+          if grep -Eiq 'sobyad[[:space:]]+tx|eth_send(Transaction|RawTransaction)|/cosmos/[^ ]*/tx/' scripts/probe-ibc-two-chain-endpoints.sh; then
+            echo "FAIL: transaction/broadcast command found in read-only probe" >&2
+            exit 1
+          fi
+      - name: Probe both live networks without signing or broadcasting
+        run: bash scripts/probe-ibc-two-chain-endpoints.sh
