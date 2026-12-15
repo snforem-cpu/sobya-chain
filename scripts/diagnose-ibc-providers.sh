@@ -47,7 +47,7 @@ probe_pair() {
       if [[ "$height" == "$rest_height" ]]; then echo "RPC_REST_HEIGHT_MATCH=true"; else echo "RPC_REST_HEIGHT_MATCH=false"; fi
     fi
     if [[ -n "$rpc_hash" && -n "$rest_hash" ]]; then
-      rest_hash_hex="$(printf '%s' "$rest_hash" | base64 -d 2>/dev/null | od -An -tx1 | tr -d ' \\n' | tr '[:lower:]' '[:upper:]')"
+      rest_hash_hex="$(printf '%s' "$rest_hash" | base64 -d 2>/dev/null | od -An -tx1 | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
       if [[ -n "$rest_hash_hex" && "${rpc_hash^^}" == "$rest_hash_hex" ]]; then echo "RPC_REST_HASH_MATCH=true"; else echo "RPC_REST_HASH_MATCH=false (REST hash is base64; RPC hash is hex)"; fi
     fi
   else
