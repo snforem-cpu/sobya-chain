@@ -26,9 +26,9 @@ tx_confirmation = true
 [[chains]]
 id = 'sobya-1'
 type = 'CosmosSdk'
-rpc_addr = 'https://sobya-rpc.bonynode.online:443'
-grpc_addr = 'https://sobya-grpc.bonynode.online:443'
-event_source = { mode = 'push', url = 'wss://sobya-rpc.bonynode.online/websocket', batch_delay = '500ms' }
+rpc_addr = 'https://sobya-rpc.nodesafe-dapp.xyz:443'
+grpc_addr = 'https://sobya-grpc.nodesafe-dapp.xyz:443'
+event_source = { mode = 'push', url = 'wss://sobya-rpc.nodesafe-dapp.xyz/websocket', batch_delay = '500ms' }
 rpc_timeout = '10s'
 account_prefix = 'sobya'
 key_name = 'sobya-ops'
