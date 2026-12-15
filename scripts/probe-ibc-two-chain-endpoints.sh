@@ -28,8 +28,14 @@ probe_chain() {
   catching="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
   [[ "$chain" == "$expected" ]] || { echo "FAIL: $name chain ID '$chain' != '$expected'" >&2; return 1; }
   [[ "$height" =~ ^[0-9]+$ ]] && (( height > 0 )) || { echo "FAIL: $name invalid height '$height'" >&2; return 1; }
-  [[ "$catching" == "false" ]] || { echo "FAIL: $name RPC reports catching_up=$catching" >&2; return 1; }
-  echo "PASS: $name chain=$chain height=$height catching_up=$catching"
+  if [[ "$catching" == "false" ]]; then
+    echo "PASS: $name chain=$chain height=$height catching_up=false"
+  else
+    # A lagging public RPC can still answer read-only parameter/state queries.
+    # Keep the preflight diagnostic useful, but never treat it as safe for a
+    # client update or handshake until an independently verified synced RPC is used.
+    echo "WARN: $name RPC reports catching_up=$catching; endpoint identity is valid, but do not use this RPC for IBC handshakes until synced." >&2
+  fi
 
   echo "== $name IBC module parameters =="
   local client_params transfer_params allowed send receive
