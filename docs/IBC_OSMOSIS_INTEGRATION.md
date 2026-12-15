@@ -184,3 +184,16 @@ The repository currently pins Cosmos EVM v0.6.0. Cosmos EVM v0.6.6 includes an E
 The native SOBY integration is complete only when a real, low-value `asobya` transfer succeeds from SOBYA to Osmosis and back, voucher/source balances reconcile, Osmosis can route a swap into at least one external quote asset, and deposit/withdraw work from a supported wallet and Osmosis UI. WSOBY and SUSD transfers are separate optional milestones and must preserve their own token-pair, escrow, and supply invariants.
 
 A successful build, a configured precompile, an open channel, or an asset-listing PR alone is not completion.
+
+## Osmosis counterparty endpoint baseline
+
+For initial read-only preflight and handshake planning, the official Osmosis endpoint directory currently documents:
+
+- Mainnet chain ID: `osmosis-1`.
+- RPC: `https://rpc.osmosis.zone`.
+- REST/LCD: `https://lcd.osmosis.zone`.
+- gRPC: `grpc.osmosis.zone:443`.
+
+These public endpoints are rate-limited (currently documented at 5 requests per second per IP) and expose recent blocks. They are suitable for initial integration checks, not a substitute for a controlled, reliable relayer endpoint. Before production relaying, independently verify endpoint health, TLS, chain ID, current height, genesis hash, and the relayer's ability to maintain WebSocket subscriptions. Prefer infrastructure under the operator's control or an appropriately provisioned endpoint for sustained relayer service.
+
+The matching Osmosis-side IBC client, connection, and `transfer` channel must be verified independently; a SOBYA-side connection alone is not a bilateral connection. No endpoint value in this document authorizes broadcasting transactions or changing Mainnet state.
