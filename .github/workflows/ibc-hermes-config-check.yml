@@ -1,0 +1,45 @@
+name: SOBYA Hermes Configuration and Health Check (read-only)
+
+on:
+  push:
+    branches:
+      - feat/ibc-osmosis-integration-readiness
+    paths:
+      - "relayer/hermes-config.example.toml"
+      - ".github/workflows/ibc-hermes-config-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "relayer/hermes-config.example.toml"
+      - ".github/workflows/ibc-hermes-config-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sobya-hermes-config-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hermes-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install pinned Hermes v1.13.3
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/informalsystems/hermes/releases/download/v1.13.3/hermes-v1.13.3-x86_64-unknown-linux-gnu.tar.gz -o /tmp/hermes.tar.gz
+          mkdir -p /tmp/hermes
+          tar -xzf /tmp/hermes.tar.gz -C /tmp/hermes
+          binary="$(find /tmp/hermes -type f -name hermes -perm -u+x | head -n 1)"
+          test -n "$binary"
+          sudo install -m 0755 "$binary" /usr/local/bin/hermes
+          hermes --version
+      - name: Validate Hermes configuration
+        run: hermes --config relayer/hermes-config.example.toml config validate
+      - name: Check both chains without signing or broadcasting
+        run: hermes --config relayer/hermes-config.example.toml health-check
