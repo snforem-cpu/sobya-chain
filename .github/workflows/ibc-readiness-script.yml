@@ -36,6 +36,8 @@ jobs:
           grep -q 'ibc/core/client/v1/params' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/apps/transfer/v1/params' scripts/probe-ibc-readiness.sh
           grep -q '07-tendermint' scripts/probe-ibc-readiness.sh
+          grep -q 'sync_info.catching_up' scripts/probe-ibc-readiness.sh
+          grep -q 'catching_up=false' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/core/connection/v1/connections' scripts/probe-ibc-readiness.sh
           grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
           grep -q 'open_transfer_channels' scripts/probe-ibc-readiness.sh
