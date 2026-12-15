@@ -2,8 +2,7 @@
 # Read-only two-chain IBC endpoint preflight. Never signs or broadcasts transactions.
 set -euo pipefail
 
-SOBYA_RPC_URL="${SOBYA_RPC_URL:-https://sobya-rpc.nodesafe-dapp.xyz}"
-SOBYA_REST_URL="${SOBYA_REST_URL:-https://sobya-api.nodesafe-dapp.xyz}"
+SOBYA_ENDPOINT_PAIRS="${SOBYA_ENDPOINT_PAIRS:-https://sobya-rpc.nodesafe-dapp.xyz|https://sobya-api.nodesafe-dapp.xyz,https://sobya-rpc.nodesafe-app.xyz|https://sobya-api.nodesafe-app.xyz,https://sobya-rpc.bonynode.online|https://sobya-api.bonynode.online}"
 OSMOSIS_RPC_URL="${OSMOSIS_RPC_URL:-https://rpc.osmosis.zone}"
 OSMOSIS_REST_URL="${OSMOSIS_REST_URL:-https://lcd.osmosis.zone}"
 SOBYA_CHAIN_ID="${SOBYA_CHAIN_ID:-sobya-1}"
@@ -18,6 +17,46 @@ get_json() {
   curl --fail --silent --show-error --location --max-time 25 "$url"
 }
 
+select_sobya_endpoint() {
+  local pair rpc rest status chain height catching
+  echo "== SOBYA endpoint discovery (read-only) =="
+  IFS=',' read -r -a pairs <<< "$SOBYA_ENDPOINT_PAIRS"
+  for pair in "${pairs[@]}"; do
+    rpc="${pair%%|*}"
+    rest="${pair#*|}"
+    if [[ "$rpc" == "$rest" || "$pair" != *"|"* ]]; then
+      echo "SKIP: malformed RPC|REST endpoint pair: $pair" >&2
+      continue
+    fi
+    echo "CHECK: $rpc"
+    if ! status="$(get_json "${rpc%/}/status" 2>/dev/null)"; then
+      echo "UNAVAILABLE: $rpc" >&2
+      continue
+    fi
+    chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
+    height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
+    catching="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
+    if [[ "$chain" != "$SOBYA_CHAIN_ID" ]]; then
+      echo "REJECT: unexpected chain ID '$chain' at $rpc" >&2
+      continue
+    fi
+    if [[ ! "$height" =~ ^[0-9]+$ ]] || (( height == 0 )) || [[ "$catching" != "false" ]]; then
+      echo "REJECT: $rpc is not synchronized (height=$height catching_up=$catching)" >&2
+      continue
+    fi
+    if ! get_json "${rest%/}/ibc/core/client/v1/params" >/dev/null 2>&1; then
+      echo "REJECT: REST endpoint unavailable or missing IBC client params: $rest" >&2
+      continue
+    fi
+    SOBYA_RPC_URL="$rpc"
+    SOBYA_REST_URL="$rest"
+    echo "SELECTED: chain=$chain height=$height catching_up=false rpc=$SOBYA_RPC_URL rest=$SOBYA_REST_URL"
+    return 0
+  done
+  echo "BLOCKED: no configured SOBYA RPC/REST pair is both reachable, chain-ID verified, and synchronized." >&2
+  return 1
+}
+
 probe_chain() {
   local name="$1" rpc="$2" rest="$3" expected="$4"
   echo "== $name endpoint identity =="
@@ -28,12 +67,11 @@ probe_chain() {
   catching="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
   [[ "$chain" == "$expected" ]] || { echo "FAIL: $name chain ID '$chain' != '$expected'" >&2; return 1; }
   [[ "$height" =~ ^[0-9]+$ ]] && (( height > 0 )) || { echo "FAIL: $name invalid height '$height'" >&2; return 1; }
-  if [[ "$catching" == "false" ]]; then
-    echo "PASS: $name chain=$chain height=$height catching_up=false"
-  else
+  [[ "$catching" == "false" ]] || {
     echo "BLOCKED: $name RPC reports catching_up=$catching; a synced endpoint is required before IBC client updates or handshakes." >&2
     return 1
-  fi
+  }
+  echo "PASS: $name chain=$chain height=$height catching_up=false"
 
   echo "== $name IBC module parameters =="
   local client_params transfer_params allowed send receive
@@ -53,6 +91,7 @@ probe_chain() {
   echo "PASS: $name allows 07-tendermint; ICS-20 send_enabled=$send receive_enabled=$receive"
 }
 
+select_sobya_endpoint
 probe_chain "SOBYA" "$SOBYA_RPC_URL" "$SOBYA_REST_URL" "$SOBYA_CHAIN_ID"
 probe_chain "Osmosis" "$OSMOSIS_RPC_URL" "$OSMOSIS_REST_URL" "$OSMOSIS_CHAIN_ID"
 
@@ -65,7 +104,7 @@ open_external="$(jq -r '[.connections[]? | select(.state == "STATE_OPEN" and .id
 open_transfer="$(jq -r '[.channels[]? | select(.state == "STATE_OPEN" and .port_id == "transfer")] | length' <<<"$channels")"
 echo "INFO: SOBYA clients=$client_count open_external_connections=$open_external open_transfer_channels=$open_transfer"
 if (( client_count == 0 || open_external == 0 || open_transfer == 0 )); then
-  echo "BLOCKED: endpoints and module parameters are reachable, but SOBYA has no complete external IBC transfer path yet."
+  echo "BLOCKED: synchronized endpoints are available, but SOBYA has no complete external IBC transfer path yet."
   echo "No chain state was changed. No transaction was signed or broadcast."
   exit 0
 fi
