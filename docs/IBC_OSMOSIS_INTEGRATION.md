@@ -93,6 +93,33 @@ The latest read-only Mainnet probe observed `AllowedClients=["*"]`, `send_enable
 
 ### Ordered execution gates
 
+### Hermes v1 execution command (after signer/configuration gates)
+
+The Hermes v1 CLI supports creating the complete path in one command. After both chain entries, trusted endpoints, and dedicated funded signer keys have been configured and validated in the local Hermes config, the operator command is:
+
+```bash
+hermes config validate
+hermes health-check
+hermes create channel \
+  --a-chain sobya-1 \
+  --b-chain osmosis-1 \
+  --a-port transfer \
+  --b-port transfer \
+  --new-client-connection
+```
+
+This command is **state-changing**: it submits the client, connection, and channel handshake transactions to both networks and consumes fees from the configured relayer accounts. Do not run it from CI, a public runner, or a machine containing validator consensus keys. Run it only from the controlled relayer host after reviewing the current live client/connection/channel state and confirming there is no existing equivalent path. The command must not be retried blindly after a partial failure; query both chains first and resume the existing handshake instead of creating duplicate clients/connections.
+
+After the command reports success, query both chains and verify that the channel ends are OPEN, both ports are `transfer`, ordering is UNORDERED, version is `ics20-1`, and the counterparty channel/connection/client identifiers match. Then start the persistent packet relayer:
+
+```bash
+hermes start
+```
+
+Keep the relayer process supervised and monitor its logs, client expiry/frozen status, packet commitments, acknowledgements, and timeouts. `hermes start` is required for ongoing packet delivery; creating the channel does not itself relay future transfers.
+
+Hermes documentation for the exact CLI workflow: [Path setup](https://hermes.informal.systems/documentation/commands/path-setup/index.html), [channel creation](https://hermes.informal.systems/documentation/commands/path-setup/channels.html), and [handshake relaying](https://hermes.informal.systems/documentation/commands/relaying/handshakes.html).
+
 1. Collect and verify trusted SOBYA and Osmosis CometBFT RPC endpoints, REST/gRPC endpoints supported by the chosen Hermes release, chain IDs (`sobya-1` and `osmosis-1`), genesis hashes, current heights, and chain timing/unbonding parameters. Do not guess endpoints or trusting periods.
 2. Provision a dedicated operations signer on each chain. Fund only the estimated transaction and relayer fees. Keep seed phrases and private keys outside the repository, CI logs, chat, and relayer configuration committed to Git.
 3. Configure a mutually reachable Hermes instance with both chain IDs, RPC endpoints, account key names, address prefixes, gas settings, and chain-specific trusting-period settings. Pin and record the Hermes release used; validate the configuration before starting it.
