@@ -71,6 +71,17 @@ probe_pair() {
     echo "IBC_CHANNELS=$(jq -c '[.channels[]? | {state,port_id,channel_id,connection_hops}]' <<<"$channels" 2>/dev/null)"
   else echo "IBC_CHANNELS_UNAVAILABLE=$channels"; fi
 
+  local staking consensus node_config
+  if staking="$(curl -fsSL --max-time 20 "${rest%/}/cosmos/staking/v1beta1/params" 2>&1)"; then
+    echo "STAKING_UNBONDING_TIME=$(jq -r '.params.unbonding_time // "unknown"' <<<"$staking" 2>/dev/null) STAKING_BOND_DENOM=$(jq -r '.params.bond_denom // "unknown"' <<<"$staking" 2>/dev/null)"
+  else echo "STAKING_PARAMS_UNAVAILABLE=$staking"; fi
+  if consensus="$(curl -fsSL --max-time 20 "${rest%/}/cosmos/consensus/v1/params" 2>&1)"; then
+    echo "CONSENSUS_PARAMS=$(jq -c '.params // {}' <<<"$consensus" 2>/dev/null)"
+  else echo "CONSENSUS_PARAMS_UNAVAILABLE=$consensus"; fi
+  if node_config="$(curl -fsSL --max-time 20 "${rest%/}/cosmos/base/node/v1beta1/config" 2>&1)"; then
+    echo "NODE_CONFIG=$(jq -c '.config // {}' <<<"$node_config" 2>/dev/null)"
+  else echo "NODE_CONFIG_UNAVAILABLE=$node_config"; fi
+
   if [[ "$catching" == "false" && "$chain" == "$expected" ]]; then
     echo "RPC_SYNC_FLAG=PASS"
   else
