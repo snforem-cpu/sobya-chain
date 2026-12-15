@@ -21,12 +21,13 @@ A read-only GitHub Actions run verified both published SOBYA Cosmos endpoint pai
 - **NodeSafe (fallback):** CometBFT RPC and REST also returned `sobya-1`, `catching_up=false`, matching latest block heights and matching block hashes.
 - **SOBYA live IBC parameters:** `AllowedClients=["*"]`; ICS-20 `send_enabled=true` and `receive_enabled=true`.
 - **Osmosis:** `osmosis-1`, `catching_up=false`; `07-tendermint` is allowed and ICS-20 send/receive are enabled.
+- **gRPC:** BonyNode, NodeSafe, and Osmosis gRPC endpoints all negotiated TLS/HTTP2, exposed reflection, and answered the Cosmos latest-block query. BonyNode gRPC also returned the node config service response.
 - **Timing parameters:** SOBYA unbonding period is `1814400s` (21 days), with bond denom `asobya`; Osmosis unbonding period is `1209600s` (14 days), with bond denom `uosmo`.
 - **Remaining mainnet state gap:** SOBYA still has zero IBC clients, only `connection-localhost`, zero external open connections, and zero channels. No `transfer` channel exists yet.
 
 An earlier diagnostic incorrectly treated JSON boolean `false` as missing because it used jq's `//` fallback operator. The probes now preserve the boolean value explicitly, and the validation workflow includes a regression check for both `true` and `false`. The corrected two-chain preflight passes.
 
-The public REST node-config route did not expose minimum gas prices (`config={}`), so do not guess SOBYA's Hermes `gas_price`. Confirm the operator's actual minimum gas price before signing or broadcasting any relayer transaction. All endpoint and parameter checks above are read-only; no mainnet state was changed.
+Neither the public REST node-config route nor the gRPC node-config response exposed minimum gas prices (the gRPC response only returned pruning settings). Do not guess SOBYA's Hermes `gas_price`; confirm the operator's actual minimum gas price before signing or broadcasting any relayer transaction. All endpoint and parameter checks above are read-only; no mainnet state was changed.
 ## Do validators need to operate or authorize the IBC setup?
 
 The IBC protocol does not require a validator to run Hermes or personally create the client, connection, or channel. A separately controlled account can submit the standard IBC messages, and an independently operated relayer can submit the counterparty handshake and packet updates. Those transactions are still included in blocks and finalized by SOBYA's validator consensus; this is not a way to bypass consensus.
