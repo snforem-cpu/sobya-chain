@@ -41,7 +41,7 @@ jobs:
           hermes --version
       - name: Validate Hermes configuration
         run: hermes --config relayer/hermes-config.example.toml config validate
-      - name: Check both chains without signing or broadcasting (BonyNode)
+      - name: Check both chains without signing or broadcasting (NodeSafe)
         run: hermes --config relayer/hermes-config.example.toml health-check
       - name: Compare BonyNode as SOBYA RPC fallback
         run: |
