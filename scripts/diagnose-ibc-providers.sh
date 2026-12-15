@@ -17,7 +17,7 @@ probe_pair() {
   fi
   chain="$(jq -r '.result.node_info.network // empty' <<<"$status" 2>/dev/null)"
   height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status" 2>/dev/null)"
-  catching="$(jq -r '.result.sync_info.catching_up // "unknown"' <<<"$status" 2>/dev/null)"
+  catching="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status" 2>/dev/null)"
   latest_time="$(jq -r '.result.sync_info.latest_block_time // empty' <<<"$status" 2>/dev/null)"
   echo "RPC=$rpc"
   echo "CHAIN_ID=$chain EXPECTED=$expected"
@@ -47,7 +47,8 @@ probe_pair() {
       if [[ "$height" == "$rest_height" ]]; then echo "RPC_REST_HEIGHT_MATCH=true"; else echo "RPC_REST_HEIGHT_MATCH=false"; fi
     fi
     if [[ -n "$rpc_hash" && -n "$rest_hash" ]]; then
-      if [[ "$rpc_hash" == "$rest_hash" ]]; then echo "RPC_REST_HASH_MATCH=true"; else echo "RPC_REST_HASH_MATCH=false"; fi
+      rest_hash_hex="$(printf '%s' "$rest_hash" | base64 -d 2>/dev/null | od -An -tx1 | tr -d ' \\n' | tr '[:lower:]' '[:upper:]')"
+      if [[ -n "$rest_hash_hex" && "${rpc_hash^^}" == "$rest_hash_hex" ]]; then echo "RPC_REST_HASH_MATCH=true"; else echo "RPC_REST_HASH_MATCH=false (REST hash is base64; RPC hash is hex)"; fi
     fi
   else
     echo "REST_BLOCK_UNAVAILABLE=$rest_block"
