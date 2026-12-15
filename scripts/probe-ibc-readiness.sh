@@ -30,6 +30,7 @@ echo "== SOBYA node identity =="
 status="$(rpc_get status)"
 chain_id="$(jq -r '.result.node_info.network // empty' <<<"$status")"
 height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
+catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
 [[ "$chain_id" == "$EXPECTED_COSMOS_CHAIN_ID" ]] || {
   echo "FAIL: Cosmos chain ID '$chain_id' != '$EXPECTED_COSMOS_CHAIN_ID'" >&2
   exit 1
@@ -38,7 +39,11 @@ height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
   echo "FAIL: invalid latest CometBFT height '$height'" >&2
   exit 1
 }
-echo "PASS: chain=$chain_id height=$height"
+if [[ "$catching_up" != "false" ]]; then
+  echo "BLOCKER: SOBYA RPC reports catching_up=$catching_up; do not use it for IBC client updates or handshakes." >&2
+  exit 1
+fi
+echo "PASS: chain=$chain_id height=$height catching_up=false"
 
 echo "== Native SOBY ICS-20 path =="
 echo "INFO: native $SOBYA_BASE_DENOM transfer uses the standard ICS-20 bank path."
