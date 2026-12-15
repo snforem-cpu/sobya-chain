@@ -2,7 +2,7 @@
 # Read-only two-chain IBC endpoint preflight. Never signs or broadcasts transactions.
 set -euo pipefail
 
-SOBYA_ENDPOINT_PAIRS="${SOBYA_ENDPOINT_PAIRS:-https://sobya-rpc.nodesafe-dapp.xyz|https://sobya-api.nodesafe-dapp.xyz,https://sobya-rpc.nodesafe-app.xyz|https://sobya-api.nodesafe-app.xyz,https://sobya-rpc.bonynode.online|https://sobya-api.bonynode.online}"
+SOBYA_ENDPOINT_PAIRS="${SOBYA_ENDPOINT_PAIRS:-https://sobya-rpc.bonynode.online|https://sobya-api.bonynode.online,https://sobya-rpc.nodesafe-dapp.xyz|https://sobya-api.nodesafe-dapp.xyz,https://sobya-rpc.nodesafe-app.xyz|https://sobya-api.nodesafe-app.xyz}"
 OSMOSIS_RPC_URL="${OSMOSIS_RPC_URL:-https://rpc.osmosis.zone}"
 OSMOSIS_REST_URL="${OSMOSIS_REST_URL:-https://lcd.osmosis.zone}"
 SOBYA_CHAIN_ID="${SOBYA_CHAIN_ID:-sobya-1}"
@@ -44,6 +44,22 @@ select_sobya_endpoint() {
       echo "REJECT: $rpc is not synchronized (height=$height catching_up=$catching)" >&2
       continue
     fi
+    if ! rest_block="$(get_json "${rest%/}/cosmos/base/tendermint/v1beta1/blocks/latest" 2>/dev/null)"; then
+      echo "REJECT: REST latest-block endpoint unavailable: $rest" >&2
+      continue
+    fi
+    rest_height="$(jq -r '.block.header.height // .sdk_block.header.height // empty' <<<"$rest_block")"
+    if [[ ! "$rest_height" =~ ^[0-9]+$ ]]; then
+      echo "REJECT: REST returned an invalid latest block height '$rest_height': $rest" >&2
+      continue
+    fi
+    height_delta=$(( rest_height - height ))
+    (( height_delta < 0 )) && height_delta=$(( -height_delta ))
+    if (( height_delta > 2 )); then
+      echo "REJECT: RPC/REST height gap is $height_delta blocks (RPC=$height REST=$rest_height)" >&2
+      continue
+    fi
+    echo "PASS: RPC/REST heights agree within $height_delta block(s) (RPC=$height REST=$rest_height)"
     if ! get_json "${rest%/}/ibc/core/client/v1/params" >/dev/null 2>&1; then
       echo "REJECT: REST endpoint unavailable or missing IBC client params: $rest" >&2
       continue
@@ -60,7 +76,7 @@ select_sobya_endpoint() {
 probe_chain() {
   local name="$1" rpc="$2" rest="$3" expected="$4"
   echo "== $name endpoint identity =="
-  local status chain height catching
+  local status chain height catching rest_block rest_height height_delta
   status="$(get_json "${rpc%/}/status")"
   chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
   height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
@@ -72,6 +88,13 @@ probe_chain() {
     return 1
   }
   echo "PASS: $name chain=$chain height=$height catching_up=false"
+  rest_block="$(get_json "${rest%/}/cosmos/base/tendermint/v1beta1/blocks/latest")"
+  rest_height="$(jq -r '.block.header.height // .sdk_block.header.height // empty' <<<"$rest_block")"
+  [[ "$rest_height" =~ ^[0-9]+$ ]] || { echo "FAIL: $name REST returned invalid latest height '$rest_height'" >&2; return 1; }
+  height_delta=$(( rest_height - height ))
+  (( height_delta < 0 )) && height_delta=$(( -height_delta ))
+  (( height_delta <= 2 )) || { echo "FAIL: $name RPC/REST height gap is $height_delta blocks (RPC=$height REST=$rest_height)" >&2; return 1; }
+  echo "PASS: $name RPC/REST heights agree within $height_delta block(s)"
 
   echo "== $name IBC module parameters =="
   local client_params transfer_params allowed send receive
