@@ -9,6 +9,17 @@ probe() {
   if output="$(grpcurl -max-time 12 "$address" list 2>&1)"; then
     echo "GRPC_REACHABLE=true REFLECTION=enabled"
     echo "$output" | sed -n '1,20p'
+    local latest node_config
+    if latest="$(grpcurl -max-time 12 -d '{}' "$address" cosmos.base.tendermint.v1beta1.Service/GetLatestBlock 2>&1)"; then
+      echo "GRPC_LATEST_BLOCK=$(jq -c '{height:(.block.header.height // .sdk_block.header.height // .block_id.height // empty)}' <<<"$latest" 2>/dev/null)"
+    else
+      echo "GRPC_LATEST_BLOCK_QUERY_UNAVAILABLE=$latest"
+    fi
+    if node_config="$(grpcurl -max-time 12 -d '{}' "$address" cosmos.base.node.v1beta1.Service/Config 2>&1)"; then
+      echo "GRPC_NODE_CONFIG=$(jq -c '.config // .' <<<"$node_config" 2>/dev/null)"
+    else
+      echo "GRPC_NODE_CONFIG_QUERY_UNAVAILABLE=$node_config"
+    fi
     return 0
   fi
   if grep -Eiq 'server does not support the reflection API|reflection.*not.*supported|unknown service.*reflection' <<<"$output"; then
