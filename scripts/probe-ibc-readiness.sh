@@ -30,7 +30,7 @@ echo "== SOBYA node identity =="
 status="$(rpc_get status)"
 chain_id="$(jq -r '.result.node_info.network // empty' <<<"$status")"
 height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
-catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
+catching_up="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status")"
 [[ "$chain_id" == "$EXPECTED_COSMOS_CHAIN_ID" ]] || {
   echo "FAIL: Cosmos chain ID '$chain_id' != '$EXPECTED_COSMOS_CHAIN_ID'" >&2
   exit 1
