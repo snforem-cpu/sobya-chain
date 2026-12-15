@@ -19,9 +19,10 @@ probe_pair() {
   height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status" 2>/dev/null)"
   catching="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status" 2>/dev/null)"
   latest_time="$(jq -r '.result.sync_info.latest_block_time // empty' <<<"$status" 2>/dev/null)"
+  tx_index="$(jq -r '.result.node_info.other.tx_index // "unknown"' <<<"$status" 2>/dev/null)"
   echo "RPC=$rpc"
   echo "CHAIN_ID=$chain EXPECTED=$expected"
-  echo "RPC_HEIGHT=$height CATCHING_UP=$catching LATEST_BLOCK_TIME=$latest_time"
+  echo "RPC_HEIGHT=$height CATCHING_UP=$catching TX_INDEX=$tx_index LATEST_BLOCK_TIME=$latest_time"
   if [[ "$chain" != "$expected" ]]; then echo "IDENTITY_MISMATCH"; fi
 
   if netinfo="$(curl -fsSL --max-time 20 "${rpc%/}/net_info" 2>&1)"; then
