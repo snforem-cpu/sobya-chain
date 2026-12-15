@@ -2,7 +2,7 @@
 # Read-only two-chain IBC endpoint preflight. Never signs or broadcasts transactions.
 set -euo pipefail
 
-SOBYA_ENDPOINT_PAIRS="${SOBYA_ENDPOINT_PAIRS:-https://sobya-rpc.bonynode.online|https://sobya-api.bonynode.online,https://sobya-rpc.nodesafe-dapp.xyz|https://sobya-api.nodesafe-dapp.xyz,https://sobya-rpc.nodesafe-app.xyz|https://sobya-api.nodesafe-app.xyz}"
+SOBYA_ENDPOINT_PAIRS="${SOBYA_ENDPOINT_PAIRS:-https://sobya-rpc.nodesafe-dapp.xyz|https://sobya-api.nodesafe-dapp.xyz,https://sobya-rpc.bonynode.online|https://sobya-api.bonynode.online,https://sobya-rpc.nodesafe-app.xyz|https://sobya-api.nodesafe-app.xyz}"
 OSMOSIS_RPC_URL="${OSMOSIS_RPC_URL:-https://rpc.osmosis.zone}"
 OSMOSIS_REST_URL="${OSMOSIS_REST_URL:-https://lcd.osmosis.zone}"
 SOBYA_CHAIN_ID="${SOBYA_CHAIN_ID:-sobya-1}"
@@ -18,7 +18,7 @@ get_json() {
 }
 
 select_sobya_endpoint() {
-  local pair rpc rest status chain height catching
+  local pair rpc rest status chain height catching tx_index
   echo "== SOBYA endpoint discovery (read-only) =="
   IFS=',' read -r -a pairs <<< "$SOBYA_ENDPOINT_PAIRS"
   for pair in "${pairs[@]}"; do
@@ -36,12 +36,18 @@ select_sobya_endpoint() {
     chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
     height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
     catching="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status")"
+  tx_index="$(jq -r '.result.node_info.other.tx_index // "unknown"' <<<"$status")"
+    tx_index="$(jq -r '.result.node_info.other.tx_index // "unknown"' <<<"$status")"
     if [[ "$chain" != "$SOBYA_CHAIN_ID" ]]; then
       echo "REJECT: unexpected chain ID '$chain' at $rpc" >&2
       continue
     fi
     if [[ ! "$height" =~ ^[0-9]+$ ]] || (( height == 0 )) || [[ "$catching" != "false" ]]; then
       echo "REJECT: $rpc is not synchronized (height=$height catching_up=$catching)" >&2
+      continue
+    fi
+    if [[ "$tx_index" != "on" ]]; then
+      echo "REJECT: $rpc does not expose transaction indexing required by Hermes (tx_index=$tx_index)" >&2
       continue
     fi
     if ! rest_block="$(get_json "${rest%/}/cosmos/base/tendermint/v1beta1/blocks/latest" 2>/dev/null)"; then
@@ -66,7 +72,7 @@ select_sobya_endpoint() {
     fi
     SOBYA_RPC_URL="$rpc"
     SOBYA_REST_URL="$rest"
-    echo "SELECTED: chain=$chain height=$height catching_up=false rpc=$SOBYA_RPC_URL rest=$SOBYA_REST_URL"
+    echo "SELECTED: chain=$chain height=$height catching_up=false tx_index=on rpc=$SOBYA_RPC_URL rest=$SOBYA_REST_URL"
     return 0
   done
   echo "BLOCKED: no configured SOBYA RPC/REST pair is both reachable, chain-ID verified, and synchronized." >&2
@@ -76,7 +82,7 @@ select_sobya_endpoint() {
 probe_chain() {
   local name="$1" rpc="$2" rest="$3" expected="$4"
   echo "== $name endpoint identity =="
-  local status chain height catching rest_block rest_height height_delta
+  local status chain height catching tx_index rest_block rest_height height_delta
   status="$(get_json "${rpc%/}/status")"
   chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
   height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
@@ -87,7 +93,8 @@ probe_chain() {
     echo "BLOCKED: $name RPC reports catching_up=$catching; a synced endpoint is required before IBC client updates or handshakes." >&2
     return 1
   }
-  echo "PASS: $name chain=$chain height=$height catching_up=false"
+  echo "PASS: $name chain=$chain height=$height catching_up=false tx_index=$tx_index"
+  [[ "$tx_index" == "on" ]] || { echo "FAIL: $name RPC transaction indexing is not enabled (tx_index=$tx_index)" >&2; return 1; }
   rest_block="$(get_json "${rest%/}/cosmos/base/tendermint/v1beta1/blocks/latest")"
   rest_height="$(jq -r '.block.header.height // .sdk_block.header.height // empty' <<<"$rest_block")"
   [[ "$rest_height" =~ ^[0-9]+$ ]] || { echo "FAIL: $name REST returned invalid latest height '$rest_height'" >&2; return 1; }
