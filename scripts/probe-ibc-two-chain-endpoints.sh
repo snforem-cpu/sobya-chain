@@ -35,7 +35,7 @@ select_sobya_endpoint() {
     fi
     chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
     height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
-    catching="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
+    catching="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status")"
     if [[ "$chain" != "$SOBYA_CHAIN_ID" ]]; then
       echo "REJECT: unexpected chain ID '$chain' at $rpc" >&2
       continue
@@ -64,7 +64,7 @@ probe_chain() {
   status="$(get_json "${rpc%/}/status")"
   chain="$(jq -r '.result.node_info.network // empty' <<<"$status")"
   height="$(jq -r '.result.sync_info.latest_block_height // "0"' <<<"$status")"
-  catching="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
+  catching="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<<"$status")"
   [[ "$chain" == "$expected" ]] || { echo "FAIL: $name chain ID '$chain' != '$expected'" >&2; return 1; }
   [[ "$height" =~ ^[0-9]+$ ]] && (( height > 0 )) || { echo "FAIL: $name invalid height '$height'" >&2; return 1; }
   [[ "$catching" == "false" ]] || {
