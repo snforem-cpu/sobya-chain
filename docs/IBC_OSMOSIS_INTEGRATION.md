@@ -17,8 +17,8 @@ Enable holders to move native SOBY (`asobya`) from SOBYA to Osmosis through stan
 
 A read-only GitHub Actions run verified both published SOBYA Cosmos endpoint pairs against the live network:
 
-- **BonyNode (preferred):** CometBFT RPC and REST both returned `sobya-1`, `catching_up=false`, matching latest block heights and matching block hashes. The two-chain preflight selected this pair first.
-- **NodeSafe (fallback):** CometBFT RPC and REST also returned `sobya-1`, `catching_up=false`, matching latest block heights and matching block hashes.
+- **BonyNode:** CometBFT RPC and REST both returned `sobya-1`, `catching_up=false`, matching latest block heights and matching block hashes. Its public RPC reports `tx_index=off`, however, and Hermes marks this endpoint unhealthy for some relayer features.
+- **NodeSafe (Hermes primary):** CometBFT RPC and REST also returned `sobya-1`, `catching_up=false`, matching latest block heights and matching block hashes. Hermes health-check marks this endpoint healthy; use it as the relayer RPC unless a later probe shows otherwise.
 - **SOBYA live IBC parameters:** `AllowedClients=["*"]`; ICS-20 `send_enabled=true` and `receive_enabled=true`.
 - **Osmosis:** `osmosis-1`, `catching_up=false`; `07-tendermint` is allowed and ICS-20 send/receive are enabled.
 - **gRPC:** BonyNode, NodeSafe, and Osmosis gRPC endpoints all negotiated TLS/HTTP2, exposed reflection, and answered the Cosmos latest-block query. BonyNode gRPC also returned the node config service response.
@@ -27,7 +27,8 @@ A read-only GitHub Actions run verified both published SOBYA Cosmos endpoint pai
 
 An earlier diagnostic incorrectly treated JSON boolean `false` as missing because it used jq's `//` fallback operator. The probes now preserve the boolean value explicitly, and the validation workflow includes a regression check for both `true` and `false`. The corrected two-chain preflight passes.
 
-Neither the public REST node-config route nor the gRPC node-config response exposed minimum gas prices (the gRPC response only returned pruning settings). Do not guess SOBYA's Hermes `gas_price`; confirm the operator's actual minimum gas price before signing or broadcasting any relayer transaction. All endpoint and parameter checks above are read-only; no mainnet state was changed.
+Neither the public REST nor gRPC node-config routes exposed minimum gas prices. The repository's network-config validator expects `1000000000asobya` for SOBYA, while Osmosis Chain Registry lists a fixed minimum gas price of `0.03uosmo`; these are candidate Hermes values until the live operators' fee policy is confirmed. Do not broadcast relayer transactions until the SOBYA validator/operator minimum and the Osmosis fee policy are verified. All endpoint and parameter checks above are read-only; no mainnet state was changed.
+
 ## Do validators need to operate or authorize the IBC setup?
 
 The IBC protocol does not require a validator to run Hermes or personally create the client, connection, or channel. A separately controlled account can submit the standard IBC messages, and an independently operated relayer can submit the counterparty handshake and packet updates. Those transactions are still included in blocks and finalized by SOBYA's validator consensus; this is not a way to bypass consensus.
