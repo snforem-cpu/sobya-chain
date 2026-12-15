@@ -42,10 +42,10 @@ jobs:
       - name: Run read-only live mainnet probe
         env:
           SOBYAD: /tmp/sobyad
-          SOBYA_RPC_URL: https://sobya-rpc.nodesafe-dapp.xyz
-          SOBYA_REST_URL: https://sobya-api.nodesafe-dapp.xyz
+          SOBYA_RPC_URL: https://sobya-rpc.bonynode.online
+          SOBYA_REST_URL: https://sobya-api.bonynode.online
           SOBYA_EVM_RPC_URL: https://sobya-evm-rpc.nodesafe-dapp.xyz
-          SOBYA_GRPC_ADDR: sobya-grpc.nodesafe-dapp.xyz:443
+          SOBYA_GRPC_ADDR: sobya-grpc.bonynode.online:443
           SOBYA_CHAIN_ID: sobya-1
           SOBYA_EVM_CHAIN_ID: "357812033857"
         run: bash scripts/probe-ibc-readiness.sh
