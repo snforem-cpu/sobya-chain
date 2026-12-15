@@ -39,11 +39,14 @@ catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status")"
   echo "FAIL: invalid latest CometBFT height '$height'" >&2
   exit 1
 }
+sync_blocker=false
 if [[ "$catching_up" != "false" ]]; then
   echo "BLOCKER: SOBYA RPC reports catching_up=$catching_up; do not use it for IBC client updates or handshakes." >&2
-  exit 1
+  echo "INFO: continuing read-only module/state queries so this diagnostic can identify additional blockers."
+  sync_blocker=true
+else
+  echo "PASS: chain=$chain_id height=$height catching_up=false"
 fi
-echo "PASS: chain=$chain_id height=$height catching_up=false"
 
 echo "== Native SOBY ICS-20 path =="
 echo "INFO: native $SOBYA_BASE_DENOM transfer uses the standard ICS-20 bank path."
@@ -88,6 +91,11 @@ echo "INFO: clients=$client_count connections=$connection_count open_external_co
 if (( client_count == 0 || open_external_connections == 0 || open_transfer_channels == 0 )); then
   echo "BLOCKER: no complete external native ICS-20 transfer path is visible on SOBYA." >&2
   echo "RESULT: NOT READY. Read-only checks found blockers; no chain state was changed."
+  exit 1
+fi
+
+if [[ "$sync_blocker" == "true" ]]; then
+  echo "RESULT: NOT READY. IBC parameters/state were queried read-only, but the selected SOBYA RPC reports catching_up=$catching_up. Do not create/update clients or open connections/channels until a synchronized Cosmos RPC is verified."
   exit 1
 fi
 
