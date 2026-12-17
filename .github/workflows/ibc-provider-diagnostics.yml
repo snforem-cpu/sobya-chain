@@ -1,0 +1,41 @@
+name: SOBYA IBC Provider Diagnostics (read-only)
+
+on:
+  push:
+    branches:
+      - feat/ibc-osmosis-integration-readiness
+    paths:
+      - "scripts/diagnose-ibc-providers.sh"
+      - ".github/workflows/ibc-provider-diagnostics.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/diagnose-ibc-providers.sh"
+      - ".github/workflows/ibc-provider-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sobya-ibc-provider-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provider-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate read-only diagnostic
+        run: |
+          set -euo pipefail
+          bash -n scripts/diagnose-ibc-providers.sh
+          if grep -Eiq 'sobyad[[:space:]]+tx|eth_send(Transaction|RawTransaction)|/cosmos/[^ ]*/tx/' scripts/diagnose-ibc-providers.sh; then
+            echo "FAIL: transaction/broadcast command found" >&2
+            exit 1
+          fi
+      - name: Diagnose NodeSafe, BonyNode, and Osmosis endpoints
+        run: bash scripts/diagnose-ibc-providers.sh

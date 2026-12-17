@@ -23,6 +23,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/snapshot"
 	"github.com/cosmos/cosmos-sdk/server"
 	cosmosevmserver "github.com/cosmos/evm/server"
+	evmcli "github.com/cosmos/evm/x/vm/client/cli"
+	erc20cli "github.com/cosmos/evm/x/erc20/client/cli"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	authcmd "github.com/cosmos/cosmos-sdk/x/auth/client/cli"
@@ -163,6 +165,8 @@ func queryCommand() *cobra.Command {
 	}
 
 	cmd.AddCommand(
+		evmcli.GetQueryCmd(),
+		erc20cli.GetQueryCmd(),
 		rpc.WaitTxCmd(),
 		rpc.ValidatorCommand(),
 		server.QueryBlockCmd(),
@@ -185,6 +189,10 @@ func txCommand() *cobra.Command {
 	}
 
 	cmd.AddCommand(
+		// Cosmos EVM's x/erc20 tx CLI is not included by this custom root
+		// command. Register it explicitly so operators can submit the
+		// permissionless MsgRegisterERC20 transaction when authorized.
+		erc20cli.NewTxCmd(),
 		authcmd.GetSignCommand(),
 		authcmd.GetSignBatchCommand(),
 		authcmd.GetMultiSignCommand(),

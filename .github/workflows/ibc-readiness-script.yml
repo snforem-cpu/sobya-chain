@@ -1,0 +1,54 @@
+name: SOBYA IBC Readiness Script Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/probe-ibc-readiness.sh"
+      - ".github/workflows/ibc-readiness-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-read-only-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Bash syntax
+        run: bash -n scripts/probe-ibc-readiness.sh
+
+      - name: Enforce read-only native ICS-20 checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eiq 'sobyad[[:space:]]+tx|eth_send(Transaction|RawTransaction)|/cosmos/[^ ]*/tx/' scripts/probe-ibc-readiness.sh; then
+            echo "FAIL: transaction/broadcast command found in read-only probe" >&2
+            exit 1
+          fi
+          grep -q 'SOBYA_BASE_DENOM=.*asobya' scripts/probe-ibc-readiness.sh
+          grep -q 'ibc/core/client/v1/client_states' scripts/probe-ibc-readiness.sh
+          grep -q 'ibc/core/client/v1/params' scripts/probe-ibc-readiness.sh
+          grep -q 'ibc/apps/transfer/v1/params' scripts/probe-ibc-readiness.sh
+          grep -q '07-tendermint' scripts/probe-ibc-readiness.sh
+          grep -q 'sync_info.catching_up' scripts/probe-ibc-readiness.sh
+          grep -q 'catching_up=false' scripts/probe-ibc-readiness.sh
+          false_value="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<< '{"result":{"sync_info":{"catching_up":false}}}')"
+          true_value="$(jq -r 'if (.result.sync_info | has("catching_up")) then (.result.sync_info.catching_up | tostring) else "unknown" end' <<< '{"result":{"sync_info":{"catching_up":true}}}')"
+          [[ "$false_value" == "false" && "$true_value" == "true" ]] || {
+            echo "FAIL: catching_up boolean parsing regressed (false=$false_value true=$true_value)" >&2
+            exit 1
+          }
+          grep -q 'ibc/core/connection/v1/connections' scripts/probe-ibc-readiness.sh
+          grep -q 'ibc/core/channel/v1/channels' scripts/probe-ibc-readiness.sh
+          grep -q 'open_transfer_channels' scripts/probe-ibc-readiness.sh
+          if grep -Eq 'query_cli erc20|query_cli evm|WSOBY.*BLOCKER|SUSD.*BLOCKER' scripts/probe-ibc-readiness.sh; then
+            echo "FAIL: optional ERC-20 mappings are incorrectly treated as native SOBY blockers" >&2
+            exit 1
+          fi
+          echo "PASS: probe checks native ICS-20 readiness only and submits no transactions."

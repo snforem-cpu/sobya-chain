@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - fix/eth-secp256k1-keyring-roundtrip
+      - feat/ibc-osmosis-integration-readiness
     paths:
       - 'sobya/**'
+      - 'scripts/probe-ibc-readiness.sh'
       - '.github/workflows/eth-keyring-regression.yml'
   pull_request:
     paths:
       - 'sobya/**'
+      - 'scripts/probe-ibc-readiness.sh'
       - '.github/workflows/eth-keyring-regression.yml'
   workflow_dispatch:
 
@@ -43,10 +46,10 @@ jobs:
         working-directory: sobya
         run: go test -mod=readonly ./cmd/sobyad/cmd -run '^TestEthSecp256k1FileKeyringRoundTrip$' -count=1 -v
 
-      - name: Run complete SOBYA test suite
+      - name: Run complete SOBYA test suite with Cosmos EVM test configuration
         working-directory: sobya
-        run: go test -mod=readonly ./...
+        run: go test -tags=test -mod=readonly ./...
 
-      - name: Build SOBYA daemon
+      - name: Build SOBYA daemon with production build tags
         working-directory: sobya
         run: go build -mod=readonly ./cmd/sobyad

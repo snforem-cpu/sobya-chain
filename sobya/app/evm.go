@@ -140,7 +140,8 @@ func (app *App) registerEVMModules(appOpts servertypes.AppOptions) error {
 		&app.Erc20Keeper,
 		evmChainID,
 		"",
-	).WithDefaultEvmCoinInfo(evmtypes.EvmCoinInfo{
+	)
+	app.EVMKeeper = withDefaultEvmCoinInfo(app.EVMKeeper, evmtypes.EvmCoinInfo{
 		Denom:         BaseDenom,
 		ExtendedDenom: BaseDenom,
 		DisplayDenom:  DisplayDenom,

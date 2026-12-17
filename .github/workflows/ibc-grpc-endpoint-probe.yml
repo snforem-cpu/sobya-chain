@@ -1,0 +1,48 @@
+name: SOBYA IBC gRPC Endpoint Probe (read-only)
+
+on:
+  push:
+    branches:
+      - feat/ibc-osmosis-integration-readiness
+    paths:
+      - "scripts/probe-ibc-grpc.sh"
+      - ".github/workflows/ibc-grpc-endpoint-probe.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/probe-ibc-grpc.sh"
+      - ".github/workflows/ibc-grpc-endpoint-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sobya-ibc-grpc-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  grpc-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.7"
+          cache: true
+      - name: Install grpcurl
+        run: go install github.com/fullstorydev/grpcurl/cmd/grpcurl@v1.9.3
+      - name: Validate read-only probe
+        run: |
+          set -euo pipefail
+          bash -n scripts/probe-ibc-grpc.sh
+          if grep -Eiq 'sobyad[[:space:]]+tx|eth_send(Transaction|RawTransaction)|/cosmos/[^ ]*/tx/' scripts/probe-ibc-grpc.sh; then
+            echo "FAIL: transaction/broadcast command found" >&2
+            exit 1
+          fi
+      - name: Probe gRPC endpoints
+        run: bash scripts/probe-ibc-grpc.sh
