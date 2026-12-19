@@ -14,10 +14,11 @@ The following community endpoints are provided by NodeSafe, an independent valid
 |---|---|
 | EVM JSON-RPC (MetaMask, EVM wallets and dApps) | `https://sobya-evm-rpc.nodesafe-dapp.xyz` |
 | CometBFT RPC (consensus and node queries) | `https://sobya-rpc.nodesafe-dapp.xyz` |
+| CometBFT RPC (BonyNode independent validator) | `https://sobya-rpc.bonynode.online` |
 | REST API | `https://sobya-api.nodesafe-dapp.xyz` |
 | NodeSafe block explorer | `https://explorer.nodesafe-app.xyz/sobya` |
 
-Use the EVM JSON-RPC endpoint for MetaMask. CometBFT RPC and REST are different protocols and must not be entered as an EVM wallet RPC. Endpoint availability is provided by the independent operator and may vary. For official SOBYA project information and the official SOBYA explorer, use the links published on the SOBYA website.
+Use the EVM JSON-RPC endpoint for MetaMask. CometBFT RPC and REST are different protocols and must not be entered as an EVM wallet RPC. NodeSafe and BonyNode are independent validator operators; their listed endpoints are external community services, not official SOBYA project infrastructure. BonyNode's listed service here is its CometBFT RPC; its EVM JSON-RPC service is not listed as enabled. Endpoint availability is managed by each independent operator and may vary. For official SOBYA project information and the official SOBYA explorer, use the links published on the SOBYA website.
 
 ## Network identity and native token
 
